@@ -8,7 +8,6 @@ import com.zergatul.scripting.type.operation.OverloadBinaryOperation;
 import com.zergatul.scripting.type.operation.OverloadUnaryOperation;
 import com.zergatul.scripting.type.operation.UnaryOperation;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
 import java.lang.reflect.Method;
@@ -191,16 +190,6 @@ public class SDeclaredType extends SReferenceType {
         } else {
             return Type.getObjectType(internalName).getDescriptor();
         }
-    }
-
-    @Override
-    public boolean hasDefaultValue() {
-        return false;
-    }
-
-    @Override
-    public void storeDefaultValue(MethodVisitor visitor) {
-        throw new InternalException();
     }
 
     @Override
