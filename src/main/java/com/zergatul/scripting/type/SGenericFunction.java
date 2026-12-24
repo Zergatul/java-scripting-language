@@ -29,6 +29,18 @@ public class SGenericFunction extends SFunction {
         return "apply";
     }
 
+    // The compiler generates the Java interface after binding. CompilerContext already
+    // reuses the same SGenericFunction for matching signatures within a compilation.
+    @Override
+    public boolean isInstanceOf(SType other) {
+        return this == other || other == SJavaObject.instance;
+    }
+
+    @Override
+    public boolean isAssignableFrom(SType other) {
+        return this == other;
+    }
+
     @Override
     public String getInternalName() {
         return internalName;

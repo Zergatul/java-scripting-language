@@ -170,6 +170,44 @@ public class GenericFunctionTests extends ComparatorTest {
     }
 
     @Test
+    public void invalidFunctionConversionsTest() {
+        String code = """
+                class Data {
+                    int value;
+                }
+                let data = new Data();
+                fn<() => int> invalid = ⟦data.value⟧;
+                fn<() => int> func = () => 1;
+                string text = ⟪func⟫;
+                fn<int => int> other = ⟨func⟩;
+                """;
+
+        comparator.assertDiagnostics(
+                ApiRoot.class,
+                code,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.CannotImplicitlyConvert, "int", "fn<() => int>"),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.CannotImplicitlyConvert, "fn<() => int>", "string"),
+                new MarkedDiagnostic("⟨⟩", BinderErrors.CannotImplicitlyConvert, "fn<() => int>", "fn<int => int>"));
+    }
+
+    @Test
+    public void functionReferenceConversionsTest() {
+        String code = """
+                fn<() => int> func = null;
+                func = () => 42;
+                fn<() => int> copy = func;
+                Java<java.lang.Object> obj = copy;
+                boolStorage.add(obj != null);
+                intStorage.add(copy());
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(true), ApiRoot.boolStorage.list);
+        Assertions.assertIterableEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void classMethodAsFunctionSimpleTest() {
         String code = """
                 class MyClass {
