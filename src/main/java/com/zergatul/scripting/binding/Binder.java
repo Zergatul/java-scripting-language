@@ -999,7 +999,11 @@ public class Binder {
     }
 
     private BoundExpressionNode bindExpression(ExpressionNode expression) {
-        BoundExpressionNode result = bindExpressionAll(expression);
+        return bindExpression(expression, false);
+    }
+
+    private BoundExpressionNode bindExpression(ExpressionNode expression, boolean invocationContext) {
+        BoundExpressionNode result = bindExpressionAll(expression, invocationContext);
 
         if (result.is(BoundNodeType.STATIC_REFERENCE)) {
             addDiagnostic(BinderErrors.TypeReferenceNotAllowed, expression, expression.getRange().extract(code));
@@ -1015,7 +1019,7 @@ public class Binder {
     }
 
     private BoundExpressionNode bindExpressionOrStaticRef(ExpressionNode expression) {
-        BoundExpressionNode result = bindExpressionAll(expression);
+        BoundExpressionNode result = bindExpressionAll(expression, false);
 
         if (result.is(BoundNodeType.THROW_EXPRESSION)) {
             addDiagnostic(BinderErrors.ThrowExpressionNotAllowed, expression, expression.getRange().extract(code));
@@ -1026,7 +1030,7 @@ public class Binder {
     }
 
     private BoundExpressionNode bindExpressionOrThrow(ExpressionNode expression) {
-        BoundExpressionNode result = bindExpressionAll(expression);
+        BoundExpressionNode result = bindExpressionAll(expression, false);
 
         if (result.is(BoundNodeType.STATIC_REFERENCE)) {
             addDiagnostic(BinderErrors.TypeReferenceNotAllowed, expression, expression.getRange().extract(code));
@@ -1036,7 +1040,7 @@ public class Binder {
         return result;
     }
 
-    private BoundExpressionNode bindExpressionAll(ExpressionNode expression) {
+    private BoundExpressionNode bindExpressionAll(ExpressionNode expression, boolean invocationContext) {
         return switch (expression.getNodeType()) {
             case NULL_EXPRESSION -> bindNullExpression((NullExpressionNode) expression);
             case BOOLEAN_LITERAL -> bindBooleanLiteralExpression((BooleanLiteralExpressionNode) expression);
@@ -1053,11 +1057,11 @@ public class Binder {
             case CONDITIONAL_EXPRESSION -> bindConditionalExpression((ConditionalExpressionNode) expression);
             case INDEX_EXPRESSION -> bindIndexExpression((IndexExpressionNode) expression);
             case INVOCATION_EXPRESSION -> bindInvocationExpression((InvocationExpressionNode) expression);
-            case NAME_EXPRESSION -> bindNameExpression((NameExpressionNode) expression);
+            case NAME_EXPRESSION -> bindNameExpression((NameExpressionNode) expression, invocationContext);
             case THIS_EXPRESSION -> bindThisExpression((ThisExpressionNode) expression);
             case BASE_EXPRESSION -> bindBaseExpression((BaseExpressionNode) expression);
             case STATIC_REFERENCE -> bindStaticReferenceExpression((StaticReferenceNode) expression);
-            case MEMBER_ACCESS_EXPRESSION -> bindMemberAccessExpression((MemberAccessExpressionNode) expression);
+            case MEMBER_ACCESS_EXPRESSION -> bindMemberAccessExpression((MemberAccessExpressionNode) expression, invocationContext);
             case REF_ARGUMENT_EXPRESSION -> bindRefArgumentExpression((RefArgumentExpressionNode) expression);
             case ARRAY_CREATION_EXPRESSION -> bindArrayCreationExpression((ArrayCreationExpressionNode) expression);
             case ARRAY_INITIALIZER_EXPRESSION -> bindArrayInitializerExpression((ArrayInitializerExpressionNode) expression);
@@ -1452,7 +1456,8 @@ public class Binder {
             return bindBaseMethodCall(invocation);
         }
 
-        BoundExpressionNode callee = bindExpression(invocation.callee);
+        // Only a direct call prefers methods. Parentheses in (obj.member)() select the property.
+        BoundExpressionNode callee = bindExpression(invocation.callee, true);
 
         if (callee.getNodeType() == BoundNodeType.FUNCTION_GROUP) {
             BoundFunctionGroupExpressionNode functionGroup = (BoundFunctionGroupExpressionNode) callee;
@@ -1720,7 +1725,7 @@ public class Binder {
                 captured);
     }
 
-    private BoundExpressionNode bindNameExpression(NameExpressionNode name) {
+    private BoundExpressionNode bindNameExpression(NameExpressionNode name, boolean invocationContext) {
         SymbolRef symbolRef = getSymbol(name.value);
 
         if (symbolRef != null) {
@@ -1736,50 +1741,14 @@ public class Binder {
         }
 
         if (context.isClassMethod() && !context.isExtension()) {
-            PropertyReference property = MemberLookup.getProperties(context.getClassType()).stream()
-                    .filter(p -> !p.isStatic())
-                    .filter(p -> isPropertyAccessibleForLookup(
-                            p,
-                            context.getClassType(),
-                            BoundPropertyTarget.AccessStrategy.DIRECT))
-                    .filter(p -> p.getName().equals(name.value))
-                    .findFirst()
-                    .orElse(null);
-            if (property != null) {
-                TextRange ephemeralRange = name.getRange().getStart();
-                ThisExpressionNode ephemeralThis = new ThisExpressionNode(new Token(TokenType.THIS, ephemeralRange));
-                return new BoundPropertyAccessExpressionNode(
-                        new MemberAccessExpressionNode(
-                                ephemeralThis,
-                                new Token(TokenType.DOT, ephemeralRange),
-                                name),
-                        new BoundThisExpressionNode(
-                                ephemeralThis,
-                                context.getClassType(),
-                                name.getRange().getStart()),
-                        new BoundPropertyNode(name, property),
-                        new BoundPropertyTarget(property, BoundPropertyTarget.AccessStrategy.DIRECT),
-                        name.getRange());
-            }
-
-            List<MethodReference> methods = getInstanceMethodsWithExtensions(
-                            context.getClassType(),
-                            BoundCallTarget.AccessStrategy.DIRECT).stream()
-                    .filter(m -> m.getName().equals(name.value))
-                    .toList();
-            if (!methods.isEmpty()) {
-                return new BoundMethodGroupExpressionNode(
-                        new MemberAccessExpressionNode(
-                                new ThisExpressionNode(new Token(TokenType.THIS, name.getRange().getStart())),
-                                new Token(TokenType.DOT, name.getRange().getStart()),
-                                name),
-                        new BoundThisExpressionNode(
-                                new ThisExpressionNode(new Token(TokenType.THIS, name.getRange().getStart())),
-                                context.getClassType(),
-                                name.getRange().getStart()),
-                        methods,
-                        new BoundUnresolvedMethodNode(name),
-                        BoundCallTarget.AccessStrategy.DIRECT);
+            TextRange start = name.getRange().getStart();
+            ThisExpressionNode implicitThis = new ThisExpressionNode(new Token(TokenType.THIS, start));
+            BoundExpressionNode member = tryBindMemberAccess(
+                    new MemberAccessExpressionNode(implicitThis, new Token(TokenType.DOT, start), name),
+                    new BoundThisExpressionNode(implicitThis, context.getClassType()),
+                    invocationContext);
+            if (member != null) {
+                return member;
             }
         }
 
@@ -2074,122 +2043,79 @@ public class Binder {
         return new BoundCollectionExpressionNode(collection, new SArrayType(type), items);
     }
 
-    private BoundExpressionNode bindMemberAccessExpression(MemberAccessExpressionNode expression) {
+    private BoundExpressionNode bindMemberAccessExpression(MemberAccessExpressionNode expression, boolean invocationContext) {
         BoundExpressionNode callee = bindExpressionOrStaticRef(expression.callee);
-        boolean isPrivate = expression.isPrivate();
-        BoundCallTarget.AccessStrategy methodAccess = isPrivate
-                ? BoundCallTarget.AccessStrategy.METHOD_HANDLE
-                : BoundCallTarget.AccessStrategy.DIRECT;
-        BoundPropertyTarget.AccessStrategy propertyAccess = isPrivate
-                ? BoundPropertyTarget.AccessStrategy.VAR_HANDLE
-                : BoundPropertyTarget.AccessStrategy.DIRECT;
-
         if (callee.type == SNull.instance) {
             addDiagnostic(BinderErrors.CannotAccessNullMembers, expression.operator);
-            return new BoundPropertyAccessExpressionNode(
-                    expression,
-                    callee,
-                    new BoundPropertyNode(expression.name, UnknownPropertyReference.instance),
-                    new BoundPropertyTarget(UnknownPropertyReference.instance, propertyAccess));
+        } else if (callee.type != SUnknown.instance && !expression.name.value.isEmpty()) {
+            BoundExpressionNode member = tryBindMemberAccess(expression, callee, invocationContext);
+            if (member != null) {
+                return member;
+            }
+            addDiagnostic(BinderErrors.MemberDoesNotExist, expression.name, callee.type.toString(), expression.name.value);
         }
 
-        if (callee.type instanceof SStaticTypeReference staticType) {
-            PropertyReference property = MemberLookup.getProperties(staticType.getUnderlying()).stream()
-                    .filter(PropertyReference::isStatic)
-                    .filter(p -> isPropertyAccessibleForLookup(p, staticType.getUnderlying(), propertyAccess))
-                    .filter(p -> p.getName().equals(expression.name.value))
-                    .findFirst()
-                    .orElse(null);
-            if (property != null) {
-                verifyPropertyAccessible(property, expression.name, propertyAccess);
-                return new BoundPropertyAccessExpressionNode(
-                        expression,
-                        callee,
-                        new BoundPropertyNode(expression.name, property),
-                        new BoundPropertyTarget(property, propertyAccess));
-            }
+        return new BoundPropertyAccessExpressionNode(
+                expression,
+                callee,
+                new BoundPropertyNode(expression.name, UnknownPropertyReference.instance),
+                new BoundPropertyTarget(UnknownPropertyReference.instance, getPropertyAccess(expression)));
+    }
 
-            List<MethodReference> methods = MemberLookup.getMethods(staticType.getUnderlying()).stream()
-                    .filter(MethodReference::isStatic)
-                    .filter(m -> isMethodAccessibleForLookup(m, staticType.getUnderlying(), methodAccess))
+    private @Nullable BoundExpressionNode tryBindMemberAccess(
+            MemberAccessExpressionNode expression,
+            BoundExpressionNode callee,
+            boolean invocationContext
+    ) {
+        boolean isStatic = callee.type instanceof SStaticTypeReference;
+        SType type = isStatic ? ((SStaticTypeReference) callee.type).getUnderlying() : callee.type;
+        BoundPropertyTarget.AccessStrategy propertyAccess = getPropertyAccess(expression);
+        PropertyReference property = MemberLookup.getProperties(type).stream()
+                .filter(p -> p.isStatic() == isStatic)
+                .filter(p -> p.getName().equals(expression.name.value))
+                .filter(p -> isPropertyAccessibleForLookup(p, type, propertyAccess))
+                .findFirst()
+                .orElse(null);
+
+        if (invocationContext || property == null) {
+            BoundCallTarget.AccessStrategy methodAccess = expression.isPrivate()
+                    ? BoundCallTarget.AccessStrategy.METHOD_HANDLE
+                    : BoundCallTarget.AccessStrategy.DIRECT;
+            Stream<MethodReference> methods = isStatic
+                    ? MemberLookup.getMethods(type).stream()
+                            .filter(MethodReference::isStatic)
+                            .filter(m -> isMethodAccessibleForLookup(m, type, methodAccess))
+                    : getInstanceMethodsWithExtensions(type, methodAccess).stream();
+            List<MethodReference> candidates = methods
                     .filter(m -> m.getName().equals(expression.name.value))
-                    .filter(m -> {
-                        if (m instanceof NativeMethodReference ref) {
-                            return context.isMethodVisible(ref.getUnderlying());
-                        } else {
-                            return true;
-                        }
-                    })
+                    .filter(m -> !(m instanceof NativeMethodReference ref) || context.isMethodVisible(ref.getUnderlying()))
                     .toList();
-            if (methods.isEmpty()) {
-                addDiagnostic(
-                        BinderErrors.MemberDoesNotExist,
-                        expression.name,
-                        callee.type.toString(), expression.name.value);
-                return new BoundPropertyAccessExpressionNode(
+            if (!candidates.isEmpty()) {
+                return new BoundMethodGroupExpressionNode(
                         expression,
                         callee,
-                        new BoundPropertyNode(expression.name, UnknownPropertyReference.instance),
-                        new BoundPropertyTarget(UnknownPropertyReference.instance, propertyAccess));
+                        candidates,
+                        new BoundUnresolvedMethodNode(expression.name),
+                        methodAccess);
             }
-
-            return new BoundMethodGroupExpressionNode(
-                    expression,
-                    callee,
-                    methods,
-                    new BoundUnresolvedMethodNode(expression.name),
-                    methodAccess);
-        } else {
-            PropertyReference property;
-            if (callee.type == SUnknown.instance || expression.name.value.isEmpty()) {
-                property = UnknownPropertyReference.instance;
-            } else {
-                property = MemberLookup.getProperties(callee.type).stream()
-                        .filter(p -> !p.isStatic())
-                        .filter(p -> isPropertyAccessibleForLookup(p, callee.type, propertyAccess))
-                        .filter(p -> p.getName().equals(expression.name.value))
-                        .findFirst()
-                        .orElse(null);
-            }
-            if (property != null) {
-                verifyPropertyAccessible(property, expression.name, propertyAccess);
-                return new BoundPropertyAccessExpressionNode(
-                        expression,
-                        callee,
-                        new BoundPropertyNode(expression.name, property),
-                        new BoundPropertyTarget(property, propertyAccess));
-            }
-
-            List<MethodReference> methods = getInstanceMethodsWithExtensions(callee.type, methodAccess)
-                    .stream()
-                    .filter(m -> m.getName().equals(expression.name.value))
-                    .filter(m -> {
-                        if (m instanceof NativeMethodReference ref) {
-                            return context.isMethodVisible(ref.getUnderlying());
-                        } else {
-                            return true;
-                        }
-                    })
-                    .toList();
-            if (methods.isEmpty()) {
-                addDiagnostic(
-                        BinderErrors.MemberDoesNotExist,
-                        expression.name,
-                        callee.type.toString(), expression.name.value);
-                return new BoundPropertyAccessExpressionNode(
-                        expression,
-                        callee,
-                        new BoundPropertyNode(expression.name, UnknownPropertyReference.instance),
-                        new BoundPropertyTarget(UnknownPropertyReference.instance, propertyAccess));
-            }
-
-            return new BoundMethodGroupExpressionNode(
-                    expression,
-                    callee,
-                    methods,
-                    new BoundUnresolvedMethodNode(expression.name),
-                    methodAccess);
         }
+
+        if (property == null) {
+            return null;
+        }
+
+        verifyPropertyAccessible(property, expression.name, propertyAccess);
+        return new BoundPropertyAccessExpressionNode(
+                expression,
+                callee,
+                new BoundPropertyNode(expression.name, property),
+                new BoundPropertyTarget(property, propertyAccess));
+    }
+
+    private BoundPropertyTarget.AccessStrategy getPropertyAccess(MemberAccessExpressionNode expression) {
+        return expression.isPrivate()
+                ? BoundPropertyTarget.AccessStrategy.VAR_HANDLE
+                : BoundPropertyTarget.AccessStrategy.DIRECT;
     }
 
     private void verifyPropertyAccessible(
@@ -2321,7 +2247,7 @@ public class Binder {
     }
 
     private BoundRefArgumentExpressionNode bindRefArgumentExpression(RefArgumentExpressionNode expression) {
-        BoundExpressionNode boundExpressionNode = bindNameExpression(expression.name);
+        BoundExpressionNode boundExpressionNode = bindNameExpression(expression.name, false);
         if (boundExpressionNode.getNodeType() != BoundNodeType.NAME_EXPRESSION) {
             addDiagnostic(BinderErrors.InvalidRefExpression, expression);
             return createInvalidRefArgumentExpression(
