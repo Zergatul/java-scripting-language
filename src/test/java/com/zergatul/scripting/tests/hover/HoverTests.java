@@ -155,6 +155,39 @@ public class HoverTests extends ComparatorTest {
     }
 
     @Test
+    public void inferredMethodReferenceTest() {
+        assertHover("""
+                let check = "abc".<cursor>contains;
+                """,
+                8,
+                List.of("boolean string.contains(string str)"));
+        assertHover("""
+                let <cursor>check = "abc".contains;
+                """,
+                5,
+                List.of("(local variable) fn<string => boolean> check"));
+    }
+
+    @Test
+    public void methodReferenceWithExplicitTypeTest() {
+        assertHover("""
+                fn<int => string> slice = "abc".<cursor>substring;
+                """,
+                9,
+                List.of("string string.substring(int beginIndex)"));
+    }
+
+    @Test
+    public void inferredFunctionReferenceTest() {
+        assertHover("""
+                int twice(int value) => value * 2;
+                let transform = <cursor>twice;
+                """,
+                5,
+                List.of("(function) int twice(int value)"));
+    }
+
+    @Test
     public void methodDocumentationTest() {
         assertHover("""
                 "".<cursor>matches("");

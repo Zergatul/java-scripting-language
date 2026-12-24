@@ -79,6 +79,20 @@ public class HoverProvider<T> {
                 }
             }
             case THIS_EXPRESSION -> response(factory.getThisHover(((BoundThisExpressionNode) node).type), range);
+            case UNRESOLVED_METHOD -> {
+                if (chain.size() > 2 && chain.get(2) instanceof BoundConversionNode conversion &&
+                        conversion.conversionInfo.method() != null) {
+                    yield response(factory.getMethodHover(conversion.conversionInfo.method()), range);
+                }
+                yield null;
+            }
+            case FUNCTION_GROUP -> {
+                if (chain.size() > 1 && chain.get(1) instanceof BoundConversionNode conversion &&
+                        conversion.conversionInfo.function() != null) {
+                    yield response(factory.getFunctionDeclarationHover(conversion.conversionInfo.function()), range);
+                }
+                yield null;
+            }
             case METHOD -> {
                 MethodReference method = ((BoundMethodNode) node).method;
                 if (method instanceof UnknownMethodReference) {

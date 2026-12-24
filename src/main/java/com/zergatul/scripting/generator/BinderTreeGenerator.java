@@ -730,6 +730,13 @@ public class BinderTreeGenerator {
     }
 
     private BoundExpressionNode rewriteAsync(BoundConversionNode node) {
+        if (node.expression instanceof BoundMethodGroupExpressionNode group) {
+            // Only the receiver is a value. The conversion needs the method group to bind it.
+            BoundMethodGroupExpressionNode rewritten = new BoundMethodGroupExpressionNode(
+                    group.syntaxNode, rewriteExpression(group.callee), group.candidates, group.method, group.access);
+            return new BoundConversionNode(rewritten, node.conversionInfo, node.type, node.getRange());
+        }
+
         LiftedVariable variable = new LiftedVariable(new LocalVariable(null, node.expression.type, null));
         storeExpressionValue(variable, node.expression);
         return new BoundConversionNode(

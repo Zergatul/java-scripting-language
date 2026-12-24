@@ -699,6 +699,9 @@ public class Binder {
         if (variableDeclaration.type.is(ParserNodeType.LET_TYPE)) {
             if (variableDeclaration.expression != null) {
                 expression = bindExpression(variableDeclaration.expression);
+                if (expression.type instanceof SMethodGroup) {
+                    expression = inferFunctionReference(expression, variableDeclaration.type);
+                }
                 if (expression.getNodeType() == BoundNodeType.UNCONVERTED_LAMBDA) {
                     addDiagnostic(BinderErrors.LetUnboundLambda, variableDeclaration.type);
                 }
@@ -742,6 +745,42 @@ public class Binder {
         BoundNameExpressionNode name = new BoundNameExpressionNode(variableDeclaration.name, symbolRef, variableType.type);
 
         return new BoundVariableDeclarationNode(variableDeclaration, variableType, name, expression);
+    }
+
+    private BoundExpressionNode inferFunctionReference(BoundExpressionNode expression, Locatable let) {
+        if (expression instanceof BoundParenthesizedExpressionNode parenthesized) {
+            return new BoundParenthesizedExpressionNode(
+                    parenthesized.syntaxNode,
+                    inferFunctionReference(parenthesized.inner, let));
+        }
+
+        ConversionInfo conversion;
+        SType returnType;
+        List<SType> parameterTypes;
+        if (expression instanceof BoundMethodGroupExpressionNode group) {
+            if (group.candidates.size() != 1) {
+                addDiagnostic(BinderErrors.LetOverloadedReference, let, group.method.name);
+                return new BoundInvalidExpressionNode(List.of(group), group.getRange());
+            }
+            MethodReference method = group.candidates.getFirst();
+            conversion = new ConversionInfo(ConversionType.METHOD_GROUP_TO_GENERIC, method);
+            returnType = method.getReturn();
+            parameterTypes = method.getParameterTypes();
+        } else if (expression instanceof BoundFunctionGroupExpressionNode group) {
+            if (group.candidates.size() != 1) {
+                addDiagnostic(BinderErrors.LetOverloadedReference, let, group.syntaxNode.value);
+                return new BoundInvalidExpressionNode(List.of(group), group.getRange());
+            }
+            Function function = group.candidates.getFirst();
+            conversion = new ConversionInfo(ConversionType.FUNCTION_TO_GENERIC, function);
+            returnType = function.getFunctionType().getReturnType();
+            parameterTypes = function.getParameterTypes();
+        } else {
+            return expression;
+        }
+
+        SGenericFunction type = context.getGenericFunction(returnType, parameterTypes.toArray(SType[]::new));
+        return convert(conversion, expression, type);
     }
 
     private BoundExpressionStatementNode bindExpressionStatement(ExpressionStatementNode statement) {
@@ -2423,6 +2462,9 @@ public class Binder {
             return new BoundImplicitCastExpressionNode(inner, new NoOpCastOperation(funcType, type), expression.getRange());
         }
 
+        if (expression instanceof BoundMethodGroupExpressionNode group && info.method() != null) {
+            verifyMethodAccessible(info.method(), group.method, group.access);
+        }
         return new BoundConversionNode(expression, info, type, expression.getRange());
     }
 

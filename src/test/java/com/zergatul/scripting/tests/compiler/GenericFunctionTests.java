@@ -170,6 +170,109 @@ public class GenericFunctionTests extends ComparatorTest {
     }
 
     @Test
+    public void inferFunctionAndMethodTest() {
+        String code = """
+                int twice(int value) => value * 2;
+                let transform = twice;
+                let add = intStorage.add;
+                add(transform(6));
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(12), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void inferredMethodCapturesReceiverOnceTest() {
+        String code = """
+                class Counter {
+                    int value;
+                    int next() {
+                        value++;
+                        return value;
+                    }
+                }
+                Counter create() {
+                    intStorage.add(0);
+                    return new Counter();
+                }
+                let next = (create().next);
+                intStorage.add(next());
+                intStorage.add(next());
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(0, 1, 2), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void inferStaticAndBuiltInMethodsTest() {
+        String code = """
+                let toInt = Java<java.lang.Math>.toIntExact;
+                let contains = "abc".contains;
+                intStorage.add(toInt(123));
+                boolStorage.add(contains("ab"));
+                boolStorage.add(contains("cd"));
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(123), ApiRoot.intStorage.list);
+        Assertions.assertIterableEquals(List.of(true, false), ApiRoot.boolStorage.list);
+    }
+
+    @Test
+    public void inferFunctionWithScriptClassTest() {
+        String code = """
+                class Data { int value; }
+                Data identity(Data data) => data;
+                let copy = identity;
+                let item = new Data();
+                item.value = 42;
+                intStorage.add(copy(item).value);
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void inferInterfaceAndPrivateMethodsTest() {
+        String code = """
+                typealias List = Java<java.util.List>;
+                List list = new Java<java.util.ArrayList>();
+                let count = list.size;
+                let read = new Java<com.zergatul.scripting.tests.compiler.GenericFunctionTests$Data>().#read;
+                list.add("one");
+                intStorage.add(count());
+                intStorage.add(read());
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(1, 42), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void overloadedReferencesRequireExplicitTypeTest() {
+        String code = """
+                int f() => 1;
+                int f(int x) => x;
+                ⟦let⟧ func = f;
+                ⟪let⟫ method = "abc".substring;
+                """;
+
+        comparator.assertDiagnostics(
+                ApiRoot.class,
+                code,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.LetOverloadedReference, "f"),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.LetOverloadedReference, "substring"));
+    }
+
+    @Test
     public void invalidFunctionConversionsTest() {
         String code = """
                 class Data {
@@ -315,6 +418,12 @@ public class GenericFunctionTests extends ComparatorTest {
                 code,
                 new MarkedDiagnostic("⟪⟫", BinderErrors.NoDefaultValue, "fn<int => int>"),
                 new MarkedDiagnostic("⟦⟧", BinderErrors.NoDefaultValue, "fn<int => boolean>"));
+    }
+
+    public static class Data {
+        private int read() {
+            return 42;
+        }
     }
 
     public static class ApiRoot {
