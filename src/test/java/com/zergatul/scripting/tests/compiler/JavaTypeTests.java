@@ -64,6 +64,84 @@ public class JavaTypeTests extends ComparatorTest {
     }
 
     @Test
+    public void fieldAndOverloadedMethodsWithSameNameTest() {
+        String code = """
+                let instance = new Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>();
+                instance.value = 10;
+                instance.value++;
+                intStorage.add(instance.value);
+                intStorage.add(instance.value());
+                intStorage.add(instance.value(5));
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(11, 22, 16), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void staticAndPrivateMemberCallsTest() {
+        String code = """
+                typealias Members = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>;
+                intStorage.add(Members.shared);
+                intStorage.add(Members.shared());
+                let instance = new Members();
+                intStorage.add(instance.#hidden);
+                intStorage.add(instance.#hidden());
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(1, 2, 3, 4), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void inheritedMemberCallsTest() {
+        String code = """
+                class Derived : Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members> {
+                    void test() {
+                        value = 7;
+                        intStorage.add(value());
+                        intStorage.add(this.value(1));
+                        intStorage.add(value);
+                    }
+                }
+                new Derived().test();
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of(14, 8, 7), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void callableFieldAndMethodWithSameNameTest() {
+        String code = """
+                let instance = new Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>();
+                stringStorage.add(instance.task());
+                stringStorage.add((instance.task)());
+                stringStorage.add(instance.callback());
+                """;
+
+        compile(ApiRoot.class, code).run();
+
+        Assertions.assertIterableEquals(List.of("method", "field", "callback"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void noOverloadDoesNotFallBackToCallableFieldTest() {
+        String code = """
+                let instance = new Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>();
+                instance.⟦process⟧(1);
+                """;
+
+        comparator.assertDiagnostics(
+                ApiRoot.class, code, "⟦⟧",
+                BinderErrors.NoOverloadedMethods,
+                "process", 1, "Candidates:\nvoid process()");
+    }
+
+    @Test
     public void enumTest() {
         String code = """
                 int func(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA> e) {
@@ -400,6 +478,38 @@ public class JavaTypeTests extends ComparatorTest {
         public static int getInt() {
             return 123456;
         }
+    }
+
+    @SuppressWarnings("unused")
+    public static class Members {
+        public int value;
+        public static final int shared = 1;
+        private final int hidden = 3;
+        public MyCallable task = () -> "field";
+        public MyCallable callback = () -> "callback";
+        public IntCallable process = Integer::toString;
+
+        public int value() {
+            return value * 2;
+        }
+
+        public int value(int delta) {
+            return value + delta;
+        }
+
+        public static int shared() {
+            return 2;
+        }
+
+        private int hidden() {
+            return 4;
+        }
+
+        public String task() {
+            return "method";
+        }
+
+        public void process() {}
     }
 
     @SuppressWarnings("unused")
