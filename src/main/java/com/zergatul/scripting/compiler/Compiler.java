@@ -178,7 +178,10 @@ public class Compiler {
             }
         }
 
-        // have to be compiled first, because JVM requires parent classes/interfaces to be defined before defining child
+        // Function signatures can reference script classes before their bytecode is emitted.
+        for (BoundClassNode classNode : classes) {
+            classNode.getDeclaredType().setInternalName(context.getClassName() + "$" + classNode.name.value);
+        }
         configureFunctionInternalNames(functions);
         compileGenericFunctions(context.getGenericFunctions(), context);
         compileClasses(classes, writer, context);
@@ -202,12 +205,6 @@ public class Compiler {
 
     private void compileClasses(List<BoundClassNode> classNodes, ClassWriter writer, CompilerContext context) {
         sortClassNodes(classNodes);
-
-        // setup class names in advance for forward references
-        for (BoundClassNode classNode : classNodes) {
-            String name = context.getClassName() + "$" + classNode.name.value;
-            classNode.getDeclaredType().setInternalName(name);
-        }
 
         // Methods may merge types whose classes have not been emitted yet.
         for (BoundClassNode classNode : classNodes) {
@@ -3595,7 +3592,7 @@ public class Compiler {
                     Objects.requireNonNull(expression.conversionInfo.method()),
                     getFunctionalInterface(expression.type));
 
-            case METHOD_GROUP_TO_GENERIC -> compileInstanceMethodToGeneric(
+            case METHOD_GROUP_TO_GENERIC -> compileMethodToGeneric(
                     visitor,
                     context,
                     (BoundMethodGroupExpressionNode) expression.expression,
@@ -3672,7 +3669,7 @@ public class Compiler {
                 H_INVOKESTATIC,
                 context.getClassName(),
                 function.getInternalName(),
-                genericFunction.getMethodDescriptor(),
+                function.getFunctionType().getMethodDescriptor(),
                 false);
 
         visitor.visitInvokeDynamicInsn(
@@ -3717,7 +3714,13 @@ public class Compiler {
                 Type.getType(functionalInterface.getIntermediateMethodDescriptor()));
     }
 
-    private void compileInstanceMethodToGeneric(MethodVisitor visitor, CompilerContext context, BoundMethodGroupExpressionNode methodGroupNode, MethodReference method, SGenericFunction genericFunction) {
+    private void compileMethodToGeneric(
+            MethodVisitor visitor,
+            CompilerContext context,
+            BoundMethodGroupExpressionNode methodGroupNode,
+            MethodReference method,
+            SGenericFunction genericFunction
+    ) {
         Handle bsm = new Handle(
                 H_INVOKESTATIC,
                 Type.getInternalName(LambdaMetafactory.class),
@@ -3731,23 +3734,68 @@ public class Compiler {
                         + "Ljava/lang/invoke/CallSite;",
                 false);
 
-        Handle impl = new Handle(
-                H_INVOKEVIRTUAL,
-                method.getOwner().getInternalName(),
-                method.getName(),
-                method.getDescriptor(),
-                false);
-
-        compileExpression(visitor, context, methodGroupNode.callee);
+        Type[] captures;
+        if (method.isStatic()) {
+            captures = new Type[0];
+        } else {
+            compileExpression(visitor, context, methodGroupNode.callee);
+            captures = new Type[] { Type.getType(methodGroupNode.callee.type.getDescriptor()) };
+        }
+        Handle impl = getMethodReferenceHandle(context, methodGroupNode, method, captures);
         visitor.visitInvokeDynamicInsn(
                 genericFunction.getMethodName(),
-                Type.getMethodDescriptor(
-                        Type.getObjectType(genericFunction.getInternalName()),
-                        Type.getObjectType(method.getOwner().getInternalName())),
+                Type.getMethodDescriptor(genericFunction.getAsmType(), captures),
                 bsm,
                 Type.getType(genericFunction.getMethodDescriptor()),
                 impl,
                 Type.getType(genericFunction.getMethodDescriptor()));
+    }
+
+    private Handle getMethodReferenceHandle(
+            CompilerContext context,
+            BoundMethodGroupExpressionNode group,
+            MethodReference method,
+            Type[] captures
+    ) {
+        if (method instanceof NativeMethodReference nativeMethod && method.getVisibility() == Visibility.PUBLIC) {
+            Method target = nativeMethod.getUnderlying();
+            boolean isInterface = target.getDeclaringClass().isInterface();
+            int tag = method.isStatic() ? H_INVOKESTATIC : isInterface ? H_INVOKEINTERFACE : H_INVOKEVIRTUAL;
+            return new Handle(
+                    tag,
+                    Type.getInternalName(target.getDeclaringClass()),
+                    target.getName(),
+                    Type.getMethodDescriptor(target),
+                    isInterface);
+        }
+
+        // Built-ins, extensions and private accesses can emit more than a single JVM call.
+        // Use their normal invocation code in a static adapter for LambdaMetafactory.
+        SDeclaredType owner = context.getMemberAccessClassType();
+        String ownerName = owner != null ? owner.getInternalName() : context.getClassName();
+        String name = "$methodRef$" + context.getNextUniqueIndex();
+        List<SType> parameters = method.getParameterTypes();
+        Type[] args = Arrays.copyOf(captures, captures.length + parameters.size());
+        for (int i = 0; i < parameters.size(); i++) {
+            args[captures.length + i] = Type.getType(parameters.get(i).getDescriptor());
+        }
+        Type result = Type.getType(method.getReturn().getDescriptor());
+        String descriptor = Type.getMethodDescriptor(result, args);
+        MethodVisitor adapter = context.getClassWriter().visitMethod(
+                ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, name, descriptor, null, null);
+        adapter.visitCode();
+        BoundCallTarget target = new BoundCallTarget(method, BoundCallTarget.DispatchKind.NORMAL, group.access);
+        compileMethodCallTarget(adapter, context, target, () -> {
+            int index = 0;
+            for (Type arg : args) {
+                adapter.visitVarInsn(arg.getOpcode(ILOAD), index);
+                index += arg.getSize();
+            }
+        });
+        adapter.visitInsn(result.getOpcode(IRETURN));
+        adapter.visitMaxs(0, 0);
+        adapter.visitEnd();
+        return new Handle(H_INVOKESTATIC, ownerName, name, descriptor, false);
     }
 
     private void compileStaticReferenceExpression() {

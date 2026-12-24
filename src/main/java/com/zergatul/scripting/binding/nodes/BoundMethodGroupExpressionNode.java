@@ -51,12 +51,12 @@ public class BoundMethodGroupExpressionNode extends BoundExpressionNode {
 
     @Override
     public void accept(BinderTreeVisitor visitor) {
-
+        acceptChildren(visitor);
     }
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-
+        callee.accept(visitor);
     }
 
     @Override

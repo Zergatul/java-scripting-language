@@ -95,6 +95,7 @@ public class BinderErrors {
     public static final ErrorCode VisibilityModifierNotAllowed = new ErrorCode("B094", "Visibility modifiers are only allowed on class fields, constructors, and methods");
     public static final ErrorCode PrivateMethodCannotBeVirtual = new ErrorCode("B095", "Private methods cannot be abstract or virtual");
     public static final ErrorCode CannotReduceMethodVisibility = new ErrorCode("B096", "Cannot reduce visibility when overriding a method");
+    public static final ErrorCode LetOverloadedReference = new ErrorCode("B097", "'%s' has multiple overloads. Use an explicit function type instead of 'let'.");
 
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

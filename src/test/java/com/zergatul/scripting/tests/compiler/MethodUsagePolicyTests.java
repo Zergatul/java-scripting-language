@@ -18,6 +18,17 @@ import java.util.Optional;
 public class MethodUsagePolicyTests extends ComparatorTest {
 
     @Test
+    public void inferredMethodReferenceTest() {
+        String code = "let add = intStorage.add;";
+        comparator.assertEquals(
+                List.of(new DiagnosticMessage(
+                        BinderErrors.MethodUsageNotAllowed,
+                        new SingleLineTextRange(1, 22, 21, 3),
+                        "Restricted method")),
+                getDiagnostics(code, method -> Optional.of("Restricted method")));
+    }
+
+    @Test
     public void basicTest() {
         String code = """
                 boolStorage.add(true);

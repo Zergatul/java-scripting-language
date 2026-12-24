@@ -27,6 +27,51 @@ public class AsyncFunctionTests extends ComparatorTest {
     }
 
     @Test
+    public void inferFutureReturningMethodTest() {
+        String code = """
+                let create = futures.createInt;
+                intStorage.add(await create());
+                """;
+
+        CompletableFuture<?> future = compileAsync(ApiRoot.class, code).run();
+        ApiRoot.futures.getInt(0).complete(42);
+        future.join();
+
+        Assertions.assertIterableEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void inferMethodReferenceAcrossAwaitTest() {
+        String code = """
+                let text = "abc";
+                await futures.create();
+                let upper = text.toUpper;
+                await futures.create();
+                stringStorage.add(upper());
+                """;
+
+        CompletableFuture<?> future = compileAsync(ApiRoot.class, code).run();
+        ApiRoot.futures.get(0).complete(null);
+        ApiRoot.futures.get(1).complete(null);
+        future.join();
+
+        Assertions.assertIterableEquals(List.of("ABC"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void inferMethodOnAwaitedReceiverTest() {
+        String code = """
+                async string getText() => "abc";
+                let upper = (await getText()).toUpper;
+                stringStorage.add(upper());
+                """;
+
+        compileAsync(ApiRoot.class, code).run().join();
+
+        Assertions.assertIterableEquals(List.of("ABC"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
     public void noAwaitTest() {
         String code = """
                 async void func() {
