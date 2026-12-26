@@ -1007,7 +1007,7 @@ public class ClassTests extends ComparatorTest {
         program.run();
 
         Assertions.assertEquals(1, ApiRoot.objectStorage.list.size());
-        Assertions.assertNull(ApiRoot.objectStorage.list.getFirst());
+        Assertions.assertNull(ApiRoot.objectStorage.list.get(0));
     }
 
     private static void assertVisibility(Member member, int expected) {

@@ -441,7 +441,7 @@ public class JavaTypeTests extends ComparatorTest {
         program.run();
 
         Assertions.assertEquals(1, ApiRoot.objectStorage.list.size());
-        Assertions.assertNull(ApiRoot.objectStorage.list.getFirst());
+        Assertions.assertNull(ApiRoot.objectStorage.list.get(0));
     }
 
     public static class ApiRoot {

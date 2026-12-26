@@ -762,7 +762,7 @@ public class Binder {
                 addDiagnostic(BinderErrors.LetOverloadedReference, let, group.method.name);
                 return new BoundInvalidExpressionNode(List.of(group), group.getRange());
             }
-            MethodReference method = group.candidates.getFirst();
+            MethodReference method = group.candidates.get(0);
             conversion = new ConversionInfo(ConversionType.METHOD_GROUP_TO_GENERIC, method);
             returnType = method.getReturn();
             parameterTypes = method.getParameterTypes();
@@ -771,7 +771,7 @@ public class Binder {
                 addDiagnostic(BinderErrors.LetOverloadedReference, let, group.syntaxNode.value);
                 return new BoundInvalidExpressionNode(List.of(group), group.getRange());
             }
-            Function function = group.candidates.getFirst();
+            Function function = group.candidates.get(0);
             conversion = new ConversionInfo(ConversionType.FUNCTION_TO_GENERIC, function);
             returnType = function.getFunctionType().getReturnType();
             parameterTypes = function.getParameterTypes();
