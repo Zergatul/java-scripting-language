@@ -24,7 +24,7 @@ public class StringTests {
     @Test
     public void initialValueTest() {
         String code = """
-                string s;
+                let s: string;
                 stringStorage.add(s);
                 """;
 
@@ -39,7 +39,7 @@ public class StringTests {
     @Test
     public void initExpressionTest() {
         String code = """
-                string s = "test" + "123";
+                let s: string = "test" + "123";
                 stringStorage.add(s);
                 """;
 
@@ -85,13 +85,13 @@ public class StringTests {
     public void concatChainTest() {
         String code = """
                 class Value {
-                    int value;
+                    value: int;
 
-                    constructor(int value) {
+                    constructor(value: int) {
                         this.value = value;
                     }
 
-                    override string toString() {
+                    override toString(): string {
                         intStorage.add(value);
                         return value.toString();
                     }
@@ -120,7 +120,7 @@ public class StringTests {
     @Test
     public void lengthTest() {
         String code = """
-                string s1 = "123456789";
+                let s1: string = "123456789";
                 intStorage.add(s1.length);
                 """;
 
@@ -163,7 +163,7 @@ public class StringTests {
     @Test
     public void characterIndexerTest() {
         String code = """
-                string s = "abc";
+                let s: string = "abc";
                 intStorage.add(s[0]);
                 intStorage.add(s[1]);
                 intStorage.add(s[2]);
@@ -299,9 +299,9 @@ public class StringTests {
     @Test
     public void getMatches1Test() {
         String code = """
-                string[] matches = "[1022] Log message.".getMatches("\\\\[(.+)\\\\]\\\\s+(.+)");
+                let matches: string[] = "[1022] Log message.".getMatches("\\\\[(.+)\\\\]\\\\s+(.+)");
                 intStorage.add(matches.length);
-                foreach (string s in matches) stringStorage.add(s);
+                foreach (let s: string in matches) stringStorage.add(s);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -314,13 +314,13 @@ public class StringTests {
     @Test
     public void getMatches2Test() {
         String code = """
-                string[] matches = "BANANA".getMatches("(an)", 0);
+                let matches: string[] = "BANANA".getMatches("(an)", 0);
                 intStorage.add(matches.length);
-                foreach (string s in matches) stringStorage.add(s);
+                foreach (let s: string in matches) stringStorage.add(s);
                 
                 matches = "BANANA".getMatches("(an)", 0x02);
                 intStorage.add(matches.length);
-                foreach (string s in matches) stringStorage.add(s);
+                foreach (let s: string in matches) stringStorage.add(s);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);

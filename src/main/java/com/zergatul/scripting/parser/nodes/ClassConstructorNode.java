@@ -16,7 +16,7 @@ public class ClassConstructorNode extends ClassMemberNode {
     public final ParameterListNode parameters;
     public final @Nullable Token colon;
     public final @Nullable ConstructorInitializerNode initializer;
-    public final @Nullable Token arrow;
+    public final @Nullable Token equal;
     public final StatementNode body;
 
     public ClassConstructorNode(
@@ -25,7 +25,7 @@ public class ClassConstructorNode extends ClassMemberNode {
             ParameterListNode parameters,
             @Nullable Token colon,
             @Nullable ConstructorInitializerNode initializer,
-            @Nullable Token arrow,
+            @Nullable Token equal,
             StatementNode body,
             TextRange range
     ) {
@@ -35,7 +35,7 @@ public class ClassConstructorNode extends ClassMemberNode {
         this.parameters = parameters;
         this.colon = colon;
         this.initializer = initializer;
-        this.arrow = arrow;
+        this.equal = equal;
         this.body = body;
     }
 
@@ -66,8 +66,8 @@ public class ClassConstructorNode extends ClassMemberNode {
         if (initializer != null) {
             nodes.add(initializer);
         }
-        if (arrow != null) {
-            nodes.add(arrow);
+        if (equal != null) {
+            nodes.add(equal);
         }
         nodes.add(body);
         return nodes;

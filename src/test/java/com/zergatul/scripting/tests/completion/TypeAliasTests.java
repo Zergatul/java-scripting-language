@@ -35,7 +35,7 @@ public class TypeAliasTests {
         assertSuggestions("""
                 typealias Str = string;
                 type<cursor>
-                int x = 1;
+                let x: int = 1;
                 """,
                 context -> Lists.of(
                         unitMembers,
@@ -48,7 +48,7 @@ public class TypeAliasTests {
     @Test
     public void suggestTypeAliasKeywordTest3() {
         assertSuggestions("""
-                static int a = 1;
+                static a: int = 1;
                 typealias Str = string;
                 type<cursor>
                 a = 2;
@@ -66,7 +66,7 @@ public class TypeAliasTests {
     public void singleWordStatementStartAliasedTypeTest() {
         assertSuggestions("""
                 typealias Str = string;
-                int x = 1;
+                let x: int = 1;
                 Str<cursor>
                 x = 2;
                 """,
@@ -81,7 +81,7 @@ public class TypeAliasTests {
     public void singleWordStatementStartDeclaredClassTypeTest() {
         assertSuggestions("""
                 class Class {}
-                int x = 1;
+                let x: int = 1;
                 Class<cursor>
                 x = 2;
                 """,

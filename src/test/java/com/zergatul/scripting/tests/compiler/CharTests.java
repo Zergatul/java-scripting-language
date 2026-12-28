@@ -32,7 +32,7 @@ public class CharTests {
                 intStorage.add('\\t');
                 intStorage.add('\\b');
                 
-                char ch = '!';
+                let ch: char = '!';
                 intStorage.add(ch);
                 """;
 

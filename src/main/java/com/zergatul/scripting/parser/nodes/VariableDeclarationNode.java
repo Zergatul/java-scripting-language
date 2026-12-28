@@ -11,25 +11,29 @@ import java.util.List;
 
 public class VariableDeclarationNode extends StatementNode {
 
-    public final TypeNode type;
+    public final Token keyword;
     public final NameExpressionNode name;
+    public final @Nullable Token colon;
+    public final TypeNode type;
     public final @Nullable Token equal;
     public final @Nullable ExpressionNode expression;
     public final Token semicolon;
 
     public VariableDeclarationNode(
-            TypeNode type,
+            Token keyword,
             NameExpressionNode name,
+            @Nullable Token colon,
+            TypeNode type,
             @Nullable Token equal,
             @Nullable ExpressionNode expression,
             Token semicolon
     ) {
-        super(ParserNodeType.VARIABLE_DECLARATION, TextRange.combine(type, semicolon));
-
+        super(ParserNodeType.VARIABLE_DECLARATION, TextRange.combine(keyword, semicolon));
         assert (equal != null) == (expression != null);
-
-        this.type = type;
+        this.keyword = keyword;
         this.name = name;
+        this.colon = colon;
+        this.type = type;
         this.equal = equal;
         this.expression = expression;
         this.semicolon = semicolon;
@@ -48,8 +52,12 @@ public class VariableDeclarationNode extends StatementNode {
     @Override
     public List<Locatable> getChildNodes() {
         List<Locatable> nodes = new ArrayList<>();
-        nodes.add(type);
+        nodes.add(keyword);
         nodes.add(name);
+        if (colon != null) {
+            nodes.add(colon);
+            nodes.add(type);
+        }
         if (equal != null) {
             nodes.add(equal);
         }
@@ -62,8 +70,8 @@ public class VariableDeclarationNode extends StatementNode {
 
     @Override
     public void acceptChildren(ParserTreeVisitor visitor) {
-        type.accept(visitor);
         name.accept(visitor);
+        type.accept(visitor);
         if (expression != null) {
             expression.accept(visitor);
         }
@@ -71,6 +79,6 @@ public class VariableDeclarationNode extends StatementNode {
 
     @Override
     public StatementNode updateWithSemicolon(Token semicolon) {
-        return new VariableDeclarationNode(type, name, equal, expression, semicolon);
+        return new VariableDeclarationNode(keyword, name, colon, type, equal, expression, semicolon);
     }
 }

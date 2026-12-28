@@ -12,26 +12,29 @@ import java.util.List;
 public class ClassMethodNode extends ClassMemberNode {
 
     public final ModifiersNode modifiers;
-    public final TypeNode type;
     public final NameExpressionNode name;
     public final ParameterListNode parameters;
-    public final @Nullable Token arrow;
+    public final Token colon;
+    public final TypeNode type;
+    public final @Nullable Token equal;
     public final StatementNode body;
 
     public ClassMethodNode(
             ModifiersNode modifiers,
-            TypeNode type,
             NameExpressionNode name,
             ParameterListNode parameters,
-            @Nullable Token arrow,
+            Token colon,
+            TypeNode type,
+            @Nullable Token equal,
             StatementNode body
     ) {
         super(ParserNodeType.CLASS_METHOD, TextRange.combine(modifiers, body));
         this.modifiers = modifiers;
-        this.type = type;
         this.name = name;
         this.parameters = parameters;
-        this.arrow = arrow;
+        this.colon = colon;
+        this.type = type;
+        this.equal = equal;
         this.body = body;
     }
 
@@ -43,9 +46,9 @@ public class ClassMethodNode extends ClassMemberNode {
     @Override
     public void acceptChildren(ParserTreeVisitor visitor) {
         modifiers.accept(visitor);
-        type.accept(visitor);
         name.accept(visitor);
         parameters.accept(visitor);
+        type.accept(visitor);
         body.accept(visitor);
     }
 
@@ -53,10 +56,12 @@ public class ClassMethodNode extends ClassMemberNode {
     public List<Locatable> getChildNodes() {
         List<Locatable> nodes = new ArrayList<>();
         nodes.add(modifiers);
-        nodes.add(type);
+        nodes.add(name);
         nodes.add(parameters);
-        if (arrow != null) {
-            nodes.add(arrow);
+        nodes.add(colon);
+        nodes.add(type);
+        if (equal != null) {
+            nodes.add(equal);
         }
         nodes.add(body);
         return nodes;

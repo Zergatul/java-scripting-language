@@ -64,6 +64,8 @@ public class ParserDumper extends Dumper {
             case META_TYPE_OF_EXPRESSION -> dump((MetaTypeOfExpressionNode) node);
             case JAVA_TYPE -> dump((JavaTypeNode) node);
             case LAMBDA_EXPRESSION -> dump((LambdaExpressionNode) node);
+            case JAVA_TYPE_NAME -> dump((JavaQualifiedTypeNameNode) node);
+            case TYPE_PATTERN -> dump((TypePatternNode) node);
             case IS_EXPRESSION -> dump((IsExpressionNode) node);
             case STATIC_REFERENCE -> dump((StaticReferenceNode) node);
             case FUNCTION_TYPE_PARAMETER -> dump((FunctionTypeParameterNode) node);
@@ -175,16 +177,19 @@ public class ParserDumper extends Dumper {
         incIndent();
         dump(node.modifiers);
         commaBreak();
-        dump(node.type);
-        commaBreak();
         dump(node.name);
         commaBreak();
         dump(node.parameters);
         commaBreak();
-        dump(node.arrow);
+        dump(node.colon);
+        commaBreak();
+        dump(node.type);
+        commaBreak();
+        dump(node.equal);
         commaBreak();
         dump(node.body);
         sb.append(")");
+        decIndent();
     }
 
     private void dump(ClassNode node) {
@@ -204,6 +209,7 @@ public class ParserDumper extends Dumper {
         commaBreak();
         dump(node.closeBrace);
         sb.append(")");
+        decIndent();
     }
 
     private void dump(CompilationUnitNode node) {
@@ -238,13 +244,17 @@ public class ParserDumper extends Dumper {
         incIndent();
         dump(node.modifiers);
         commaBreak();
-        dump(node.returnType);
+        dump(node.keyword);
         commaBreak();
         dump(node.name);
         commaBreak();
         dump(node.parameters);
         commaBreak();
-        dump(node.arrow);
+        dump(node.colon);
+        commaBreak();
+        dump(node.returnType);
+        commaBreak();
+        dump(node.equal);
         commaBreak();
         dump(node.body);
         sb.append(")");
@@ -282,10 +292,12 @@ public class ParserDumper extends Dumper {
     private void dump(ParameterNode node) {
         fullLine("new ParameterNode(");
         incIndent();
-        dump(node.getType());
-        commaBreak();
         dump(node.getName());
-        sb.append(')');
+        commaBreak();
+        dump(node.colon);
+        commaBreak();
+        dump(node.getType());
+        sb.append(")");
         decIndent();
     }
 
@@ -336,9 +348,13 @@ public class ParserDumper extends Dumper {
         commaBreak();
         dump(node.openParen);
         commaBreak();
-        dump(node.typeNode);
+        dump(node.let);
         commaBreak();
         dump(node.name);
+        commaBreak();
+        dump(node.colon);
+        commaBreak();
+        dump(node.typeNode);
         commaBreak();
         dump(node.in);
         commaBreak();
@@ -348,6 +364,7 @@ public class ParserDumper extends Dumper {
         commaBreak();
         dump(node.body);
         sb.append(")");
+        decIndent();
     }
 
     private void dump(WhileLoopStatementNode node) {
@@ -413,9 +430,13 @@ public class ParserDumper extends Dumper {
     private void dump(VariableDeclarationNode node) {
         fullLine("new VariableDeclarationNode(");
         incIndent();
-        dump(node.type);
+        dump(node.keyword);
         commaBreak();
         dump(node.name);
+        commaBreak();
+        dump(node.colon);
+        commaBreak();
+        dump(node.type);
         commaBreak();
         dump(node.equal);
         commaBreak();
@@ -656,8 +677,16 @@ public class ParserDumper extends Dumper {
         decIndent();
     }
 
+    private void dump(TypePatternNode node) {
+        fullLine("new TypePatternNode(");
+        incIndent();
+        dump(node.typeNode);
+        sb.append(")");
+        decIndent();
+    }
+
     private void dump(IsExpressionNode node) {
-        fullLine("new TypeTestExpressionNode(");
+        fullLine("new IsExpressionNode(");
         incIndent();
         dump(node.expression);
         commaBreak();

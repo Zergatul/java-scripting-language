@@ -156,7 +156,7 @@ public final class SyntaxFactory {
             statementsList = new StatementsListNode(List.of(), TextRange.MISSING);
             type = new InvalidTypeNode(Token.MISSING);
             unaryOperator = new UnaryOperatorNode(Token.MISSING, UnaryOperator.PLUS);
-            variableDeclaration = new VariableDeclarationNode(letType, nameExpression, null, null, Token.MISSING);
+            variableDeclaration = new VariableDeclarationNode(letType.token, nameExpression, null, letType, null, null, Token.MISSING);
 
             assignmentStatement = new AssignmentStatementNode(expression, assignmentOperator, expression, null, TextRange.MISSING);
             binaryExpression = new BinaryExpressionNode(expression, binaryOperator, expression);

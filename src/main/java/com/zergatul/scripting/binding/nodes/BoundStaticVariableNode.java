@@ -44,8 +44,8 @@ public class BoundStaticVariableNode extends BoundCompilationUnitMemberNode {
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-        type.accept(visitor);
         name.accept(visitor);
+        type.accept(visitor);
         if (expression != null) {
             expression.accept(visitor);
         }
@@ -53,15 +53,15 @@ public class BoundStaticVariableNode extends BoundCompilationUnitMemberNode {
 
     @Override
     public boolean isOpen() {
-        return (expression != null && expression.isMissing()) || name.isMissing();
+        return (expression != null && expression.isMissing()) || name.isMissing() || type.isMissing();
     }
 
     @Override
     public List<BoundNode> getChildren() {
         if (expression != null) {
-            return List.of(type, name, expression);
+            return List.of(name, type, expression);
         } else {
-            return List.of(type, name);
+            return List.of(name, type);
         }
     }
 }

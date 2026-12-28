@@ -23,12 +23,15 @@ public class NewExpressionTests extends ParserTestBase {
                         new CompilationUnitMembersListNode(List.of(), new SingleLineTextRange(1, 1, 0, 0)),
                         new StatementsListNode(List.of(
                                 new VariableDeclarationNode(
-                                        new LetTypeNode(
-                                                new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1))),
                                         new NameExpressionNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "x", new SingleLineTextRange(1, 5, 4, 1))
                                                         .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 6, 5, 1)))),
+                                        null,
+                                        new LetTypeNode(
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
                                         new Token(TokenType.EQUAL, new SingleLineTextRange(1, 7, 6, 1))
                                                 .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 8, 7, 1))),
                                         new ArrayCreationExpressionNode(
@@ -60,12 +63,15 @@ public class NewExpressionTests extends ParserTestBase {
                         new CompilationUnitMembersListNode(List.of(), new SingleLineTextRange(1, 1, 0, 0)),
                         new StatementsListNode(List.of(
                                 new VariableDeclarationNode(
-                                        new LetTypeNode(
-                                                new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1))),
                                         new NameExpressionNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "x", new SingleLineTextRange(1, 5, 4, 1))
                                                         .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 6, 5, 1)))),
+                                        null,
+                                        new LetTypeNode(
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
                                         new Token(TokenType.EQUAL, new SingleLineTextRange(1, 7, 6, 1))
                                                 .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 8, 7, 1))),
                                         new ArrayInitializerExpressionNode(
@@ -117,12 +123,15 @@ public class NewExpressionTests extends ParserTestBase {
                         new CompilationUnitMembersListNode(List.of(), new SingleLineTextRange(1, 1, 0, 0)),
                         new StatementsListNode(List.of(
                                 new VariableDeclarationNode(
-                                        new LetTypeNode(
-                                                new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1))),
                                         new NameExpressionNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "x", new SingleLineTextRange(1, 5, 4, 1))
                                                         .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 6, 5, 1)))),
+                                        null,
+                                        new LetTypeNode(
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
                                         new Token(TokenType.EQUAL, new SingleLineTextRange(1, 7, 6, 1))
                                                 .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 8, 7, 1))),
                                         new ObjectCreationExpressionNode(
@@ -134,10 +143,10 @@ public class NewExpressionTests extends ParserTestBase {
                                                         new Token(TokenType.LEFT_PARENTHESES, new SingleLineTextRange(1, 19, 18, 1)),
                                                         SeparatedList.of(),
                                                         new Token(TokenType.RIGHT_PARENTHESES, new SingleLineTextRange(1, 20, 19, 1)))),
-                                        new Token(TokenType.SEMICOLON, new SingleLineTextRange(1, 21, 20, 1))
-                                                .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(1, 22, 2, 1, 21, 1))))),
-                                new SingleLineTextRange(1, 1, 0, 21)),
-                        new EndOfFileToken(new SingleLineTextRange(2, 1, 22, 0))),
+                                                new Token(TokenType.SEMICOLON, new SingleLineTextRange(1, 21, 20, 1))
+                                                        .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(1, 22, 2, 1, 21, 1))))),
+                                        new SingleLineTextRange(1, 1, 0, 21)),
+                                new EndOfFileToken(new SingleLineTextRange(2, 1, 22, 0))),
                 result.unit());
     }
 }

@@ -68,7 +68,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void noBlock2Test() {
         String code = """
-                static int x = 100;
+                static x: int = 100;
                 run.once(() => x = 200);
                 intStorage.add(x);
                 """;
@@ -82,7 +82,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void noBlock3Test() {
         String code = """
-                static int x = 100;
+                static x: int = 100;
                 run.once(() => x++);
                 intStorage.add(x);
                 """;
@@ -96,7 +96,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void noBlock4Test() {
         String code = """
-                static int x = 100;
+                static x: int = 100;
                 run.once(() => x--);
                 intStorage.add(x);
                 """;
@@ -110,7 +110,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void noBlock5Test() {
         String code = """
-                static int x = 100;
+                static x: int = 100;
                 run.once(() => x *= 3);
                 intStorage.add(x);
                 """;
@@ -196,7 +196,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void returnContextTest() {
         String code = """
-                int a = 123;
+                let a: int = 123;
                 run.once(() => intStorage.add(321));
                 intStorage.add(a);
                 """;
@@ -246,8 +246,8 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void map1Test() {
         String code = """
-                int[] array = run.map(new int[] { 1, 2, 3, 4, 5 }, i => i * 2);
-                foreach (int i in array) intStorage.add(i);
+                let array: int[] = run.map(new int[] { 1, 2, 3, 4, 5 }, i => i * 2);
+                foreach (let i: int in array) intStorage.add(i);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -259,10 +259,10 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void map2Test() {
         String code = """
-                int x2(int value) { return value * 2; }
+                function x2(value: int): int { return value * 2; }
                 
-                int[] array = run.map(new int[] { 1, 2, 3, 4, 5 }, x2);
-                foreach (int i in array) intStorage.add(i);
+                let array: int[] = run.map(new int[] { 1, 2, 3, 4, 5 }, x2);
+                foreach (let i: int in array) intStorage.add(i);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -274,8 +274,8 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void map3Test() {
         String code = """
-                int[] array = run.map(new int[] { 1, 2, 3, 4, 5 }, i => { return i * 2; });
-                foreach (int i in array) intStorage.add(i);
+                let array: int[] = run.map(new int[] { 1, 2, 3, 4, 5 }, i => { return i * 2; });
+                foreach (let i: int in array) intStorage.add(i);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -287,7 +287,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void reduce1Test() {
         String code = """
-                int result = run.reduce(new int[] { 1, 2, 3, 4, 5 }, 100, (acc, value) => acc + value * value);
+                let result: int = run.reduce(new int[] { 1, 2, 3, 4, 5 }, 100, (acc, value) => acc + value * value);
                 intStorage.add(result);
                 """;
 
@@ -300,9 +300,9 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void reduce2Test() {
         String code = """
-                int func(int acc, int value) { return acc + value * value; }
+                function func(acc: int, value: int): int { return acc + value * value; }
                 
-                int result = run.reduce(new int[] { 1, 2, 3, 4, 5 }, 100, func);
+                let result: int = run.reduce(new int[] { 1, 2, 3, 4, 5 }, 100, func);
                 intStorage.add(result);
                 """;
 
@@ -315,7 +315,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureInt1Test() {
         String code = """
-                int a = 100;
+                let a: int = 100;
                 a++;
                 intStorage.add(a);
                 run.once(() => a = 200);
@@ -331,7 +331,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureInt2Test() {
         String code = """
-                int a = 100;
+                let a: int = 100;
                 run.once(() => {
                     run.once(() => {
                         a = 200;
@@ -349,9 +349,9 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureInt3Test() {
         String code = """
-                int a = 100;
+                let a: int = 100;
                 run.once(() => {
-                    int b = 200;
+                    let b: int = 200;
                     run.once(() => {
                         a += b;
                     });
@@ -368,11 +368,11 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureInt4Test() {
         String code = """
-                int a = 1;
-                int b = 2;
-                int c = 3;
-                int d = 4;
-                int e = 5;
+                let a: int = 1;
+                let b: int = 2;
+                let c: int = 3;
+                let d: int = 4;
+                let e: int = 5;
                 run.once(() => {
                     a++;
                     run.once(() => {
@@ -404,7 +404,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureInt5Test() {
         String code = """
-                int x;
+                let x: int;
                 run.multiple(1, () => {
                     run.multiple(2, () => {
                         run.multiple(3, () => {
@@ -428,15 +428,15 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureInt6Test() {
         String code = """
-                int x1 = 1;
+                let x1: int = 1;
                 run.multiple(1, () => {
-                    int x2 = 2;
+                    let x2: int = 2;
                     run.multiple(2, () => {
-                        int x3 = 3;
+                        let x3: int = 3;
                         run.multiple(3, () => {
-                            int x4 = 4;
+                            let x4: int = 4;
                             run.multiple(4, () => {
-                                int x5 = 5;
+                                let x5: int = 5;
                                 run.multiple(5, () => {
                                     x1++;
                                     x2++;
@@ -464,7 +464,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureInt7Test() {
         String code = """
-                int ticks = 1;
+                let ticks: int = 1;
                 run.multiple(ticks, () => {
                     run.multiple(ticks, () => {
                         run.multiple(ticks, () => {
@@ -487,7 +487,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureFloatTest() {
         String code = """
-                float x;
+                let x: float;
                 run.multiple(1, () => {
                     run.multiple(2, () => {
                         run.multiple(3, () => {
@@ -511,7 +511,7 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureBooleanTest() {
         String code = """
-                boolean b;
+                let b: boolean;
                 run.multiple(1, () => {
                     run.multiple(3, () => {
                         run.multiple(5, () => {
@@ -535,14 +535,14 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void captureMultipleTest() {
         String code = """
-                int a1 = 1;
-                int a2 = 2;
-                int a3 = 3;
-                int sum;
+                let a1: int = 1;
+                let a2: int = 2;
+                let a3: int = 3;
+                let sum: int;
                 run.once(() => {
-                    int b1 = 4;
-                    int b2 = 5;
-                    int b3 = 6;
+                    let b1: int = 4;
+                    let b2: int = 5;
+                    let b3: int = 6;
                     run.once(() => {
                         sum += a1;
                         sum += a2;
@@ -628,9 +628,9 @@ public class LambdaTests extends ComparatorTest {
     @Test
     public void localVariableShadowTest() {
         String code = """
-                int x = 100;
-                int => int add = a => {
-                    int x = 7;
+                let x: int = 100;
+                let add: int => int = a => {
+                    let x: int = 7;
                     return a + x;
                 };
                 intStorage.add(add(5));
@@ -650,7 +650,7 @@ public class LambdaTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                void once(Java::java.lang.Runnable runnable)""";
+                once(runnable: Java::java.lang.Runnable): void""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -666,7 +666,7 @@ public class LambdaTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                void multiple(int count, Java::java.lang.Runnable runnable)
+                multiple(count: int, runnable: Java::java.lang.Runnable): void
                 """;
 
         comparator.assertDiagnostics(
@@ -685,7 +685,7 @@ public class LambdaTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                void multiple(int count, Java::java.lang.Runnable runnable)
+                multiple(count: int, runnable: Java::java.lang.Runnable): void
                 """;
 
         comparator.assertDiagnostics(

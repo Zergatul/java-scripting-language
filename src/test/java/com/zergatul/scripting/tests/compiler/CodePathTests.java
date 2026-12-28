@@ -15,7 +15,7 @@ public class CodePathTests {
     @Test
     public void voidFunctionTest() {
         String code = """
-                void func1() {}
+                function func1(): void {}
                 """;
         assertOk(code);
     }
@@ -23,7 +23,7 @@ public class CodePathTests {
     @Test
     public void noReturnZeroStatementsTest() {
         String code = """
-                int func1() {}
+                function func1(): int {}
                 """;
         assertNotAllCodePaths(code);
     }
@@ -31,7 +31,7 @@ public class CodePathTests {
     @Test
     public void simpleReturnTest() {
         String code = """
-                int func1() {
+                function func1(): int {
                     return 1;
                 }
                 """;
@@ -41,7 +41,7 @@ public class CodePathTests {
     @Test
     public void ifStatement1Test() {
         String code = """
-                int func1() {
+                function func1(): int {
                     if (true) {
                         return 1;
                     } else {
@@ -55,7 +55,7 @@ public class CodePathTests {
     @Test
     public void ifStatement2Test() {
         String code = """
-                int func1() {
+                function func1(): int {
                     if (true) {
                         return 1;
                     }
@@ -67,7 +67,7 @@ public class CodePathTests {
     @Test
     public void ifStatement3Test() {
         String code = """
-                int func1() {
+                function func1(): int {
                     if (true) {
                         return 1;
                     } else {
@@ -81,7 +81,7 @@ public class CodePathTests {
     @Test
     public void ifStatement4Test() {
         String code = """
-                int func1() {
+                function func1(): int {
                     if (true) {
                         func1();
                     } else {
@@ -96,7 +96,7 @@ public class CodePathTests {
     public void extensionMethodTest() {
         String code = """
                 extension(int) {
-                    int func() {
+                    func(): int {
                         if (this % 2 == 0) {
                             if ((this / 2).func() % 2 == 0) {
                                 return 2;

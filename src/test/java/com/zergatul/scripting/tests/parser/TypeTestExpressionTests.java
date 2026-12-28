@@ -24,12 +24,15 @@ public class TypeTestExpressionTests extends ParserTestBase {
                         new CompilationUnitMembersListNode(List.of(), new SingleLineTextRange(1, 1, 0, 0)),
                         new StatementsListNode(List.of(
                                 new VariableDeclarationNode(
-                                        new LetTypeNode(
-                                                new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1))),
                                         new NameExpressionNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "x", new SingleLineTextRange(1, 5, 4, 1))
                                                         .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 6, 5, 1)))),
+                                        null,
+                                        new LetTypeNode(
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
                                         new Token(TokenType.EQUAL, new SingleLineTextRange(1, 7, 6, 1))
                                                 .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 8, 7, 1))),
                                         new BinaryExpressionNode(
@@ -69,12 +72,15 @@ public class TypeTestExpressionTests extends ParserTestBase {
                         new CompilationUnitMembersListNode(List.of(), new SingleLineTextRange(1, 1, 0, 0)),
                         new StatementsListNode(List.of(
                                 new VariableDeclarationNode(
-                                        new LetTypeNode(
-                                                new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1))),
                                         new NameExpressionNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "x", new SingleLineTextRange(1, 5, 4, 1))
                                                         .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 6, 5, 1)))),
+                                        null,
+                                        new LetTypeNode(
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1)))),
                                         new Token(TokenType.EQUAL, new SingleLineTextRange(1, 7, 6, 1))
                                                 .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 8, 7, 1))),
                                         new BinaryExpressionNode(

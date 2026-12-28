@@ -67,8 +67,8 @@ public class TypeCastExpressionTests {
     @Test
     public void validCastValueTypeTest() {
         String code = """
-                long a = 123;
-                long b = a as long;
+                let a: long = 123;
+                let b: long = a as long;
                 int64Storage.add(b);
                 """;
 
@@ -94,7 +94,7 @@ public class TypeCastExpressionTests {
     @Test
     public void validCastReferenceTypeTest() {
         String code = """
-                Java::java.lang.Object func() => "123";
+                function func(): Java::java.lang.Object = "123";
                 
                 stringStorage.add(func() as string);
                 """;
@@ -108,7 +108,7 @@ public class TypeCastExpressionTests {
     @Test
     public void nonValidCastReferenceTypeTest() {
         String code = """
-                Java::java.lang.Object func() => new Java::java.lang.Object();
+                function func(): Java::java.lang.Object = new Java::java.lang.Object();
                 
                 stringStorage.add(func() as string);
                 """;
@@ -148,7 +148,7 @@ public class TypeCastExpressionTests {
                 typealias Object = Java::java.lang.Object;
                 typealias Integer = Java::java.lang.Integer;
                 
-                Object getInt() => 10;
+                function getInt(): Object = 10;
                 
                 intStorage.add(getInt() as int);
                 intStorage.add((20 as Integer).intValue());

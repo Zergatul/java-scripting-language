@@ -25,7 +25,7 @@ public class Float32Tests {
     @Test
     public void initialValueTest() {
         String code = """
-                float32 f;
+                let f: float32;
                 float32Storage.add(f);
                 """;
 
@@ -40,13 +40,13 @@ public class Float32Tests {
     @Test
     public void implicitCastTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
 
-                float f = parse("1.5");
+                let f: float = parse("1.5");
                 floatStorage.add(f);
                 
                 float32Storage.add(4000000000L);
@@ -62,13 +62,13 @@ public class Float32Tests {
     @Test
     public void initExpressionTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
         
-                float32 f = parse("1.5") + parse("5.5");
+                let f: float32 = parse("1.5") + parse("5.5");
                 float32Storage.add(f);
                 """;
 
@@ -83,8 +83,8 @@ public class Float32Tests {
     @Test
     public void equalsOperatorTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -106,8 +106,8 @@ public class Float32Tests {
     @Test
     public void notEqualsOperatorTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -129,8 +129,8 @@ public class Float32Tests {
     @Test
     public void lessThanOperatorTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -150,8 +150,8 @@ public class Float32Tests {
     @Test
     public void greaterThanOperatorTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -171,8 +171,8 @@ public class Float32Tests {
     @Test
     public void lessThanEqualsOperatorTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -193,8 +193,8 @@ public class Float32Tests {
     @Test
     public void greaterThanEqualsOperatorTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -215,7 +215,7 @@ public class Float32Tests {
     @Test
     public void minusTest() {
         String code = """
-                float32 f = -123;
+                let f: float32 = -123;
                 float32Storage.add(- -f);
                 """;
 
@@ -230,8 +230,8 @@ public class Float32Tests {
     @Test
     public void implicitCastTest1() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -264,8 +264,8 @@ public class Float32Tests {
     @Test
     public void implicitCastTest2() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
@@ -314,13 +314,13 @@ public class Float32Tests {
     @Test
     public void toStringTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
                 
-                float32 x = parse("100.25");
+                let x: float32 = parse("100.25");
                 stringStorage.add(x.toString());
                 stringStorage.add(parse("10.125").toString());
                 
@@ -338,7 +338,7 @@ public class Float32Tests {
     @Test
     public void tryParseTest() {
         String code = """
-                float32 x;
+                let x: float32;
                 boolStorage.add(float32.tryParse("0.75", ref x));
                 float32Storage.add(x);
                 
@@ -360,15 +360,15 @@ public class Float32Tests {
     @Test
     public void leftAssociativityTest() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
                 
-                int x1 = 25;
-                int x2 = 200;
-                float32 percents = parse("100.0") * x1 / x2;
+                let x1: int = 25;
+                let x2: int = 200;
+                let percents: float32 = parse("100.0") * x1 / x2;
                 float32Storage.add(percents);
                 """;
 

@@ -21,17 +21,17 @@ public class IsExpressionConstantPatternTest {
     @Test
     public void nullTest() {
         String code = """
-                string str1 = null;
+                let str1: string = null;
                 boolStorage.add(str1 is null);
                 boolStorage.add(str1 is not null);
                 boolStorage.add(str1 is not not null);
                 boolStorage.add(str1 is not not not null);
-                string str2;
+                let str2: string;
                 boolStorage.add(str2 is null);
                 boolStorage.add(str2 is not null);
                 boolStorage.add(str2 is not not null);
                 boolStorage.add(str2 is not not not null);
-                int x;
+                let x: int;
                 boolStorage.add(x is null);
                 boolStorage.add(x is not null);
                 """;
@@ -72,16 +72,16 @@ public class IsExpressionConstantPatternTest {
                 boolStorage.add(str is not false);
                 boolStorage.add(str is true);
                 boolStorage.add(str is not true);
-                Object boxed1 = Boolean.FALSE;
+                let boxed1: Object = Boolean.FALSE;
                 boolStorage.add(boxed1 is false);
                 boolStorage.add(boxed1 is true);
-                Object boxed2 = Boolean.TRUE;
+                let boxed2: Object = Boolean.TRUE;
                 boolStorage.add(boxed2 is false);
                 boolStorage.add(boxed2 is true);
-                Object obj = null;
+                let obj: Object = null;
                 boolStorage.add(obj is false);
                 boolStorage.add(obj is true);
-                int x = 1;
+                let x: int = 1;
                 boolStorage.add(x is false);
                 boolStorage.add(x is true);
                 boolStorage.add(x is not false);
@@ -108,16 +108,16 @@ public class IsExpressionConstantPatternTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                int i1 = 100;
+                let i1: int = 100;
                 boolStorage.add(i1 is 100);
                 boolStorage.add(i1 is not 99);
                 boolStorage.add(i1 is not 100);
                 
-                string str = "";
+                let str: string = "";
                 boolStorage.add(str is 100);
                 boolStorage.add(str is not 100);
                 
-                Object boxed = 50;
+                let boxed: Object = 50;
                 boolStorage.add(boxed is 50);
                 boolStorage.add(boxed is not 49);
                 boolStorage.add(boxed is not 50);
@@ -139,16 +139,16 @@ public class IsExpressionConstantPatternTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                long i1 = 100;
+                let i1: long = 100;
                 boolStorage.add(i1 is 100L);
                 boolStorage.add(i1 is not 99L);
                 boolStorage.add(i1 is not 100L);
                 
-                string str = "";
+                let str: string = "";
                 boolStorage.add(str is 100L);
                 boolStorage.add(str is not 100L);
                 
-                Object boxed = 50L;
+                let boxed: Object = 50L;
                 boolStorage.add(boxed is 50L);
                 boolStorage.add(boxed is not 49L);
                 boolStorage.add(boxed is not 50L);
@@ -170,16 +170,16 @@ public class IsExpressionConstantPatternTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                float f1 = 100;
+                let f1: float = 100;
                 boolStorage.add(f1 is 100.0);
                 boolStorage.add(f1 is not 99.0);
                 boolStorage.add(f1 is not 100.0);
                 
-                string str = "";
+                let str: string = "";
                 boolStorage.add(str is 100.0);
                 boolStorage.add(str is not 100.0);
                 
-                Object boxed = 50.0;
+                let boxed: Object = 50.0;
                 boolStorage.add(boxed is 50.0);
                 boolStorage.add(boxed is not 49.0);
                 boolStorage.add(boxed is not 50.0);

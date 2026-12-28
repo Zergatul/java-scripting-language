@@ -25,9 +25,9 @@ public class VariableTests extends ComparatorTest {
     @Test
     public void sumTest() {
         String code = """
-                int x;
+                let x: int;
                 x = x + 1;
-                int y = 2;
+                let y: int = 2;
                 y = x + y;
                 intStorage.add(x);
                 intStorage.add(y);
@@ -44,44 +44,44 @@ public class VariableTests extends ComparatorTest {
     @Test
     public void cannotReuseIdentifierSimpleTest() {
         String code = """
-                int x;
-                int y = 2;
-                int x = y;
+                let x: int;
+                let y: int = 2;
+                let x: int = y;
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.SymbolAlreadyDeclared, new SingleLineTextRange(3, 5, 22, 1), "x")),
+                new DiagnosticMessage(BinderErrors.SymbolAlreadyDeclared, new SingleLineTextRange(3, 5, 32, 1), "x")),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void cannotReuseIdentifierNestedTest() {
         String code = """
-                int x;
+                let x: int;
                 if (x > 0) {
-                    int x = 123;
+                    let x: int = 123;
                 }
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.SymbolAlreadyDeclared, new SingleLineTextRange(3, 9, 28, 1), "x")),
+                new DiagnosticMessage(BinderErrors.SymbolAlreadyDeclared, new SingleLineTextRange(3, 9, 33, 1), "x")),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void reuseIdentifierInAnotherScopeTest() {
         String code = """
-                boolean b = true;
+                let b: boolean = true;
                 if (b) {
-                    int inner = 123;
+                    let inner: int = 123;
                     intStorage.add(inner);
                 }
                 b = !b;
                 if (!b) {
-                    int inner = 456;
+                    let inner: int = 456;
                     intStorage.add(inner);
                 }
-                int inner = 789;
+                let inner: int = 789;
                 intStorage.add(inner);
                 """;
 
@@ -97,15 +97,15 @@ public class VariableTests extends ComparatorTest {
     public void rawBlocksTest() {
         String code = """
                 {
-                    int x = 23;
+                    let x: int = 23;
                     intStorage.add(x);
                 }
                 {
-                    int x = 45;
+                    let x: int = 45;
                     intStorage.add(x);
                 }
                 {
-                    int x = 67;
+                    let x: int = 67;
                     intStorage.add(x);
                 }
                 """;

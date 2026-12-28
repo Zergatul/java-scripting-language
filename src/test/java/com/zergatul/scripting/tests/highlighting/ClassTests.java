@@ -17,9 +17,9 @@ public class ClassTests extends ComparatorTest {
     public void visibilityModifiersTest() {
         String code = """
                 class Class {
-                    public int field;
+                    public field: int;
                     protected constructor() {}
-                    private void method() {}
+                    private method(): void {}
                 }
                 """;
         comparator.assertSemanticEquals(
@@ -28,23 +28,25 @@ public class ClassTests extends ComparatorTest {
                         new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(1, 7, 6, 5)),
                         new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 13, 12, 1)),
                         new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(2, 5, 18, 6)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(2, 12, 25, 3)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 16, 29, 5)),
-                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 21, 34, 1)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(3, 5, 40, 9)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(3, 15, 50, 11)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 26, 61, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 27, 62, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 29, 64, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 30, 65, 1)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(4, 5, 71, 7)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(4, 13, 79, 4)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(4, 18, 84, 6)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 24, 90, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 25, 91, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 27, 93, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 28, 94, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(5, 1, 96, 1))),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 12, 25, 5)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 17, 30, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(2, 19, 32, 3)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 22, 35, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(3, 5, 41, 9)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(3, 15, 51, 11)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 26, 62, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 27, 63, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 29, 65, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 30, 66, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(4, 5, 72, 7)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(4, 13, 80, 6)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 19, 86, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 20, 87, 1)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(4, 21, 88, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(4, 23, 90, 4)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 28, 95, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 29, 96, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(5, 1, 98, 1))),
                 highlight(code));
     }
 
@@ -52,7 +54,7 @@ public class ClassTests extends ComparatorTest {
     public void binaryOperatorTest() {
         String code = """
                 class MyClass {
-                    operator [+] MyClass(MyClass left, MyClass right) {
+                    operator [+] (left: MyClass, right: MyClass): MyClass {
                         return new MyClass();
                     }
                 }
@@ -66,23 +68,26 @@ public class ClassTests extends ComparatorTest {
                         new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 14, 29, 1)),
                         new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(2, 15, 30, 1)),
                         new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 16, 31, 1)),
-                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 18, 33, 7)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 25, 40, 1)),
-                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 26, 41, 7)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 34, 49, 4)),
-                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 38, 53, 1)),
-                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 40, 55, 7)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 48, 63, 5)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 53, 68, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 55, 70, 1)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(3, 9, 80, 6)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.OPERATOR_LIKE), new SingleLineTextRange(3, 16, 87, 3)),
-                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(3, 20, 91, 7)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 27, 98, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 28, 99, 1)),
-                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(3, 29, 100, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 5, 106, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(5, 1, 108, 1))),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 18, 33, 1)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 19, 34, 4)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 23, 38, 1)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 25, 40, 7)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 32, 47, 1)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 34, 49, 5)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 39, 54, 1)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 41, 56, 7)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 48, 63, 1)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 49, 64, 1)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 51, 66, 7)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(2, 59, 74, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(3, 9, 84, 6)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.OPERATOR_LIKE), new SingleLineTextRange(3, 16, 91, 3)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(3, 20, 95, 7)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 27, 102, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(3, 28, 103, 1)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(3, 29, 104, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(4, 5, 110, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(5, 1, 112, 1))),
                 highlight(code));
     }
 

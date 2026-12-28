@@ -4,6 +4,7 @@ import com.zergatul.scripting.*;
 import com.zergatul.scripting.lexer.*;
 import com.zergatul.scripting.parser.nodes.*;
 import com.zergatul.scripting.parser.nodes.PatternNode;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +45,7 @@ public class Parser {
                 members.add(parseClass());
             } else if (current.is(TokenType.TYPEALIAS)) {
                 members.add(parseTypeAlias());
-            } else if (isPossibleFunction()) {
+            } else if (current.is(TokenType.FUNCTION) || current.is(TokenType.ASYNC) || isVisibilityModifier(current.getTokenType())) {
                 members.add(parseFunction());
             } else {
                 break;
@@ -220,7 +221,7 @@ public class Parser {
 
         StatementNode init = null;
         if (current.isNot(TokenType.SEMICOLON)) {
-            if (isPossibleSimpleStatementOrDeclaration()) {
+            if (current.is(TokenType.LET) || isPossibleExpression()) {
                 init = parseSimpleStatementOrDeclaration();
             } else {
                 addDiagnostic(ParserErrors.SimpleStatementExpected, current, current.getRawValue(code));
@@ -245,7 +246,7 @@ public class Parser {
         if (current.is(TokenType.RIGHT_PARENTHESES)) {
             update = null;
         } else {
-            if (isPossibleSimpleStatementNotDeclaration()) {
+            if (isPossibleExpression()) {
                 update = parseSimpleStatementNotDeclaration(false);
             } else {
                 addDiagnostic(ParserErrors.SimpleStatementExpected, current, current.getRawValue(code));
@@ -275,29 +276,20 @@ public class Parser {
             return new ForEachLoopStatementNode(
                     keyword,
                     openParen,
+                    new Token(TokenType.LET, range),
+                    createMissingNameExpression(range),
+                    null,
                     new InvalidTypeNode(createMissingIdentifier(range)),
-                    new NameExpressionNode(createMissingIdentifier(range)),
                     new Token(TokenType.IN, range),
                     new InvalidExpressionNode(range),
                     new Token(TokenType.RIGHT_PARENTHESES, range),
                     createMissingInvalidStatement());
         }
 
-        TypeNode typeNode;
-        if (isPossibleDeclaration()) {
-            typeNode = parseLetTypeNode();
-        } else {
-            addDiagnostic(ParserErrors.ForEachTypeIdentifierRequired, current);
-            typeNode = new InvalidTypeNode(createMissingIdentifierAfterLast());
-        }
-
-        ValueToken identifier;
-        if (current.is(TokenType.IDENTIFIER)) {
-            identifier = (ValueToken) advance();
-        } else {
-            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-            identifier = new ValueToken(TokenType.IDENTIFIER, "", createMissingTokenRangeBeforeCurrent());
-        }
+        Token let = advance(TokenType.LET);
+        NameExpressionNode name = parseDeclarationName();
+        Token colon = current.is(TokenType.COLON) ? advance() : null;
+        TypeNode typeNode = colon == null ? new LetTypeNode(let) : parseTypeNode();
 
         Token in = advance(TokenType.IN);
 
@@ -322,8 +314,7 @@ public class Parser {
         return new ForEachLoopStatementNode(
                 keyword,
                 openParen,
-                typeNode,
-                new NameExpressionNode(identifier),
+                let, name, colon, typeNode,
                 in,
                 iterable,
                 closeParen,
@@ -501,113 +492,48 @@ public class Parser {
     }
 
     private StatementNode parseSimpleStatementOrDeclaration() {
-        if (isPossibleDeclaration()) {
+        if (current.is(TokenType.LET)) {
             return parseVariableDeclaration();
         } else {
             return parseSimpleStatementNotDeclaration(false);
         }
     }
 
-    private boolean isPossibleDeclaration() {
-        if (current.is(TokenType.LET)) {
-            return true;
+    private NameExpressionNode parseDeclarationName() {
+        if (current.is(TokenType.IDENTIFIER)) {
+            return new NameExpressionNode((ValueToken) advance());
         }
-
-        LookAhead ahead = new LookAhead();
-        try {
-            if (!tryAdvanceType()) {
-                return false;
-            }
-
-            if (current.is(TokenType.DOT)) {
-                // <type> .
-                return false;
-            }
-
-            if (!current.is(TokenType.IDENTIFIER)) {
-                return false;
-            }
-
-            advance();
-
-            // <type>
-            // <identifier>.method();
-            return !isMemberAccess(current);
-        } finally {
-            ahead.rollback();
-        }
-    }
-
-    private boolean isMemberAccess(Token token) {
-        return switch (token.getTokenType()) {
-            case DOT, DOT_HASH, COLON_COLON, COLON_COLON_HASH -> true;
-            default -> false;
-        };
-    }
-
-    private boolean isPossibleFunction() {
-        if (current.is(TokenType.ASYNC) || isVisibilityModifier(current.getTokenType())) {
-            return true;
-        }
-        if (current.is(TokenType.VOID)) {
-            return true;
-        }
-
-        LookAhead ahead = new LookAhead();
-        try {
-            if (!tryAdvanceType()) {
-                return false;
-            }
-
-            // <type>. - definitely not a function
-            if (current.is(TokenType.DOT)) {
-                return false;
-            }
-
-            // <type> <identifier> "("
-            return current.is(TokenType.IDENTIFIER) && peek(1).is(TokenType.LEFT_PARENTHESES);
-        } finally {
-            ahead.rollback();
-        }
+        addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
+        return createMissingNameExpression(createMissingTokenRangeBeforeCurrent());
     }
 
     private StaticVariableNode parseStaticVariable() {
         Token keyword = advance(TokenType.STATIC);
+        NameExpressionNode name = parseDeclarationName();
+        Token colon = advance(TokenType.COLON);
         TypeNode type = parseTypeNode();
-        if (current.isNot(TokenType.IDENTIFIER)) {
-            TextRange missing = createMissingTokenRangeAfterLast();
-            return new StaticVariableNode(
-                    keyword,
-                    type,
-                    createMissingNameExpression(missing),
-                    null,
-                    null,
-                    new Token(TokenType.SEMICOLON, missing));
-        }
-
-        NameExpressionNode name = new NameExpressionNode((ValueToken) advance());
         switch (current.getTokenType()) {
             case SEMICOLON -> {
                 Token semicolon = advance(TokenType.SEMICOLON);
-                return new StaticVariableNode(keyword, type, name, null, null, semicolon);
+                return new StaticVariableNode(keyword, name, colon, type, null, null, semicolon);
             }
             case EQUAL -> {
                 Token equal = advance(TokenType.EQUAL);
                 if (isPossibleExpression()) {
                     ExpressionNode expression = parseExpression();
                     Token semicolon = advance(TokenType.SEMICOLON);
-                    return new StaticVariableNode(keyword, type, name, equal, expression, semicolon);
+                    return new StaticVariableNode(keyword, name, colon, type, equal, expression, semicolon);
                 } else {
                     addDiagnostic(ParserErrors.ExpressionExpected, current, current.getRawValue(code));
                     ExpressionNode invalid = new InvalidExpressionNode(createMissingTokenRangeBeforeCurrent());
                     Token semicolon = createMissingTokenAfterLast(TokenType.SEMICOLON);
-                    return new StaticVariableNode(keyword, type, name, equal, invalid, semicolon);
+                    return new StaticVariableNode(keyword, name, colon, type, equal, invalid, semicolon);
                 }
             }
             default -> {
                 addDiagnostic(ParserErrors.SemicolonOrEqualExpected, current, current.getRawValue(code));
                 Token semicolon = createMissingTokenAfterLast(TokenType.SEMICOLON);
-                return new StaticVariableNode(keyword, type, name, null, null, semicolon);
+                return new StaticVariableNode(keyword, name, colon, type, null, null, semicolon);
             }
         }
     }
@@ -773,20 +699,7 @@ public class Parser {
     }
 
     private boolean isPossibleClassMemberNode() {
-        if (current.is(TokenType.VOID)) {
-            return true;
-        }
-        if (isModifier(current.getTokenType())) {
-            return true;
-        }
-        if (current.is(TokenType.CONSTRUCTOR)) {
-            return true;
-        }
-        if (current.is(ContextualKeywords.OPERATOR)) {
-            return true;
-        }
-
-        return isPossibleType();
+        return current.is(TokenType.IDENTIFIER) || current.is(TokenType.CONSTRUCTOR) || isModifier(current.getTokenType());
     }
 
     private ClassMemberNode parseClassMemberNode() {
@@ -797,40 +710,28 @@ public class Parser {
             }
             return parseClassConstructor(modifiersNode);
         }
-        if (current.is(ContextualKeywords.OPERATOR)) {
+        if (current.is(ContextualKeywords.OPERATOR) && peek(1).is(TokenType.LEFT_SQUARE_BRACKET)) {
             if (!modifiersNode.tokens.isEmpty()) {
                 addDiagnostic(ParserErrors.ClassMemberModifiersNotAllowed, modifiersNode);
             }
             return parseClassOperatorOverload();
         }
 
-        if (current.is(TokenType.VOID) || modifiersNode.hasMethodModifiers()) {
-            return parseClassMethod(modifiersNode);
+        NameExpressionNode name = parseDeclarationName();
+        if (current.is(TokenType.LEFT_PARENTHESES) || modifiersNode.hasMethodModifiers()) {
+            ParameterListNode parameters = parseParameterList();
+            Token colon = advance(TokenType.COLON);
+            TypeNode type = parseTypeOrVoidNode();
+            Token equal = current.is(TokenType.EQUAL) ? advance() : null;
+            return new ClassMethodNode(modifiersNode, name, parameters, colon, type, equal, parseBody(equal));
         }
 
-        TypeNode typeNode = parseTypeNode();
-        if (current.is(TokenType.IDENTIFIER)) {
-            ValueToken identifier = (ValueToken) advance();
-            if (current.is(TokenType.SEMICOLON)) {
-                Token semicolon = advance(TokenType.SEMICOLON);
-                return new ClassFieldNode(modifiersNode, typeNode, new NameExpressionNode(identifier), semicolon);
-            } else if (current.is(TokenType.LEFT_PARENTHESES)) {
-                return parseClassMethod(modifiersNode, typeNode, identifier);
-            } else {
-                if (current.is(TokenType.EQUAL)) {
-                    addDiagnostic(ParserErrors.FieldInitializersNotSupported, current);
-                } else {
-                    addDiagnostic(ParserErrors.SemicolonOrParenthesisExpected, current, current.getRawValue(code));
-                }
-                Token semicolon = new Token(TokenType.SEMICOLON, createMissingTokenRangeAfterLast());
-                return new ClassFieldNode(modifiersNode, typeNode, new NameExpressionNode(identifier), semicolon);
-            }
-        } else {
-            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-            ValueToken identifier = new ValueToken(TokenType.IDENTIFIER, "", createMissingTokenRangeBeforeCurrent());
-            Token semicolon = new Token(TokenType.SEMICOLON, createMissingTokenRangeBeforeCurrent());
-            return new ClassFieldNode(modifiersNode, typeNode, new NameExpressionNode(identifier), semicolon);
+        Token colon = advance(TokenType.COLON);
+        TypeNode type = parseTypeNode();
+        if (current.is(TokenType.EQUAL)) {
+            addDiagnostic(ParserErrors.FieldInitializersNotSupported, current);
         }
+        return new ClassFieldNode(modifiersNode, name, colon, type, advance(TokenType.SEMICOLON));
     }
 
     private ClassConstructorNode parseClassConstructor(ModifiersNode modifiers) {
@@ -843,29 +744,14 @@ public class Parser {
 
         Token colon = null;
         ConstructorInitializerNode initializer = null;
-        Token arrow = null;
-
-        StatementNode body;
-        if (!parameters.isOpen()) {
-            if (current.is(TokenType.COLON)) {
-                colon = advance(TokenType.COLON);
-                initializer = parseConstructorInitializer();
-            }
-
-            if (current.is(TokenType.LEFT_CURLY_BRACKET)) {
-                body = parseBlockStatement();
-            } else if (current.is(TokenType.EQUAL_GREATER)) {
-                arrow = advance(TokenType.EQUAL_GREATER);
-                body = withSemicolon(parseSimpleStatementNotDeclaration(true));
-            } else {
-                body = createMissingBlockStatement();
-                addDiagnostic(ParserErrors.CurlyBracketOrArrowExpected, current, current.getRawValue(code));
-            }
-        } else {
-            body = createMissingBlockStatement();
+        if (current.is(TokenType.COLON)) {
+            colon = advance();
+            initializer = parseConstructorInitializer();
         }
 
-        return new ClassConstructorNode(modifiers, keyword, parameters, colon, initializer, arrow, body, TextRange.combine(modifiers, body));
+        Token equal = current.is(TokenType.EQUAL) ? advance() : null;
+        StatementNode body = parseBody(equal);
+        return new ClassConstructorNode(modifiers, keyword, parameters, colon, initializer, equal, body, TextRange.combine(modifiers, body));
     }
 
     private ConstructorInitializerNode parseConstructorInitializer() {
@@ -881,67 +767,10 @@ public class Parser {
         return new ConstructorInitializerNode(token, arguments);
     }
 
-    private ClassMethodNode parseClassMethod(ModifiersNode modifiersNode) {
-        TypeNode typeNode = parseTypeOrVoidNode();
-
-        ValueToken identifier;
-        if (current.is(TokenType.IDENTIFIER)) {
-            identifier = (ValueToken) advance();
-        } else {
-            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-            identifier = createMissingIdentifierAfterLast();
-        }
-
-        return parseClassMethod(modifiersNode, typeNode, identifier);
-    }
-
-    private ClassMethodNode parseClassMethod(ModifiersNode modifiersNode, TypeNode typeNode, ValueToken identifier) {
-        ParameterListNode parameters = parseParameterList();
-
-        Token arrow = null;
-
-        StatementNode body;
-        if (!parameters.isOpen()) {
-            if (current.is(TokenType.LEFT_CURLY_BRACKET)) {
-                body = parseBlockStatement();
-            } else if (current.is(TokenType.EQUAL_GREATER)) {
-                arrow = advance(TokenType.EQUAL_GREATER);
-                body = withSemicolon(parseSimpleStatementNotDeclaration(true));
-            } else {
-                body = createMissingBlockStatement();
-                addDiagnostic(ParserErrors.CurlyBracketOrArrowExpected, current, current.getRawValue(code));
-            }
-        } else {
-            body = createMissingBlockStatement();
-        }
-
-        return new ClassMethodNode(
-                modifiersNode,
-                typeNode,
-                new NameExpressionNode(identifier),
-                parameters,
-                arrow,
-                body);
-    }
-
     private ClassOperatorOverloadNode parseClassOperatorOverload() {
         ValueToken keyword = (ValueToken) advance(TokenType.IDENTIFIER);
 
-        if (current.isNot(TokenType.LEFT_SQUARE_BRACKET)) {
-            addDiagnostic(ParserErrors.InvalidOperatorDeclaration, current);
-            TextRange range = createMissingTokenRangeBeforeCurrent();
-            return new ClassOperatorOverloadNode(
-                    keyword,
-                    new Token(TokenType.LEFT_SQUARE_BRACKET, range),
-                    new Token(TokenType.PLUS, range),
-                    new Token(TokenType.RIGHT_SQUARE_BRACKET, range),
-                    new InvalidTypeNode(createMissingIdentifier(range)),
-                    createMissingParameterList(range),
-                    null,
-                    createMissingBlockStatement(range));
-        }
-
-        Token openBracket = advance();
+        Token openBracket = advance(TokenType.LEFT_SQUARE_BRACKET);
 
         if (UnaryOperator.fromToken(current.getTokenType()) == null && BinaryOperator.fromToken(current.getTokenType()) == null) {
             addDiagnostic(ParserErrors.InvalidOperatorDeclaration, current);
@@ -951,8 +780,9 @@ public class Parser {
                     openBracket,
                     new Token(TokenType.PLUS, range),
                     new Token(TokenType.RIGHT_SQUARE_BRACKET, range),
-                    new InvalidTypeNode(createMissingIdentifier(range)),
                     createMissingParameterList(range),
+                    new Token(TokenType.COLON, range),
+                    new InvalidTypeNode(createMissingIdentifier(range)),
                     null,
                     createMissingBlockStatement(range));
         }
@@ -967,85 +797,21 @@ public class Parser {
                     openBracket,
                     operatorToken,
                     new Token(TokenType.RIGHT_SQUARE_BRACKET, range),
-                    new InvalidTypeNode(createMissingIdentifier(range)),
                     createMissingParameterList(range),
+                    new Token(TokenType.COLON, range),
+                    new InvalidTypeNode(createMissingIdentifier(range)),
                     null,
                     createMissingBlockStatement(range));
         }
 
         Token closeBracket = advance();
-
-        if (!isPossibleType()) {
-            addDiagnostic(ParserErrors.TypeExpected, current, current.getRawValue(code));
-            TextRange range = createMissingTokenRangeBeforeCurrent();
-            return new ClassOperatorOverloadNode(
-                    keyword,
-                    openBracket,
-                    operatorToken,
-                    closeBracket,
-                    new InvalidTypeNode(createMissingIdentifier(range)),
-                    createMissingParameterList(range),
-                    null,
-                    createMissingBlockStatement(range));
-        }
-
-        TypeNode returnTypeNode = parseTypeNode();
-        if (returnTypeNode.isOpen()) {
-            TextRange range = createMissingTokenRangeBeforeCurrent();
-            return new ClassOperatorOverloadNode(
-                    keyword,
-                    openBracket,
-                    operatorToken,
-                    closeBracket,
-                    returnTypeNode,
-                    createMissingParameterList(range),
-                    null,
-                    createMissingBlockStatement(range));
-        }
-
-        ParameterListNode parametersNode = parseParameterList();
-        if (parametersNode.isOpen()) {
-            TextRange range = createMissingTokenRangeBeforeCurrent();
-            return new ClassOperatorOverloadNode(
-                    keyword,
-                    openBracket,
-                    operatorToken,
-                    closeBracket,
-                    returnTypeNode,
-                    parametersNode,
-                    null,
-                    createMissingBlockStatement(range));
-        }
-
-        Token arrow;
-        StatementNode body;
-
-        if (parametersNode.isOpen()) {
-            arrow = null;
-            body = createMissingBlockStatement();
-        } else {
-            if (current.is(TokenType.LEFT_CURLY_BRACKET)) {
-                arrow = null;
-                body = parseBlockStatement();
-            } else if (current.is(TokenType.EQUAL_GREATER)) {
-                arrow = advance(TokenType.EQUAL_GREATER);
-                body = withSemicolon(parseSimpleStatementNotDeclaration(true));
-            } else {
-                arrow = null;
-                body = createMissingBlockStatement();
-                addDiagnostic(ParserErrors.CurlyBracketOrArrowExpected, current, current.getRawValue(code));
-            }
-        }
-
+        ParameterListNode parameters = parseParameterList();
+        Token colon = advance(TokenType.COLON);
+        TypeNode type = parseTypeNode();
+        Token equal = current.is(TokenType.EQUAL) ? advance() : null;
         return new ClassOperatorOverloadNode(
-                keyword,
-                openBracket,
-                operatorToken,
-                closeBracket,
-                returnTypeNode,
-                parametersNode,
-                arrow,
-                body);
+                keyword, openBracket, operatorToken, closeBracket,
+                parameters, colon, type, equal, parseBody(equal));
     }
 
     private TypeAliasNode parseTypeAlias() {
@@ -1096,51 +862,29 @@ public class Parser {
 
     private FunctionNode parseFunction() {
         ModifiersNode modifiers = parseModifiers();
-        TypeNode returnType = parseTypeOrVoidNode();
-        if (returnType.isMissing()) {
-            TextRange missing = createMissingTokenRangeAfterLast();
-            return new FunctionNode(
-                    modifiers,
-                    returnType,
-                    createMissingNameExpression(missing),
-                    createMissingParameterList(missing),
-                    null,
-                    createMissingInvalidStatement());
-        }
-
-        if (current.isNot(TokenType.IDENTIFIER)) {
-            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-            TextRange missing = createMissingTokenRangeAfterLast();
-            return new FunctionNode(
-                    modifiers,
-                    returnType,
-                    createMissingNameExpression(missing),
-                    createMissingParameterList(missing),
-                    null,
-                    createMissingInvalidStatement());
-        }
-
-        ValueToken identifier = (ValueToken) advance();
-        NameExpressionNode name = new NameExpressionNode(identifier);
+        Token keyword = advance(TokenType.FUNCTION);
+        NameExpressionNode name = parseDeclarationName();
         ParameterListNode parameters = parseParameterList();
-
-        Token arrow = null;
-        StatementNode statement;
-        if (!parameters.isOpen()) {
-            if (current.is(TokenType.LEFT_CURLY_BRACKET)) {
-                statement = parseBlockStatement();
-            } else if (current.is(TokenType.EQUAL_GREATER)) {
-                arrow = advance(TokenType.EQUAL_GREATER);
-                statement = withSemicolon(parseSimpleStatementNotDeclaration(true));
-            } else {
-                statement = createMissingBlockStatement();
-                addDiagnostic(ParserErrors.CurlyBracketOrArrowExpected, current, current.getRawValue(code));
-            }
-        } else {
-            statement = createMissingBlockStatement();
+        if (parameters.isOpen()) {
+            TextRange range = createMissingTokenRangeAfterLast();
+            return new FunctionNode(modifiers, keyword, name, parameters, new Token(TokenType.COLON, range),
+                    new InvalidTypeNode(createMissingIdentifier(range)), null, createMissingBlockStatement(range));
         }
+        Token colon = advance(TokenType.COLON);
+        TypeNode returnType = parseTypeOrVoidNode();
+        Token equal = current.is(TokenType.EQUAL) ? advance() : null;
+        return new FunctionNode(modifiers, keyword, name, parameters, colon, returnType, equal, parseBody(equal));
+    }
 
-        return new FunctionNode(modifiers, returnType, name, parameters, arrow, statement);
+    private StatementNode parseBody(@Nullable Token equal) {
+        if (equal != null) {
+            return withSemicolon(parseSimpleStatementNotDeclaration(true));
+        }
+        if (current.is(TokenType.LEFT_CURLY_BRACKET)) {
+            return parseBlockStatement();
+        }
+        addDiagnostic(ParserErrors.CurlyBracketOrEqualExpected, current, current.getRawValue(code));
+        return createMissingBlockStatement();
     }
 
     private ModifiersNode parseModifiers() {
@@ -1186,9 +930,9 @@ public class Parser {
 
         SeparatedList<ParameterNode> parameters = parseSeparatedList(
                 this::parseParameterNode,
-                () -> true,
-                () -> addDiagnostic(ParserErrors.TypeOrCloseParenthesesExpected, current, current.getRawValue(code)),
-                () -> addDiagnostic(ParserErrors.TypeExpected, current, current.getRawValue(code)),
+                () -> current.is(TokenType.IDENTIFIER),
+                () -> addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code)),
+                () -> addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code)),
                 () -> addDiagnostic(ParserErrors.CommaOrCloseParenthesesExpected, current, current.getRawValue(code)),
                 TokenType.RIGHT_PARENTHESES);
 
@@ -1198,67 +942,32 @@ public class Parser {
     }
 
     private ParameterNode parseParameterNode() {
-        TypeNode type = parseRefTypeNode();
-
-        ValueToken identifier;
-        if (current.is(TokenType.IDENTIFIER)) {
-            identifier = (ValueToken) advance();
-        } else {
-            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-            identifier = createMissingIdentifier(createMissingTokenRangeBeforeCurrent());
-        }
-
-        NameExpressionNode name = new NameExpressionNode(identifier);
-        return new ParameterNode(type, name);
+        NameExpressionNode name = parseDeclarationName();
+        Token colon = advance(TokenType.COLON);
+        return new ParameterNode(name, colon, parseRefTypeNode());
     }
 
     private VariableDeclarationNode parseVariableDeclaration() {
-        TypeNode type = parseLetTypeNode();
-        if (current.is(TokenType.IDENTIFIER)) {
-            // we check next token to handle case like this:
-            //      int
-            //      obj.method();
-            // in this case we don't want to assume "obj" is our variable name
-            if (!isMemberAccess(peek(1))) {
-                ValueToken identifier = (ValueToken) advance();
-                NameExpressionNode name = new NameExpressionNode(identifier);
-                switch (current.getTokenType()) {
-                    case SEMICOLON -> {
-                        if (type.getNodeType() == ParserNodeType.LET_TYPE) {
-                            addDiagnostic(ParserErrors.CannotUseLet, type);
-                        }
-                        return new VariableDeclarationNode(type, name, null, null, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
-                    }
-                    case EQUAL -> {
-                        Token equal = advance(TokenType.EQUAL);
-                        if (isPossibleExpression()) {
-                            ExpressionNode expression = parseExpression();
-                            return new VariableDeclarationNode(type, name, equal, expression, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
-                        } else {
-                            addDiagnostic(ParserErrors.ExpressionExpected, current, current.getRawValue(code));
-                            ExpressionNode invalid = new InvalidExpressionNode(createMissingTokenRangeBeforeCurrent());
-                            return new VariableDeclarationNode(type, name, equal, invalid, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
-                        }
-                    }
-                    default -> {
-                        addDiagnostic(ParserErrors.SemicolonOrEqualExpected, current, current.getRawValue(code));
-                        return new VariableDeclarationNode(type, name, null, null, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
-                    }
-                }
+        Token keyword = advance(TokenType.LET);
+        NameExpressionNode name = parseDeclarationName();
+        Token colon = current.is(TokenType.COLON) ? advance() : null;
+        TypeNode type = colon == null ? new LetTypeNode(keyword) : parseTypeNode();
+        Token equal = null;
+        ExpressionNode expression = null;
+        if (current.is(TokenType.EQUAL)) {
+            equal = advance();
+            if (isPossibleExpression()) {
+                expression = parseExpression();
             } else {
-                addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code) + ".");
-
-                ValueToken identifier = new ValueToken(TokenType.IDENTIFIER, "", createMissingTokenRangeBeforeCurrent());
-                NameExpressionNode name = new NameExpressionNode(identifier);
-                return new VariableDeclarationNode(type, name, null, null, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
+                addDiagnostic(ParserErrors.ExpressionExpected, current, current.getRawValue(code));
+                expression = new InvalidExpressionNode(createMissingTokenRangeBeforeCurrent());
             }
-        } else {
-            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-
-            ValueToken identifier = new ValueToken(TokenType.IDENTIFIER, "", createMissingTokenRangeBeforeCurrent());
-            NameExpressionNode name = new NameExpressionNode(identifier);
-            return new VariableDeclarationNode(type, name, null, null, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
+        } else if (current.isNot(TokenType.SEMICOLON)) {
+            addDiagnostic(ParserErrors.SemicolonOrEqualExpected, current, current.getRawValue(code));
+        } else if (colon == null) {
+            addDiagnostic(ParserErrors.CannotUseLet, keyword);
         }
+        return new VariableDeclarationNode(keyword, name, colon, type, equal, expression, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
     }
 
     private StatementNode parseSimpleStatementNotDeclaration(boolean canBeExpression) {
@@ -1353,34 +1062,6 @@ public class Parser {
             default:
                 return isPossibleExpression();
         }
-    }
-
-    private boolean isPossibleSimpleStatementOrDeclaration() {
-        switch (current.getTokenType()) {
-            case BOOLEAN:
-            case INT8:
-            case INT16:
-            case INT:
-            case INT32:
-            case INT64:
-            case LONG:
-            case FLOAT32:
-            case FLOAT:
-            case FLOAT64:
-            case STRING:
-            case CHAR:
-            case IDENTIFIER:
-            case LEFT_PARENTHESES:
-            case LET:
-                return true;
-
-            default:
-                return isPossibleExpression();
-        }
-    }
-
-    private boolean isPossibleSimpleStatementNotDeclaration() {
-        return isPossibleSimpleStatementOrDeclaration() && !isPossibleDeclaration();
     }
 
     private StatementNode parseStatement() {
@@ -1941,14 +1622,6 @@ public class Parser {
         }
     }
 
-    private TypeNode parseLetTypeNode() {
-        if (current.is(TokenType.LET)) {
-            return new LetTypeNode(advance(TokenType.LET));
-        } else {
-            return parseTypeNode();
-        }
-    }
-
     private TypeNode parseTypeOrVoidNode() {
         if (current.is(TokenType.VOID)) {
             return new VoidTypeNode(advance());
@@ -1972,12 +1645,13 @@ public class Parser {
             case LEFT_PARENTHESES -> parseParenthesizedOrFunctionType();
             default -> {
                 addDiagnostic(ParserErrors.TypeExpected, current, current.getRawValue(code));
-                if (current.is(TokenType.RIGHT_PARENTHESES) || current.is(TokenType.COMMA) ||
-                        current.is(TokenType.SEMICOLON) || current.is(TokenType.END_OF_FILE)) {
-                    yield new InvalidTypeNode(createMissingIdentifierBeforeCurrent());
-                } else {
-                    yield new InvalidTypeNode(advance());
-                }
+                // Keep delimiters and the next declaration available to the enclosing parser.
+                yield switch (current.getTokenType()) {
+                    case RIGHT_PARENTHESES, COMMA, SEMICOLON, END_OF_FILE, EQUAL, IN,
+                         LEFT_CURLY_BRACKET, RIGHT_CURLY_BRACKET, FUNCTION, STATIC, CLASS, TYPEALIAS, EXTENSION ->
+                            new InvalidTypeNode(createMissingIdentifierBeforeCurrent());
+                    default -> new InvalidTypeNode(advance());
+                };
             }
         };
 
@@ -2157,6 +1831,8 @@ public class Parser {
                 case GREATER -> addDiagnostic(ParserErrors.CloseTriangleBracketExpected, current, current.getRawValue(code));
                 case SEMICOLON -> addDiagnostic(ParserErrors.SemicolonExpected, last);
                 case COLON -> addDiagnostic(ParserErrors.ColonExpected, last);
+                case FUNCTION -> addDiagnostic(ParserErrors.FunctionExpected, current);
+                case LET -> addDiagnostic(ParserErrors.ForEachTypeIdentifierRequired, current);
                 case IN -> addDiagnostic(ParserErrors.InExpected, current);
                 case EQUAL_GREATER -> addDiagnostic(ParserErrors.ArrowExpected, current);
                 case COMMA -> addDiagnostic(ParserErrors.CommaExpected, current, current.getRawValue(code));

@@ -64,11 +64,11 @@ public class ErrorRecoveryTests extends ParserTestBase {
     public void unfinishedMemberAccess2Test() {
         ParserOutput result = parse("""
                 obj.
-                boolean bbb = true;
+                let bbb: boolean = true;
                 """);
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(ParserErrors.IdentifierExpected, new SingleLineTextRange(2, 1, 5, 7), "boolean"),
+                new DiagnosticMessage(ParserErrors.IdentifierExpected, new SingleLineTextRange(2, 1, 5, 3), "let"),
                 new DiagnosticMessage(ParserErrors.NotAStatement, new SingleLineTextRange(1, 1, 0, 4)),
                 new DiagnosticMessage(ParserErrors.SemicolonExpected, new SingleLineTextRange(1, 4, 3, 1))),
                 result.diagnostics());
@@ -86,22 +86,25 @@ public class ErrorRecoveryTests extends ParserTestBase {
                                                         new ValueToken(TokenType.IDENTIFIER, "", new SingleLineTextRange(1, 5, 4, 0)))),
                                         new Token(TokenType.SEMICOLON, new SingleLineTextRange(1, 5, 4, 0))),
                                 new VariableDeclarationNode(
-                                        new PredefinedTypeNode(
-                                                new Token(TokenType.BOOLEAN, new SingleLineTextRange(2, 1, 5, 7))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(2, 8, 12, 1))),
-                                                PredefinedType.BOOLEAN),
+                                        new Token(TokenType.LET, new SingleLineTextRange(2, 1, 5, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(2, 4, 8, 1))),
                                         new NameExpressionNode(
-                                                new ValueToken(TokenType.IDENTIFIER, "bbb", new SingleLineTextRange(2, 9, 13, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(2, 12, 16, 1)))),
-                                        new Token(TokenType.EQUAL, new SingleLineTextRange(2, 13, 17, 1))
-                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(2, 14, 18, 1))),
+                                                new ValueToken(TokenType.IDENTIFIER, "bbb", new SingleLineTextRange(2, 5, 9, 3))),
+                                        new Token(TokenType.COLON, new SingleLineTextRange(2, 8, 12, 1))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(2, 9, 13, 1))),
+                                        new PredefinedTypeNode(
+                                                new Token(TokenType.BOOLEAN, new SingleLineTextRange(2, 10, 14, 7))
+                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(2, 17, 21, 1))),
+                                                PredefinedType.BOOLEAN),
+                                        new Token(TokenType.EQUAL, new SingleLineTextRange(2, 18, 22, 1))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(2, 19, 23, 1))),
                                         new BooleanLiteralExpressionNode(
-                                                new Token(TokenType.TRUE, new SingleLineTextRange(2, 15, 19, 4)),
+                                                new Token(TokenType.TRUE, new SingleLineTextRange(2, 20, 24, 4)),
                                                 true),
-                                        new Token(TokenType.SEMICOLON, new SingleLineTextRange(2, 19, 23, 1))
-                                                .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(2, 20, 3, 1, 24, 1))))),
-                                new MultiLineTextRange(1, 1, 2, 20, 0, 24)),
-                        new EndOfFileToken(new SingleLineTextRange(3, 1, 25, 0))),
+                                        new Token(TokenType.SEMICOLON, new SingleLineTextRange(2, 24, 28, 1))
+                                                .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(2, 25, 3, 1, 29, 1))))),
+                                new MultiLineTextRange(1, 1, 2, 25, 0, 29)),
+                        new EndOfFileToken(new SingleLineTextRange(3, 1, 30, 0))),
                 result.unit());
     }
 
@@ -211,12 +214,12 @@ public class ErrorRecoveryTests extends ParserTestBase {
     @Test
     public void unfinishedArrayDeclarationTest() {
         ParserOutput result = parse("""
-                int[] x = new int[] { 1 ;
+                let x: int[] = new int[] { 1 ;
                 """);
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(ParserErrors.CommaOrCloseCurlyBracketExpected, new SingleLineTextRange(1, 25, 24, 1)),
-                new DiagnosticMessage(ParserErrors.CloseCurlyBracketExpected, new SingleLineTextRange(1, 25, 24, 1), ";")),
+                new DiagnosticMessage(ParserErrors.CommaOrCloseCurlyBracketExpected, new SingleLineTextRange(1, 30, 29, 1)),
+                new DiagnosticMessage(ParserErrors.CloseCurlyBracketExpected, new SingleLineTextRange(1, 30, 29, 1), ";")),
                 result.diagnostics());
 
         comparator.assertEquals(
@@ -224,44 +227,47 @@ public class ErrorRecoveryTests extends ParserTestBase {
                         new CompilationUnitMembersListNode(List.of(), new SingleLineTextRange(1, 1, 0, 0)),
                         new StatementsListNode(List.of(
                                 new VariableDeclarationNode(
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 1, 0, 3))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 4, 3, 1))),
+                                        new NameExpressionNode(
+                                                new ValueToken(TokenType.IDENTIFIER, "x", new SingleLineTextRange(1, 5, 4, 1))),
+                                        new Token(TokenType.COLON, new SingleLineTextRange(1, 6, 5, 1))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 7, 6, 1))),
                                         new ArrayTypeNode(
                                                 new PredefinedTypeNode(
-                                                        new Token(TokenType.INT, new SingleLineTextRange(1, 1, 0, 3)),
+                                                        new Token(TokenType.INT, new SingleLineTextRange(1, 8, 7, 3)),
                                                         PredefinedType.INT),
-                                                new Token(TokenType.LEFT_SQUARE_BRACKET, new SingleLineTextRange(1, 4, 3, 1)),
-                                                new Token(TokenType.RIGHT_SQUARE_BRACKET, new SingleLineTextRange(1, 5, 4, 1))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 6, 5, 1))),
-                                                new SingleLineTextRange(1, 1, 0, 5)),
-                                        new NameExpressionNode(
-                                                new ValueToken(TokenType.IDENTIFIER, "x", new SingleLineTextRange(1, 7, 6, 1))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 8, 7, 1)))),
-                                        new Token(TokenType.EQUAL, new SingleLineTextRange(1, 9, 8, 1))
-                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 10, 9, 1))),
+                                                new Token(TokenType.LEFT_SQUARE_BRACKET, new SingleLineTextRange(1, 11, 10, 1)),
+                                                new Token(TokenType.RIGHT_SQUARE_BRACKET, new SingleLineTextRange(1, 12, 11, 1))
+                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 13, 12, 1))),
+                                                new SingleLineTextRange(1, 8, 7, 5)),
+                                        new Token(TokenType.EQUAL, new SingleLineTextRange(1, 14, 13, 1))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 15, 14, 1))),
                                         new ArrayInitializerExpressionNode(
-                                                new Token(TokenType.NEW, new SingleLineTextRange(1, 11, 10, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 14, 13, 1))),
+                                                new Token(TokenType.NEW, new SingleLineTextRange(1, 16, 15, 3))
+                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 19, 18, 1))),
                                                 new ArrayTypeNode(
                                                         new PredefinedTypeNode(
-                                                                new Token(TokenType.INT, new SingleLineTextRange(1, 15, 14, 3)),
+                                                                new Token(TokenType.INT, new SingleLineTextRange(1, 20, 19, 3)),
                                                                 PredefinedType.INT),
-                                                        new Token(TokenType.LEFT_SQUARE_BRACKET, new SingleLineTextRange(1, 18, 17, 1)),
-                                                        new Token(TokenType.RIGHT_SQUARE_BRACKET, new SingleLineTextRange(1, 19, 18, 1))
-                                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 20, 19, 1))),
-                                                        new SingleLineTextRange(1, 15, 14, 5)),
-                                                new Token(TokenType.LEFT_CURLY_BRACKET, new SingleLineTextRange(1, 21, 20, 1))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 22, 21, 1))),
+                                                        new Token(TokenType.LEFT_SQUARE_BRACKET, new SingleLineTextRange(1, 23, 22, 1)),
+                                                        new Token(TokenType.RIGHT_SQUARE_BRACKET, new SingleLineTextRange(1, 24, 23, 1))
+                                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 25, 24, 1))),
+                                                        new SingleLineTextRange(1, 20, 19, 5)),
+                                                new Token(TokenType.LEFT_CURLY_BRACKET, new SingleLineTextRange(1, 26, 25, 1))
+                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 27, 26, 1))),
                                                 SeparatedList.of(
                                                         ExpressionNode.class,
                                                         new IntegerLiteralExpressionNode(
                                                                 null,
-                                                                new ValueToken(TokenType.INTEGER_LITERAL, "1", new SingleLineTextRange(1, 23, 22, 1))
-                                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 24, 23, 1))))),
-                                                new Token(TokenType.RIGHT_CURLY_BRACKET, new SingleLineTextRange(1, 25, 24, 0)),
-                                                new SingleLineTextRange(1, 11, 10, 13)),
-                                        new Token(TokenType.SEMICOLON, new SingleLineTextRange(1, 25, 24, 1))
-                                                .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(1, 26, 2, 1, 25, 1))))),
-                                new SingleLineTextRange(1, 1, 0, 25)),
-                        new EndOfFileToken(new SingleLineTextRange(2, 1, 26, 0))),
+                                                                new ValueToken(TokenType.INTEGER_LITERAL, "1", new SingleLineTextRange(1, 28, 27, 1))
+                                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 29, 28, 1))))),
+                                                new Token(TokenType.RIGHT_CURLY_BRACKET, new SingleLineTextRange(1, 30, 29, 0)),
+                                                new SingleLineTextRange(1, 16, 15, 13)),
+                                        new Token(TokenType.SEMICOLON, new SingleLineTextRange(1, 30, 29, 1))
+                                                .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(1, 31, 2, 1, 30, 1))))),
+                                new SingleLineTextRange(1, 1, 0, 30)),
+                        new EndOfFileToken(new SingleLineTextRange(2, 1, 31, 0))),
                 result.unit());
     }
 
@@ -460,9 +466,11 @@ public class ErrorRecoveryTests extends ParserTestBase {
                                         new Token(TokenType.FOREACH, new SingleLineTextRange(1, 1, 0, 7))
                                                 .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(1, 8, 2, 1, 7, 1))),
                                         new Token(TokenType.LEFT_PARENTHESES, new SingleLineTextRange(1, 8, 7, 0)),
-                                        new InvalidTypeNode(
-                                                new ValueToken(TokenType.IDENTIFIER, "", new SingleLineTextRange(1, 8, 7, 0))),
+                                        new Token(TokenType.LET, new SingleLineTextRange(1, 8, 7, 0)),
                                         new NameExpressionNode(
+                                                new ValueToken(TokenType.IDENTIFIER, "", new SingleLineTextRange(1, 8, 7, 0))),
+                                        null,
+                                        new InvalidTypeNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "", new SingleLineTextRange(1, 8, 7, 0))),
                                         new Token(TokenType.IN, new SingleLineTextRange(1, 8, 7, 0)),
                                         new InvalidExpressionNode(new SingleLineTextRange(1, 8, 7, 0)),
@@ -480,11 +488,11 @@ public class ErrorRecoveryTests extends ParserTestBase {
                                                         new Token(TokenType.LEFT_PARENTHESES, new SingleLineTextRange(2, 15, 22, 1)),
                                                         SeparatedList.of(),
                                                         new Token(TokenType.RIGHT_PARENTHESES, new SingleLineTextRange(2, 16, 23, 1))),
-                                                new SingleLineTextRange(2, 1, 8, 16)),
-                                        new Token(TokenType.SEMICOLON, new SingleLineTextRange(2, 17, 24, 1))
-                                                .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(2, 18, 3, 1, 25, 1))))),
-                                new MultiLineTextRange(1, 1, 2, 18, 0, 25)),
-                        new EndOfFileToken(new SingleLineTextRange(3, 1, 26, 0))),
+                                                        new SingleLineTextRange(2, 1, 8, 16)),
+                                                new Token(TokenType.SEMICOLON, new SingleLineTextRange(2, 17, 24, 1))
+                                                        .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(2, 18, 3, 1, 25, 1))))),
+                                        new MultiLineTextRange(1, 1, 2, 18, 0, 25)),
+                                new EndOfFileToken(new SingleLineTextRange(3, 1, 26, 0))),
                 result.unit());
     }
 
@@ -533,12 +541,12 @@ public class ErrorRecoveryTests extends ParserTestBase {
     @Test
     public void unfinishedFunctionTest() {
         ParserOutput result = parse("""
-                void abc
+                function abc
                 freeCam.toggle();
                 """);
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(ParserErrors.LeftParenthesisExpected, new SingleLineTextRange(2, 1, 9, 7), "freeCam")),
+                new DiagnosticMessage(ParserErrors.LeftParenthesisExpected, new SingleLineTextRange(2, 1, 13, 7), "freeCam")),
                 result.diagnostics());
 
         comparator.assertEquals(
@@ -546,40 +554,42 @@ public class ErrorRecoveryTests extends ParserTestBase {
                         new CompilationUnitMembersListNode(List.of(
                                 new FunctionNode(
                                         new ModifiersNode(List.of(), new SingleLineTextRange(1, 1, 0, 0)),
-                                        new VoidTypeNode(
-                                                new Token(TokenType.VOID, new SingleLineTextRange(1, 1, 0, 4))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 5, 4, 1)))),
+                                        new Token(TokenType.FUNCTION, new SingleLineTextRange(1, 1, 0, 8))
+                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 9, 8, 1))),
                                         new NameExpressionNode(
-                                                new ValueToken(TokenType.IDENTIFIER, "abc", new SingleLineTextRange(1, 6, 5, 3))
-                                                        .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(1, 9, 2, 1, 8, 1)))),
+                                                new ValueToken(TokenType.IDENTIFIER, "abc", new SingleLineTextRange(1, 10, 9, 3))
+                                                        .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(1, 13, 2, 1, 12, 1)))),
                                         new ParameterListNode(
-                                                new Token(TokenType.LEFT_PARENTHESES, new SingleLineTextRange(1, 9, 8, 0)),
+                                                new Token(TokenType.LEFT_PARENTHESES, new SingleLineTextRange(1, 13, 12, 0)),
                                                 SeparatedList.of(),
-                                                new Token(TokenType.RIGHT_PARENTHESES, new SingleLineTextRange(1, 9, 8, 0))),
+                                                new Token(TokenType.RIGHT_PARENTHESES, new SingleLineTextRange(1, 13, 12, 0))),
+                                        new Token(TokenType.COLON, new SingleLineTextRange(1, 13, 12, 0)),
+                                        new InvalidTypeNode(
+                                                new ValueToken(TokenType.IDENTIFIER, "", new SingleLineTextRange(1, 13, 12, 0))),
                                         null,
                                         new BlockStatementNode(
-                                                new Token(TokenType.LEFT_CURLY_BRACKET, new SingleLineTextRange(1, 9, 8, 0)),
+                                                new Token(TokenType.LEFT_CURLY_BRACKET, new SingleLineTextRange(1, 13, 12, 0)),
                                                 List.of(),
-                                                new Token(TokenType.RIGHT_CURLY_BRACKET, new SingleLineTextRange(1, 9, 8, 0))))),
-                                new SingleLineTextRange(1, 1, 0, 8)),
+                                                new Token(TokenType.RIGHT_CURLY_BRACKET, new SingleLineTextRange(1, 13, 12, 0))))),
+                                new SingleLineTextRange(1, 1, 0, 12)),
                         new StatementsListNode(List.of(
                                 new ExpressionStatementNode(
                                         new InvocationExpressionNode(
                                                 new MemberAccessExpressionNode(
                                                         new NameExpressionNode(
-                                                                new ValueToken(TokenType.IDENTIFIER, "freeCam", new SingleLineTextRange(2, 1, 9, 7))),
-                                                        new Token(TokenType.DOT, new SingleLineTextRange(2, 8, 16, 1)),
+                                                                new ValueToken(TokenType.IDENTIFIER, "freeCam", new SingleLineTextRange(2, 1, 13, 7))),
+                                                        new Token(TokenType.DOT, new SingleLineTextRange(2, 8, 20, 1)),
                                                         new NameExpressionNode(
-                                                                new ValueToken(TokenType.IDENTIFIER, "toggle", new SingleLineTextRange(2, 9, 17, 6)))),
+                                                                new ValueToken(TokenType.IDENTIFIER, "toggle", new SingleLineTextRange(2, 9, 21, 6)))),
                                                 new ArgumentsListNode(
-                                                        new Token(TokenType.LEFT_PARENTHESES, new SingleLineTextRange(2, 15, 23, 1)),
+                                                        new Token(TokenType.LEFT_PARENTHESES, new SingleLineTextRange(2, 15, 27, 1)),
                                                         SeparatedList.of(),
-                                                        new Token(TokenType.RIGHT_PARENTHESES, new SingleLineTextRange(2, 16, 24, 1))),
-                                                new SingleLineTextRange(2, 1, 9, 16)),
-                                        new Token(TokenType.SEMICOLON, new SingleLineTextRange(2, 17, 25, 1))
-                                                .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(2, 18, 3, 1, 26, 1))))),
-                                new SingleLineTextRange(2, 1, 9, 17)),
-                        new EndOfFileToken(new SingleLineTextRange(3, 1, 27, 0))),
+                                                        new Token(TokenType.RIGHT_PARENTHESES, new SingleLineTextRange(2, 16, 28, 1))),
+                                                        new SingleLineTextRange(2, 1, 13, 16)),
+                                                new Token(TokenType.SEMICOLON, new SingleLineTextRange(2, 17, 29, 1))
+                                                        .withTrailingTrivia(new Trivia(TokenType.LINE_BREAK, new MultiLineTextRange(2, 18, 3, 1, 30, 1))))),
+                                        new SingleLineTextRange(2, 1, 13, 17)),
+                                new EndOfFileToken(new SingleLineTextRange(3, 1, 31, 0))),
                 result.unit());
     }
 

@@ -56,19 +56,19 @@ public class BoundFunctionDeclarationNode extends BoundCompilationUnitMemberNode
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-        returnType.accept(visitor);
         name.accept(visitor);
         parameters.accept(visitor);
+        returnType.accept(visitor);
         body.accept(visitor);
     }
 
     @Override
     public boolean isOpen() {
-        return body.isOpen();
+        return syntaxNode.parameters.isOpen() || returnType.isMissing() || body.isOpen();
     }
 
     @Override
     public List<BoundNode> getChildren() {
-        return List.of(returnType, name, parameters, body);
+        return List.of(name, parameters, returnType, body);
     }
 }

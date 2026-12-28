@@ -39,7 +39,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void simpleTest() {
         String code = """
                 class ClassA {
-                    int value;
+                    value: int;
                     constructor() {
                         value = 123;
                     }
@@ -61,7 +61,7 @@ public class ClassInheritanceTests extends ComparatorTest {
         String code = """
                 class ClassB : ClassA {}
                 class ClassA {
-                    int value;
+                    value: int;
                     constructor() {
                         value = 123;
                     }
@@ -81,7 +81,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void noBaseDefaultConstructorTest() {
         String code = """
                 class ClassA {
-                    constructor(int x) {}
+                    constructor(x: int) {}
                 }
                 class ⟦ClassB⟧ : ClassA {}
                 """;
@@ -93,10 +93,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseFieldInheritedFieldTest() {
         String code = """
                 class ClassA {
-                    int value;
+                    value: int;
                 }
                 class ClassB : ClassA {
-                    int ⟦value⟧;
+                    ⟦value⟧: int;
                 }
                 """;
 
@@ -107,10 +107,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseFieldInheritedMethodTest() {
         String code = """
                 class ClassA {
-                    int value;
+                    value: int;
                 }
                 class ClassB : ClassA {
-                    void ⟦value⟧(){}
+                    ⟦value⟧(): void{}
                 }
                 """;
 
@@ -121,10 +121,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseMethodInheritedFieldTest() {
         String code = """
                 class ClassA {
-                    void value() {}
+                    value(): void {}
                 }
                 class ClassB : ClassA {
-                    int ⟦value⟧;
+                    ⟦value⟧: int;
                 }
                 """;
 
@@ -135,10 +135,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void sameMethodNameDifferentParametersTest() {
         String code = """
                 class ClassA {
-                    void method() => intStorage.add(10);
+                    method(): void = intStorage.add(10);
                 }
                 class ClassB : ClassA {
-                    void method(int x) => intStorage.add(x);
+                    method(x: int): void = intStorage.add(x);
                 }
                 
                 let instance = new ClassB();
@@ -156,10 +156,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void differentReturnTypesOverrideModifierTest() {
         String code = """
                 class ClassA {
-                    void value() {}
+                    value(): void {}
                 }
                 class ClassB : ClassA {
-                    int ⟦value⟧() => 1;
+                    ⟦value⟧(): int = 1;
                 }
                 """;
 
@@ -170,10 +170,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void missingOverrideModifierTest() {
         String code = """
                 class ClassA {
-                    void value() {}
+                    value(): void {}
                 }
                 class ClassB : ClassA {
-                    void ⟦value⟧() {}
+                    ⟦value⟧(): void {}
                 }
                 """;
 
@@ -184,10 +184,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void missingVirtualModifierTest() {
         String code = """
                 class ClassA {
-                    void value() {}
+                    value(): void {}
                 }
                 class ClassB : ClassA {
-                    override void ⟦value⟧() {}
+                    override ⟦value⟧(): void {}
                 }
                 """;
 
@@ -198,10 +198,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void simpleOverrideTest() {
         String code = """
                 class ClassA {
-                    virtual int value() => 1;
+                    virtual value(): int = 1;
                 }
                 class ClassB : ClassA {
-                    override int value() => 2;
+                    override value(): int = 2;
                 }
                 
                 intStorage.add(new ClassA().value());
@@ -218,10 +218,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseCallOverrideTest() {
         String code = """
                 class ClassA {
-                    virtual int value() => 1;
+                    virtual value(): int = 1;
                 }
                 class ClassB : ClassA {
-                    override int value() => base.value() + 1;
+                    override value(): int = base.value() + 1;
                 }
                 
                 intStorage.add(new ClassA().value());
@@ -238,17 +238,17 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseMethodInvalidArgumentsTest() {
         String code = """
                 class ClassA {
-                    virtual void method(int x) {}
+                    virtual method(x: int): void {}
                 }
                 class ClassB : ClassA {
-                    override void method(int x) {}
-                    void test() => base.method⟦("text")⟧;
+                    override method(x: int): void {}
+                    test(): void = base.method⟦("text")⟧;
                 }
                 """;
 
         String candidates = """
                 Candidates:
-                void method(int x)
+                method(x: int): void
                 """;
 
         comparator.assertDiagnostics(
@@ -263,17 +263,17 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseMethodArgumentCountMismatchTest() {
         String code = """
                 class ClassA {
-                    virtual void method(int x) {}
+                    virtual method(x: int): void {}
                 }
                 class ClassB : ClassA {
-                    override void method(int x) {}
-                    void test() => base.⟦method⟧();
+                    override method(x: int): void {}
+                    test(): void = base.⟦method⟧();
                 }
                 """;
 
         String candidates = """
                 Candidates:
-                void method(int x)""";
+                method(x: int): void""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -285,7 +285,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void methodsShouldBeFinalByDefault() throws Exception {
         String code = """
                 class Class {
-                    void method(){}
+                    method(): void{}
                 }
                 
                 objectStorage.add(new Class());
@@ -304,13 +304,13 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseClassAssignTest() {
         String code = """
                 class ClassA {
-                    virtual int value() => 1;
+                    virtual value(): int = 1;
                 }
                 class ClassB : ClassA {
-                    override int value() => 2;
+                    override value(): int = 2;
                 }
                 
-                ClassA variable = new ClassA();
+                let variable: ClassA = new ClassA();
                 intStorage.add(variable.value());
                 variable = new ClassB();
                 intStorage.add(variable.value());
@@ -326,15 +326,15 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void javaTypeInheritTest() {
         String code = """
                 class MyList : Java::java.util.Vector {
-                    void add(int value) => base.add(value);
-                    int get2(int index) => base.get(index) as int;
+                    add(value: int): void = base.add(value);
+                    get2(index: int): int = base.get(index) as int;
                 }
 
                 let list = new MyList();
                 list.add(5);
                 list.add(6);
                 list.add(7);
-                for (int i = 0; i < list.size(); i++) {
+                for (let i: int = 0; i < list.size(); i++) {
                     intStorage.add(list.get2(i));
                 }
                 """;
@@ -349,7 +349,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedJavaMethodOverrideTest() throws Exception {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedOverrideBase {
-                    protected override int transform(int value) => value + 1;
+                    protected override transform(value: int): int = value + 1;
                 }
 
                 let instance = new Class();
@@ -369,14 +369,14 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedScriptConstructorTest() throws Exception {
         String code = """
                 class Base {
-                    protected int value;
-                    protected constructor(int value) {
+                    protected value: int;
+                    protected constructor(value: int) {
                         this.value = value;
                     }
                 }
                 class Child : Base {
                     public constructor() : base(17) {}
-                    public int getValue() => value;
+                    public getValue(): int = value;
                 }
 
                 let instance = new Child();
@@ -396,19 +396,19 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedScriptMembersOnSubclassReceiverTest() {
         String code = """
                 class Base {
-                    protected int value;
+                    protected value: int;
 
-                    protected void setValue(int value) {
+                    protected setValue(value: int): void {
                         this.value = value;
                     }
                 }
                 class Child : Base {
-                    public void copyFrom(Child other) {
+                    public copyFrom(other: Child): void {
                         other.setValue(43);
                         value = other.value;
                     }
 
-                    public int getValue() => value;
+                    public getValue(): int = value;
                 }
 
                 let instance = new Child();
@@ -426,10 +426,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedScriptMemberOnBaseReceiverTest() {
         String code = """
                 class Base {
-                    protected int value;
+                    protected value: int;
                 }
                 class Child : Base {
-                    public int read(Base other) => other.⟦value⟧;
+                    public read(other: Base): int = other.⟦value⟧;
                 }
                 """;
 
@@ -446,10 +446,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedScriptMemberOnSiblingReceiverTest() {
         String code = """
                 class Base {
-                    protected void method() {}
+                    protected method(): void {}
                 }
                 class First : Base {
-                    public void call(Second other) => other.⟦method⟧();
+                    public call(other: Second): void = other.⟦method⟧();
                 }
                 class Second : Base {}
                 """;
@@ -467,10 +467,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void publicOverrideCanWidenProtectedMethodVisibilityTest() throws Exception {
         String code = """
                 class Base {
-                    protected virtual int getValue() => 47;
+                    protected virtual getValue(): int = 47;
                 }
                 class Child : Base {
-                    public override int getValue() => base.getValue() + 1;
+                    public override getValue(): int = base.getValue() + 1;
                 }
 
                 let instance = new Child();
@@ -490,7 +490,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void privateBaseConstructorCannotBeCalledExplicitlyTest() {
         String code = """
                 class Base {
-                    private constructor(int value) {}
+                    private constructor(value: int) {}
                 }
                 class Child : Base {
                     constructor() : ⟦base(1)⟧ {}
@@ -509,10 +509,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void cannotReducePublicMethodVisibilityTest() {
         String code = """
                 class Base {
-                    public virtual void method() {}
+                    public virtual method(): void {}
                 }
                 class Child : Base {
-                    ⟦protected⟧ override void method() {}
+                    ⟦protected⟧ override method(): void {}
                 }
                 """;
 
@@ -523,10 +523,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void cannotReduceProtectedMethodVisibilityTest() {
         String code = """
                 class Base {
-                    protected virtual void method() {}
+                    protected virtual method(): void {}
                 }
                 class Child : Base {
-                    ⟦private⟧ override void method() {}
+                    ⟦private⟧ override method(): void {}
                 }
                 """;
 
@@ -537,13 +537,13 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void privateBaseMembersCanBeRedeclaredTest() {
         String code = """
                 class Base {
-                    private int value;
-                    private int method() => 1;
-                    public int getBaseValue() => value + method();
+                    private value: int;
+                    private method(): int = 1;
+                    public getBaseValue(): int = value + method();
                 }
                 class Child : Base {
-                    public int value;
-                    public int method() => 2;
+                    public value: int;
+                    public method(): int = 2;
                 }
 
                 let instance = new Child();
@@ -563,7 +563,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedMethodDoesNotImplementPublicInterfaceMethodTest() {
         String code = """
                 class Base {
-                    protected virtual void run() {}
+                    protected virtual run(): void {}
                 }
                 class ⟦Child⟧ : Base, Java::java.lang.Runnable {}
                 """;
@@ -636,7 +636,7 @@ public class ClassInheritanceTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
-                    void execute() {
+                    execute(): void {
                         let run = new Run();
                         let self = this;
                         run.once(() => {
@@ -662,14 +662,14 @@ public class ClassInheritanceTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Base {
-                    protected int value;
+                    protected value: int;
 
-                    protected void setValue(int value) {
+                    protected setValue(value: int): void {
                         this.value = value;
                     }
                 }
                 class Child : Base {
-                    public void copyFrom(Child other) {
+                    public copyFrom(other: Child): void {
                         let self = this;
                         new Run().once(() => {
                             other.setValue(61);
@@ -677,7 +677,7 @@ public class ClassInheritanceTests extends ComparatorTest {
                         });
                     }
 
-                    public int getValue() => value;
+                    public getValue(): int = value;
                 }
 
                 let instance = new Child();
@@ -697,10 +697,10 @@ public class ClassInheritanceTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Base {
-                    protected int value;
+                    protected value: int;
                 }
                 class Child : Base {
-                    public void read(Base other) {
+                    public read(other: Base): void {
                         new Run().once(() => intStorage.add(other.⟦value⟧));
                     }
                 }
@@ -740,7 +740,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedJavaMethodOnSubclassReceiverTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
-                    void call(Class other) {
+                    call(other: Class): void {
                         other.add(321);
                     }
                 }
@@ -758,7 +758,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedJavaMethodOnBaseReceiverTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
-                    void call(Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase other) {
+                    call(other: Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase): void {
                         other.⟦add⟧(321);
                     }
                 }
@@ -798,7 +798,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedJavaFieldOnSubclassReceiverTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase {
-                    void call(Class other) {
+                    call(other: Class): void {
                         other.value = 321;
                         intStorage.add(other.value);
                     }
@@ -817,7 +817,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedJavaFieldOnBaseReceiverTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase {
-                    void call(Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase other) {
+                    call(other: Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase): void {
                         intStorage.add(other.⟦value⟧);
                     }
                 }
@@ -900,7 +900,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void baseInExtensionTest() {
         String code = """
                 extension(int) {
-                    void method() => ⟦base⟧.toString();
+                    method(): void = ⟦base⟧.toString();
                 }
                 """;
 
@@ -911,7 +911,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void cannotUseBaseAsValueTest() {
         String code = """
                 class Class {
-                    void method() {
+                    method(): void {
                         let x = ⟦base⟧;
                     }
                 }
@@ -924,7 +924,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void overrideJavaClassMethodTest() {
         String code = """
                 class MyList : Java::java.util.Vector {
-                    override int size() => 12;
+                    override size(): int = 12;
                 }
                 
                 let list = new MyList();
@@ -941,7 +941,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void cannotOverrideFinalMethodTest() {
         String code = """
                 class Class {
-                    override void ⟦notify⟧() {
+                    override ⟦notify⟧(): void {
                         base.notify();
                     }
                 }
@@ -963,13 +963,13 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void javaInterfaceImplementationTest() {
         String code = """
                 class Class : Java::java.lang.Runnable {
-                    override void run() {
+                    override run(): void {
                         intStorage.add(123);
                     }
                 }
                 
                 let instance = new Class();
-                Java::java.lang.Runnable runnable = instance;
+                let runnable: Java::java.lang.Runnable = instance;
                 runnable.run();
                 objectStorage.add(instance);
                 """;
@@ -1137,10 +1137,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void javaMultipleInterfaceImplementationTest() {
         String code = """
                 class Class : Java::java.lang.Runnable, Java::java.lang.AutoCloseable {
-                    override void run() {
+                    override run(): void {
                         intStorage.add(1);
                     }
-                    override void close() {
+                    override close(): void {
                         intStorage.add(2);
                     }
                 }
@@ -1164,7 +1164,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void javaClassAndInterfaceImplementationTest() {
         String code = """
                 class Class : Java::java.util.ArrayList, Java::java.lang.Runnable {
-                    override void run() {
+                    override run(): void {
                         intStorage.add(this.size());
                     }
                 }
@@ -1212,7 +1212,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void javaAbstractClassImplementationRequiresOverrideTest() {
         String code = """
                 class Class : AbstractBase {
-                    int ⟦value⟧() => 1;
+                    ⟦value⟧(): int = 1;
                 }
                 """;
 
@@ -1226,7 +1226,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void abstractMethodNotSupportedTest() {
         String code = """
                 class Class {
-                    abstract void ⟦run⟧() {}
+                    abstract ⟦run⟧(): void {}
                 }
                 """;
 
@@ -1237,13 +1237,13 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void constructorInitializerBaseSimpleTest() {
         String code = """
                 class ClassA {
-                    int x;
-                    constructor(int value) {
+                    x: int;
+                    constructor(value: int) {
                         x = value;
                     }
                 }
                 class ClassB : ClassA {
-                    constructor(int value1, int value2) : base(value1 + value2) {}
+                    constructor(value1: int, value2: int) : base(value1 + value2) {}
                 }
                 
                 let instance = new ClassB(10, 4);
@@ -1260,7 +1260,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void protectedJavaConstructorExplicitBaseCallTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase {
-                    constructor(string value) : base(value) {}
+                    constructor(value: string) : base(value) {}
                 }
 
                 let instance = new Class("aa");
@@ -1325,11 +1325,11 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void confuseBaseAndThisConstructorTest() {
         String code = """
                 class ClassA {
-                    constructor(string value) {}
+                    constructor(value: string) {}
                 }
                 class ClassB : ClassA {
                     constructor() : base("default") {}
-                    constructor(string value) : ⟦base()⟧ {}
+                    constructor(value: string) : ⟦base()⟧ {}
                 }
                 """;
 
@@ -1342,14 +1342,14 @@ public class ClassInheritanceTests extends ComparatorTest {
                 0,
                 """
                 Candidates:
-                constructor ClassA(string value)""");
+                constructor ClassA(value: string)""");
     }
 
     @Test
     public void constructorInitializerBaseInvalidArgumentsTest() {
         String code = """
                 class ClassA {
-                    constructor(int value) {}
+                    constructor(value: int) {}
                 }
                 class ClassB : ClassA {
                     constructor() : base⟦("text")⟧ {}
@@ -1358,7 +1358,7 @@ public class ClassInheritanceTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                constructor ClassA(int value)
+                constructor ClassA(value: int)
                 """;
 
         comparator.assertDiagnostics(
@@ -1373,11 +1373,11 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void constructorInitializerThisSimpleTest() {
         String code = """
                 class ClassA {
-                    int x;
-                    constructor(int value) {
+                    x: int;
+                    constructor(value: int) {
                         x = value;
                     }
-                    constructor(int value1, int value2) : this(value1 + value2) {}
+                    constructor(value1: int, value2: int) : this(value1 + value2) {}
                 }
 
                 let instance = new ClassA(10, 4);
@@ -1394,7 +1394,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void constructorInitializerThisInvalidArgumentsTest() {
         String code = """
                 class ClassA {
-                    constructor(int value) {}
+                    constructor(value: int) {}
                     constructor() : this⟦("text")⟧ {}
                 }
                 """;
@@ -1402,7 +1402,7 @@ public class ClassInheritanceTests extends ComparatorTest {
         String candidates = """
                 Candidates:
                 constructor ClassA()
-                constructor ClassA(int value)""";
+                constructor ClassA(value: int)""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -1416,7 +1416,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void noDefaultConstructorTest1() {
         String code = """
                 class ClassA {
-                    constructor(int x) {}
+                    constructor(x: int) {}
                 }
                 class ⟦ClassB⟧ : ClassA {}
                 """;
@@ -1428,10 +1428,10 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void noDefaultConstructorTest2() {
         String code = """
                 class ClassA {
-                    constructor(int x) {}
+                    constructor(x: int) {}
                 }
                 class ClassB : ClassA {
-                    ⟦constructor⟧(int x) {}
+                    ⟦constructor⟧(x: int) {}
                 }
                 """;
 
@@ -1460,13 +1460,13 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void inheritVoidTest() {
         String code = """
-                class Class : ⟦void⟧ ⟪{⟫}
+                class Class : ⟦void⟧ {}
                 """;
 
         comparator.assertDiagnostics(ApiRoot.class, code,
                 new MarkedDiagnostic("⟦⟧", ParserErrors.TypeExpected, "void"),
                 new MarkedDiagnostic("⟦⟧", ParserErrors.OpenCurlyBracketExpected, "void"),
-                new MarkedDiagnostic("⟪⟫", ParserErrors.IdentifierExpected, "{"));
+                new MarkedDiagnostic("⟦⟧", ParserErrors.StatementExpected, "void"));
     }
 
     @Test
@@ -1494,7 +1494,7 @@ public class ClassInheritanceTests extends ComparatorTest {
                 typealias Button = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button;
 
                 class MyScreen : Screen {
-                    override void init() {
+                    override init(): void {
                         let button = new Button⟦(10, "OK", font)⟧;
                         objectStorage.add(button);
                     }
@@ -1510,7 +1510,7 @@ public class ClassInheritanceTests extends ComparatorTest {
                 BinderErrors.ConstructorInvalidArguments,
                 "Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button",
                 "int, string, Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$FontApi",
-                "Candidates:\nconstructor Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button(int x, string label, Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Font font)");
+                "Candidates:\nconstructor Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button(x: int, label: string, font: Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Font)");
 
         String corrected = code.replace("⟦", "").replace("⟧", "").replace(", font)", ", this.font)");
         ScreenApiRoot.objectStorage = new ObjectStorage();

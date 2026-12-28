@@ -603,7 +603,7 @@ public class Binder {
             if (duplicate) {
                 addDiagnostic(BinderErrors.SymbolAlreadyDeclared, name, name.value);
             } else {
-                parameters.add(new BoundParameterNode(name, type, parameter.getRange()));
+                parameters.add(new BoundParameterNode(parameter, name, type));
             }
         }
         return new BoundParameterListNode(node, parameters);
@@ -737,7 +737,10 @@ public class Binder {
                     variableDeclaration.name,
                     variableDeclaration.name.value);
         } else {
-            LocalVariable variable = new LocalVariable(variableDeclaration.name.value, variableType.type, TextRange.combine(variableDeclaration.type, variableDeclaration.name));
+            TextRange definition = TextRange.combine(
+                    variableDeclaration.keyword,
+                    variableDeclaration.colon == null ? variableDeclaration.name : variableDeclaration.type);
+            LocalVariable variable = new LocalVariable(variableDeclaration.name.value, variableType.type, definition);
             symbolRef = new MutableSymbolRef(variable);
             context.addLocalVariable(symbolRef);
         }
@@ -893,7 +896,8 @@ public class Binder {
                     statement.name,
                     statement.name.value);
         } else {
-            SymbolRef symbolRef = context.addLocalVariable(statement.name.value, variableType.type, TextRange.combine(statement.typeNode, statement.name));
+            TextRange definition = TextRange.combine(statement.let, statement.colon == null ? statement.name : statement.typeNode);
+            SymbolRef symbolRef = context.addLocalVariable(statement.name.value, variableType.type, definition);
             name = new BoundNameExpressionNode(statement.name, symbolRef);
         }
 
@@ -2967,7 +2971,7 @@ public class Binder {
             addDiagnostic(BinderErrors.SymbolAlreadyDeclared, functionNode.name, name);
         }
 
-        TextRange definition = TextRange.combine(functionNode.modifiers, functionNode.parameters);
+        TextRange definition = TextRange.combine(functionNode.modifiers, functionNode.returnType);
         if (groupDeclaration == null) {
             groupDeclaration = new FunctionGroupDeclaration(name, new ImmutableSymbolRef(new FunctionGroup(name, definition)), hasGroupError);
             declarationTable.addFunctionGroup(groupDeclaration);
@@ -2980,7 +2984,7 @@ public class Binder {
         SStaticFunction functionType = new SStaticFunction(
                 actualReturnType,
                 parameters.parameters.stream().map(pn -> new MethodParameter(pn.getName().value, pn.getType())).toArray(MethodParameter[]::new));
-        SymbolRef symbolRef = new ImmutableSymbolRef(new Function(name, functionType, TextRange.combine(functionNode.modifiers, functionNode.parameters)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new Function(name, functionType, definition));
 
         boolean hasFunctionError = false;
         for (Function overload : groupDeclaration.getFunctionGroup().getFunctions()) {
@@ -3031,7 +3035,7 @@ public class Binder {
                     classFieldNode.modifiers.getVisibility());
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new ClassPropertySymbol(fieldName, typeNode.type, TextRange.combine(classFieldNode.type, classFieldNode.name)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new ClassPropertySymbol(fieldName, typeNode.type, TextRange.combine(classFieldNode.modifiers, classFieldNode.type)));
         classDeclaration.addField(classFieldNode, new ClassFieldDeclaration(fieldName, symbolRef, typeNode, propertyRef, hasError));
     }
 
@@ -3174,7 +3178,7 @@ public class Binder {
             methodRef = classDeclaration.getDeclaredType().addMethod(methodNode.modifiers.toMemberModifiers(), functionType, methodName);
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new MethodSymbol(methodName, functionType, TextRange.combine(methodNode.modifiers, methodNode.parameters)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new MethodSymbol(methodName, functionType, TextRange.combine(methodNode.modifiers, methodNode.type)));
         classDeclaration.addMethod(methodNode, new ClassMethodDeclaration(methodName, symbolRef, isAsync, typeNode, parameters, methodRef, hasError));
     }
 
@@ -3224,7 +3228,7 @@ public class Binder {
             methodRef = classDeclaration.getDeclaredType().addUnaryOperation(operator, functionType);
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new UnaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.returnType, overloadNode.parameters)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new UnaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.keyword, overloadNode.returnType)));
         classDeclaration.addUnaryOperation(overloadNode, new ClassUnaryOperationDeclaration(returnTypeNode, operator, parameters, symbolRef, methodRef, hasError));
     }
 
@@ -3248,7 +3252,7 @@ public class Binder {
             methodRef = classDeclaration.getDeclaredType().addBinaryOperation(operator, functionType);
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new BinaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.returnType, overloadNode.parameters)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new BinaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.keyword, overloadNode.returnType)));
         classDeclaration.addBinaryOperation(overloadNode, new ClassBinaryOperationDeclaration(returnTypeNode, operator, parameters, symbolRef, methodRef, hasError));
     }
 
@@ -3283,7 +3287,7 @@ public class Binder {
             declarationTable.addExtensionMethod(extMethodReference);
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new MethodSymbol(methodName, functionType, TextRange.combine(methodNode.modifiers, methodNode.parameters)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new MethodSymbol(methodName, functionType, TextRange.combine(methodNode.modifiers, methodNode.type)));
         extensionDeclaration.addMethod(methodNode, new ClassMethodDeclaration(methodName, symbolRef, isAsync, typeNode, parameters, methodRef, hasError));
     }
 
@@ -3336,7 +3340,7 @@ public class Binder {
             declarationTable.addExtensionUnaryOperation(extOperation);
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new UnaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.returnType, overloadNode.parameters)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new UnaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.keyword, overloadNode.returnType)));
         extensionDeclaration.addUnaryOperation(overloadNode, new ExtensionUnaryOperationDeclaration(returnTypeNode, parameters, symbolRef, operation, hasError));
     }
 
@@ -3363,7 +3367,7 @@ public class Binder {
             declarationTable.addExtensionBinaryOperation(extOperation);
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new BinaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.returnType, overloadNode.parameters)));
+        SymbolRef symbolRef = new ImmutableSymbolRef(new BinaryOperationSymbol(operator, functionType, TextRange.combine(overloadNode.keyword, overloadNode.returnType)));
         extensionDeclaration.addBinaryOperation(overloadNode, new ExtensionBinaryOperationDeclaration(returnTypeNode, parameters, symbolRef, operation, hasError));
     }
 

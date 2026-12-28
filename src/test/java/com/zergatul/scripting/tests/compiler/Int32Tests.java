@@ -27,7 +27,7 @@ public class Int32Tests extends ComparatorTest {
     @Test
     public void initialValueTest() {
         String code = """
-                int i;
+                let i: int;
                 intStorage.add(i);
                 """;
 
@@ -42,7 +42,7 @@ public class Int32Tests extends ComparatorTest {
     @Test
     public void initExpressionTest() {
         String code = """
-                int i = 123 + 456;
+                let i: int = 123 + 456;
                 intStorage.add(i);
                 """;
 
@@ -339,7 +339,7 @@ public class Int32Tests extends ComparatorTest {
     @Test
     public void incrementTest() {
         String code = """
-                int x;
+                let x: int;
                 x++;
                 intStorage.add(x);
                 x++;
@@ -359,7 +359,7 @@ public class Int32Tests extends ComparatorTest {
     @Test
     public void decrementTest() {
         String code = """
-                int x;
+                let x: int;
                 x--;
                 intStorage.add(x);
                 x--;
@@ -394,7 +394,7 @@ public class Int32Tests extends ComparatorTest {
     @Test
     public void augmentedAssignmentTest() {
         String code = """
-                int x = 10;
+                let x: int = 10;
                 x += 5;
                 intStorage.add(x);
                 
@@ -428,7 +428,7 @@ public class Int32Tests extends ComparatorTest {
     @Test
     public void toStringTest() {
         String code = """
-                int x = 500;
+                let x: int = 500;
                 stringStorage.add(x.toString());
                 stringStorage.add((400).toString());
                 
@@ -446,7 +446,7 @@ public class Int32Tests extends ComparatorTest {
     @Test
     public void tryParseTest() {
         String code = """
-                int32 x;
+                let x: int32;
                 boolStorage.add(int.tryParse("2010", ref x));
                 intStorage.add(x);
                 

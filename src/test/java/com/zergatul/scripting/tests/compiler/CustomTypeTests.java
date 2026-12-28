@@ -29,7 +29,7 @@ public class CustomTypeTests extends ComparatorTest {
     @Test
     public void simpleTest() {
         String code = """
-                vector3f vector = api.getVector(1, 2, 2);
+                let vector: vector3f = api.getVector(1, 2, 2);
                 floatStorage.add(vector.x);
                 floatStorage.add(vector.y);
                 floatStorage.add(vector.z);

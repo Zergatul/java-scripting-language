@@ -83,6 +83,7 @@ public enum TokenType {
     BREAK,
     CONTINUE,
     IN,
+    FUNCTION,
     STATIC,
     VOID,
     REF,

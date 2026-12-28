@@ -291,7 +291,7 @@ public class TryStatementAsyncTryCatchTests {
         // Scenario: A loop where we await, then throw, catch, and continue/break.
         // This tests if the state machine correctly handles control flow jumps from within exception handlers.
         String code = """
-                int i = 0;
+                let i: int = 0;
                 while (i < 5) {
                     try {
                         intStorage.add(10 + i);
@@ -350,7 +350,7 @@ public class TryStatementAsyncTryCatchTests {
     @Test
     public void returnFromCatchTest() {
         String code = """
-                async int test() {
+                async function test(): int {
                     try {
                         await futures.create();
                         throw new Java::java.lang.RuntimeException();
@@ -362,7 +362,7 @@ public class TryStatementAsyncTryCatchTests {
                 }
                 
                 intStorage.add(1);
-                int result = await test();
+                let result: int = await test();
                 intStorage.add(result);
                 """;
 
@@ -437,8 +437,8 @@ public class TryStatementAsyncTryCatchTests {
     @Test
     public void exceptionInAwaitArgumentsTest() {
         String code = """
-                async void risky(int x) => await futures.create();
-                int thrower() => throw new Java::java.lang.RuntimeException();
+                async function risky(x: int): void = await futures.create();
+                function thrower(): int = throw new Java::java.lang.RuntimeException();
                 
                 try {
                     intStorage.add(1);

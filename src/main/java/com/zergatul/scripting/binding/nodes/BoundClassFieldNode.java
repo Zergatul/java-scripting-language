@@ -44,12 +44,12 @@ public class BoundClassFieldNode extends BoundClassMemberNode {
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-        typeNode.accept(visitor);
         name.accept(visitor);
+        typeNode.accept(visitor);
     }
 
     @Override
     public List<BoundNode> getChildren() {
-        return List.of(typeNode, name);
+        return List.of(name, typeNode);
     }
 }

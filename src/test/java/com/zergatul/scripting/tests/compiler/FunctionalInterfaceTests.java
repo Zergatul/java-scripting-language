@@ -24,9 +24,9 @@ public class FunctionalInterfaceTests {
     public void classMethodAsRunnableTest() {
         String code = """
                 class MyClass {
-                    int value;
-                    constructor(int value) { this.value = value; }
-                    void add() { intStorage.add(this.value); this.value++; }
+                    value: int;
+                    constructor(value: int) { this.value = value; }
+                    add(): void { intStorage.add(this.value); this.value++; }
                 }
                 
                 let c = new MyClass(5);
@@ -43,9 +43,9 @@ public class FunctionalInterfaceTests {
     public void classMethodAsActionParametrizedTest1() {
         String code = """
                 class MyClass {
-                    int value;
-                    constructor(int value) { this.value = value; }
-                    void add(string str) { stringStorage.add(this.value + ". " + str); }
+                    value: int;
+                    constructor(value: int) { this.value = value; }
+                    add(str: string): void { stringStorage.add(this.value + ". " + str); }
                 }
                 
                 let c = new MyClass(1);
@@ -64,9 +64,9 @@ public class FunctionalInterfaceTests {
     public void classMethodAsActionParametrizedTest2() {
         String code = """
                 class MyClass {
-                    int value;
-                    constructor(int value) { this.value = value; }
-                    void add(int x) { intStorage.add(this.value * x); }
+                    value: int;
+                    constructor(value: int) { this.value = value; }
+                    add(x: int): void { intStorage.add(this.value * x); }
                 }
                 
                 let c = new MyClass(5);

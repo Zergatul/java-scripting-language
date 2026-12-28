@@ -32,7 +32,7 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void booleanInitTest() {
         String code = """
-                static boolean b = true;
+                static b: boolean = true;
                 
                 run.once(() => {
                     boolStorage.add(b);
@@ -48,7 +48,7 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void intInitTest() {
         String code = """
-                static int i = 100;
+                static i: int = 100;
                 
                 run.once(() => {
                     intStorage.add(i);
@@ -64,7 +64,7 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void floatInitTest() {
         String code = """
-                static float d = 1.25;
+                static d: float = 1.25;
                 
                 run.once(() => {
                     floatStorage.add(d);
@@ -80,7 +80,7 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void stringInitTest() {
         String code = """
-                static string s = "qwerty";
+                static s: string = "qwerty";
                 
                 run.once(() => {
                     stringStorage.add(s);
@@ -96,7 +96,7 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void modifyTest() {
         String code = """
-                static int i;
+                static i: int;
                 
                 intStorage.add(i);
                 i = i + 100;
@@ -122,8 +122,8 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void persistentTest() {
         String code = """
-                static int i1 = 1;
-                static int i2 = i1 + 1;
+                static i1: int = 1;
+                static i2: int = i1 + 1;
                 
                 i1++;
                 storage1.add(i1);
@@ -144,10 +144,10 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void withFunctionsTest() {
         String code = """
-                static int i1 = 1;
-                static int i2 = i1 + 1;
-                int square(int x) { return x * x; }
-                static int i3 = square(i3) + square(i1) + square(i2);
+                static i1: int = 1;
+                static i2: int = i1 + 1;
+                function square(x: int): int { return x * x; }
+                static i3: int = square(i3) + square(i1) + square(i2);
                 
                 i1++;
                 storage1.add(i1);
@@ -167,18 +167,18 @@ public class StaticVariableTests extends ComparatorTest {
     @Test
     public void letTest() {
         String code = """
-                static let x = 1;
+                static x: let = 1;
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(ParserErrors.TypeExpected, new SingleLineTextRange(1, 8, 7, 3), "let")),
+                new DiagnosticMessage(ParserErrors.TypeExpected, new SingleLineTextRange(1, 11, 10, 3), "let")),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void externalNameOverrideTest() {
         String code = """
-                static int run = 123;
+                static run: int = 123;
                 intStorage.add(run);
                 """;
 

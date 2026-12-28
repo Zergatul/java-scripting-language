@@ -80,7 +80,7 @@ public class TryStatementTests extends ComparatorTest {
         String code = """
                 intStorage.add(1);
                 try {
-                    int[] array = [];
+                    let array: int[] = [];
                     intStorage.add(2);
                     array[1] = 10;
                     intStorage.add(3);
@@ -100,7 +100,7 @@ public class TryStatementTests extends ComparatorTest {
     public void tryCatchWithExceptionVariableTest() {
         String code = """
                 try {
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 10;
                 } catch (e) {
                     stringStorage.add(e.getMessage());
@@ -140,7 +140,7 @@ public class TryStatementTests extends ComparatorTest {
                 intStorage.add(1);
                 try {
                     intStorage.add(2);
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 100;
                     intStorage.add(3);
                 } finally {
@@ -165,7 +165,7 @@ public class TryStatementTests extends ComparatorTest {
                 intStorage.add(1);
                 try {
                     intStorage.add(2);
-                    foreach (int x in [3, 4, 5]) {
+                    foreach (let x: int in [3, 4, 5]) {
                         intStorage.add(x);
                         if (x >= 4) {
                             break;
@@ -187,7 +187,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void tryFinallyInnerLoopContinueTest() {
         String code = """
-                foreach (int x in [1, 2, 3]) {
+                foreach (let x: int in [1, 2, 3]) {
                     try {
                         intStorage.add(x);
                         if (x == 2) {
@@ -213,7 +213,7 @@ public class TryStatementTests extends ComparatorTest {
     public void tryFinallyOuterLoopBreakTest() {
         String code = """
                 intStorage.add(1);
-                foreach (int x in [2, 3, 4]) {
+                foreach (let x: int in [2, 3, 4]) {
                     try {
                         intStorage.add(x);
                         if (x >= 3) {
@@ -236,9 +236,9 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void tryFinallyReturnTest() {
         String code = """
-                int func() {
+                function func(): int {
                     try {
-                        foreach (int x in [2, 3, 4]) {
+                        foreach (let x: int in [2, 3, 4]) {
                             intStorage.add(x);
                             if (x >= 3) {
                                 return x * x;
@@ -263,7 +263,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void tryFinallyDoubleReturnTest() {
         String code = """
-                int func() {
+                function func(): int {
                     try {
                         return 10;
                     } finally {
@@ -306,7 +306,7 @@ public class TryStatementTests extends ComparatorTest {
                 intStorage.add(1);
                 try {
                     intStorage.add(2);
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 100;
                     intStorage.add(3);
                 } catch {
@@ -329,7 +329,7 @@ public class TryStatementTests extends ComparatorTest {
                 intStorage.add(1);
                 try {
                     intStorage.add(2);
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 100;
                     intStorage.add(3);
                 } catch (e) {
@@ -351,7 +351,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void tryCatchFinallyReturnTest1() {
         String code = """
-                int func() {
+                function func(): int {
                     try {
                         return 1;
                     } catch {
@@ -373,9 +373,9 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void tryCatchFinallyReturnTest2() {
         String code = """
-                int func() {
+                function func(): int {
                     try {
-                        int[] array = [];
+                        let array: int[] = [];
                         array[1] = 0;
                         return 1;
                     } catch {
@@ -397,7 +397,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void tryCatchFinallyDoubleReturnTest() {
         String code = """
-                int func() {
+                function func(): int {
                     try {
                         return 1;
                     } catch {
@@ -419,29 +419,29 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void tryCatchControlFlowTest() {
         String code = """
-                void noop() {}
-                int func1() {
+                function noop(): void {}
+                function func1(): int {
                     try {
                         return 1;
                     } catch {
                         noop();
                     }
                 }
-                int func2() {
+                function func2(): int {
                     try {
                         noop();
                     } catch {
                         return 1;
                     }
                 }
-                int func3() {
+                function func3(): int {
                     try {
                         noop();
                     } catch {
                         noop();
                     }
                 }
-                int func4() {
+                function func4(): int {
                     try {
                         return 1;
                     } catch {
@@ -452,38 +452,38 @@ public class TryStatementTests extends ComparatorTest {
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(8, 1, 93, 1)),
-                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(15, 1, 173, 1)),
-                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(22, 1, 251, 1))),
+                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(8, 1, 113, 1)),
+                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(15, 1, 203, 1)),
+                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(22, 1, 291, 1))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void tryFinallyControlFlowTest() {
         String code = """
-                void noop() {}
-                int func1() {
+                function noop(): void {}
+                function func1(): int {
                     try {
                         return 1;
                     } finally {
                         noop();
                     }
                 }
-                int func2() {
+                function func2(): int {
                     try {
                         noop();
                     } finally {
                         return 1;
                     }
                 }
-                int func3() {
+                function func3(): int {
                     try {
                         noop();
                     } finally {
                         noop();
                     }
                 }
-                int func4() {
+                function func4(): int {
                     try {
                         return 1;
                     } finally {
@@ -494,15 +494,15 @@ public class TryStatementTests extends ComparatorTest {
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(22, 1, 257, 1))),
+                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(22, 1, 297, 1))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void tryCatchFinallyControlFlowTest() {
         String code = """
-                void noop() {}
-                int func1() {
+                function noop(): void {}
+                function func1(): int {
                     try {
                         noop();
                     } catch {
@@ -511,7 +511,7 @@ public class TryStatementTests extends ComparatorTest {
                         noop();
                     }
                 }
-                int func2() {
+                function func2(): int {
                     try {
                         return 1;
                     } catch {
@@ -520,7 +520,7 @@ public class TryStatementTests extends ComparatorTest {
                         noop();
                     }
                 }
-                int func3() {
+                function func3(): int {
                     try {
                         noop();
                     } catch {
@@ -529,7 +529,7 @@ public class TryStatementTests extends ComparatorTest {
                         noop();
                     }
                 }
-                int func4() {
+                function func4(): int {
                     try {
                         noop();
                     } catch {
@@ -538,7 +538,7 @@ public class TryStatementTests extends ComparatorTest {
                         return 1;
                     }
                 }
-                int func5() {
+                function func5(): int {
                     try {
                         noop();
                     } catch {
@@ -547,7 +547,7 @@ public class TryStatementTests extends ComparatorTest {
                         return 2;
                     }
                 }
-                int func6() {
+                function func6(): int {
                     try {
                         return 1;
                     } catch {
@@ -556,7 +556,7 @@ public class TryStatementTests extends ComparatorTest {
                         return 2;
                     }
                 }
-                int func7() {
+                function func7(): int {
                     try {
                         return 1;
                     } catch {
@@ -565,7 +565,7 @@ public class TryStatementTests extends ComparatorTest {
                         noop();
                     }
                 }
-                int func8() {
+                function func8(): int {
                     try {
                         return 1;
                     } catch {
@@ -578,9 +578,9 @@ public class TryStatementTests extends ComparatorTest {
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(10, 1, 123, 1)),
-                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(19, 1, 235, 1)),
-                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(28, 1, 347, 1))),
+                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(10, 1, 143, 1)),
+                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(19, 1, 265, 1)),
+                        new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new SingleLineTextRange(28, 1, 387, 1))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -588,7 +588,7 @@ public class TryStatementTests extends ComparatorTest {
     public void rethrowTest() {
         String code = """
                 try {
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 0;
                 } catch {
                     intStorage.add(10);
@@ -606,7 +606,7 @@ public class TryStatementTests extends ComparatorTest {
     public void rethrowWithFinallyTest() {
         String code = """
                 try {
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 0;
                 } catch {
                     intStorage.add(4);
@@ -628,7 +628,7 @@ public class TryStatementTests extends ComparatorTest {
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 try {
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 0;
                 } catch {
                     intStorage.add(4);
@@ -650,7 +650,7 @@ public class TryStatementTests extends ComparatorTest {
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 try {
-                    int[] array = [];
+                    let array: int[] = [];
                     array[1] = 0;
                 } catch (e) {
                     intStorage.add(4);
@@ -689,7 +689,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void returnInFinallySuppressesExceptionTest() {
         String code = """
-                int func() {
+                function func(): int {
                     try {
                         intStorage.add(1);
                         [1][2] = 0; // throws

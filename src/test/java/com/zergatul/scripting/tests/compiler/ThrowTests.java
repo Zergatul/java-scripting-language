@@ -39,7 +39,7 @@ public class ThrowTests {
         String code = """
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
-                boolean b = true;
+                let b: boolean = true;
                 intStorage.add(b ? 100 : throw new RuntimeException());
                 intStorage.add(b ? throw new RuntimeException() : 200);
                 """;
@@ -55,7 +55,7 @@ public class ThrowTests {
         String code = """
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
-                int func(int x1, int x2) => throw new RuntimeException();
+                function func(x1: int, x2: int): int = throw new RuntimeException();
                 
                 intStorage.add(func(1, 2));
                 """;
@@ -69,7 +69,7 @@ public class ThrowTests {
         String code = """
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
-                void log(() => int func) => intStorage.add(func());
+                function log(func: () => int): void = intStorage.add(func());
                 
                 log(() => throw new RuntimeException());
                 """;
@@ -83,7 +83,7 @@ public class ThrowTests {
         String code = """
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
-                int func() {
+                function func(): int {
                     throw new RuntimeException();
                 }
                 
@@ -99,7 +99,7 @@ public class ThrowTests {
         String code = """
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
-                int func(boolean b) {
+                function func(b: boolean): int {
                     intStorage.add(b ? throw new RuntimeException("1") : throw new RuntimeException("2"));
                 }
                 

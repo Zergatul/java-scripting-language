@@ -28,14 +28,14 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void voidFunctionTest() {
         String code = """
-                static int x;
+                static x: int;
                 
-                void simple() {
+                function simple(): void {
                     x++;
                 }
                 
                 x = 123;
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     simple();
                     intStorage.add(x);
                 }
@@ -52,10 +52,10 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void intFunctionTest() {
         String code = """
-                static int x = 123;
-                static int y = 23;
+                static x: int = 123;
+                static y: int = 23;
                 
-                int func1() {
+                function func1(): int {
                     if (x > y) {
                         x = x - y;
                         return x;
@@ -66,7 +66,7 @@ public class FunctionTests extends ComparatorTest {
                     return 0;
                 }
                 
-                for (int i = 0; i < 8; i++) {
+                for (let i: int = 0; i < 8; i++) {
                     intStorage.add(func1());
                 }
                 """;
@@ -82,7 +82,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void booleanFunctionTest() {
         String code = """
-                boolean func1() {
+                function func1(): boolean {
                     return true;
                 }
                 
@@ -100,7 +100,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void floatFunctionTest() {
         String code = """
-                float func1() {
+                function func1(): float {
                     return 123;
                 }
                 
@@ -118,7 +118,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void stringFunctionTest() {
         String code = """
-                string func1() {
+                function func1(): string {
                     return "abc";
                 }
                 
@@ -136,15 +136,15 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void arrayFunctionTest() {
         String code = """
-                string[] func1() {
-                    string[] result = new string[3];
+                function func1(): string[] {
+                    let result: string[] = new string[3];
                     result[0] = "a";
                     result[1] = "b";
                     result[2] = "c";
                     return result;
                 }
                 
-                string[] array = func1();
+                let array: string[] = func1();
                 intStorage.add(array.length);
                 intStorage.add(array[0] == "a" ? 5 : 0);
                 intStorage.add(array[1] == "b" ? 4 : 0);
@@ -162,11 +162,11 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void singleParamTest() {
         String code = """
-                void func(int x) {
+                function func(x: int): void {
                     intStorage.add(x + 1);
                 }
                 
-                for (int i = 0; i < 5; i++) {
+                for (let i: int = 0; i < 5; i++) {
                     func(i);
                 }
                 """;
@@ -182,7 +182,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void doubleParamTest() {
         String code = """
-                int sum(int x, int y) {
+                function sum(x: int, y: int): int {
                     return x + y;
                 }
                 
@@ -202,11 +202,11 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void implicitCastParamTest() {
         String code = """
-                float sum(float x, float y) {
+                function sum(x: float, y: float): float {
                     return x + y;
                 }
                 
-                int a = 100;
+                let a: int = 100;
                 floatStorage.add(sum(a, 10.5));
                 floatStorage.add(sum(25.5, a));
                 floatStorage.add(sum(22, 12));
@@ -223,7 +223,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void recursiveTest() {
         String code = """
-                int factorial(int x) {
+                function factorial(x: int): int {
                     if (x <= 1) {
                         return 1;
                     }
@@ -248,18 +248,18 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void crossRecursionTest() {
         String code = """
-                int strange(int x) {
+                function strange(x: int): int {
                     if (x <= 1) {
                         return 1;
                     }
                     return 2 * func1(x - 1) + 3 * func2(x - 1);
                 }
                 
-                int func1(int x) {
+                function func1(x: int): int {
                     return strange(x - 2) + 2;
                 }
                 
-                int func2(int x) {
+                function func2(x: int): int {
                     return strange(x - 1) + 1;
                 }
                 
@@ -285,7 +285,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void asLambdaTest1() {
         String code = """
-                void func() {
+                function func(): void {
                     intStorage.add(25);
                 }
                 
@@ -301,7 +301,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void asLambdaTest2() {
         String code = """
-                void func(string s) {
+                function func(s: string): void {
                     stringStorage.add(s + "!");
                 }
                 
@@ -319,7 +319,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void asLambdaTest3() {
         String code = """
-                void func(int i, string s) {
+                function func(i: int, s: string): void {
                     intStorage.add(i + 1);
                     stringStorage.add(s + "!");
                 }
@@ -339,11 +339,11 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void asLambdaTest4() {
         String code = """
-                int max(int i1, int i2) => i1 > i2 ? i1 : i2;
-                int max(int i1, int i2, int i3) => max(max(i1, i2), i3);
-                int max(int i1, int i2, int i3, int i4) => max(max(i1, i2), max(i3, i4));
-                void func1(int i1, int i2, (int, int) => int callback) => intStorage.add(callback(i1, i2));
-                void func2(int i1, int i2, int i3, (int, int, int) => int callback) => intStorage.add(callback(i1, i2, i3));
+                function max(i1: int, i2: int): int = i1 > i2 ? i1 : i2;
+                function max(i1: int, i2: int, i3: int): int = max(max(i1, i2), i3);
+                function max(i1: int, i2: int, i3: int, i4: int): int = max(max(i1, i2), max(i3, i4));
+                function func1(i1: int, i2: int, callback: (int, int) => int): void = intStorage.add(callback(i1, i2));
+                function func2(i1: int, i2: int, i3: int, callback: (int, int, int) => int): void = intStorage.add(callback(i1, i2, i3));
                 
                 func1(10, 9, max);
                 func2(5, 6, 4, max);
@@ -358,11 +358,11 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void refParameterTest1() {
         String code = """
-                void inc(ref int x) {
+                function inc(x: ref int): void {
                     x++;
                 }
                 
-                int a = 100;
+                let a: int = 100;
                 inc(ref a);
                 intStorage.add(a);
                 inc(ref a);
@@ -378,12 +378,12 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void refParameterTest2() {
         String code = """
-                void ten(ref float x) {
+                function ten(x: ref float): void {
                     x *= 10;
                 }
                 
-                float x = 1.0625;
-                for (int i = 0; i < 4; i++) {
+                let x: float = 1.0625;
+                for (let i: int = 0; i < 4; i++) {
                     ten(ref x);
                     floatStorage.add(x);
                 }
@@ -398,19 +398,19 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void multiLayerRefTest() {
         String code = """
-                void f1(ref int x) {
+                function f1(x: ref int): void {
                     x += 10;
                 }
-                void f2(ref int x) {
+                function f2(x: ref int): void {
                     x += 100;
                     f1(ref x);
                 }
-                void f3(ref int x) {
+                function f3(x: ref int): void {
                     x += 1000;
                     f2(ref x);
                 }
                 
-                int a = 1;
+                let a: int = 1;
                 f3(ref a);
                 intStorage.add(a);
                 """;
@@ -424,7 +424,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void parameterWithNameAsStaticConstantTest() {
         String code = """
-                int f(int run) { return run * run; }
+                function f(run: int): int { return run * run; }
                 
                 intStorage.add(f(100));
                 """;
@@ -438,7 +438,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void duplicateParameterTest() {
         String code = """
-                void f(int x, string ⟦x⟧) {}
+                function f(x: int, ⟦x⟧: string): void {}
                 """;
 
         comparator.assertDiagnostics(
@@ -450,7 +450,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void letParameterTest() {
         String code = """
-                void f(⟦let⟧ x) {}
+                function f(x: ⟦let⟧): void {}
                 """;
 
         comparator.assertDiagnostics(
@@ -462,9 +462,9 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void arrowFunctionTest1() {
         String code = """
-                int sum(int i1, int i2) => i1 + i2;
-                void f1() => sum(1, 2);
-                void f2() => intStorage.add(120);
+                function sum(i1: int, i2: int): int = i1 + i2;
+                function f1(): void = sum(1, 2);
+                function f2(): void = intStorage.add(120);
                 
                 intStorage.add(sum(100, 10));
                 f1();
@@ -480,7 +480,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void arrowFunctionTest2() {
         String code = """
-                int sum(int i1, int i2) => ⟦intStorage.add(i1 + i2)⟧;
+                function sum(i1: int, i2: int): int = ⟦intStorage.add(i1 + i2)⟧;
                 """;
 
         comparator.assertDiagnostics(
@@ -492,8 +492,8 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void staticVariableConflictTest() {
         String code = """
-                static int func;
-                void ⟦func⟧(){}
+                static func: int;
+                function ⟦func⟧(): void{}
                 """;
 
         comparator.assertDiagnostics(
@@ -505,7 +505,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void externalNameOverrideTest() {
         String code = """
-                void run() {
+                function run(): void {
                     intStorage.add(123);
                 }
                 run();
@@ -521,7 +521,7 @@ public class FunctionTests extends ComparatorTest {
     public void typeAliasConflictTest() {
         String code = """
                 typealias func = int;
-                void ⟦func⟧(){}
+                function ⟦func⟧(): void{}
                 """;
 
         comparator.assertDiagnostics(
@@ -534,7 +534,7 @@ public class FunctionTests extends ComparatorTest {
     public void classConflictTest() {
         String code = """
                 class func {}
-                void ⟦func⟧(){}
+                function ⟦func⟧(): void{}
                 """;
 
         comparator.assertDiagnostics(
@@ -546,9 +546,9 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void functionOverloadTest1() {
         String code = """
-                int max(int i1, int i2) => i1 > i2 ? i1 : i2;
-                int max(int i1, int i2, int i3) => max(max(i1, i2), i3);
-                int max(int i1, int i2, int i3, int i4) => max(max(i1, i2), max(i3, i4));
+                function max(i1: int, i2: int): int = i1 > i2 ? i1 : i2;
+                function max(i1: int, i2: int, i3: int): int = max(max(i1, i2), i3);
+                function max(i1: int, i2: int, i3: int, i4: int): int = max(max(i1, i2), max(i3, i4));
                 
                 intStorage.add(max(1, 2));
                 intStorage.add(max(1, 3, 2));
@@ -564,18 +564,18 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void functionOverloadTest2() {
         String code = """
-                int max(int i1, int i2) => i1 > i2 ? i1 : i2;
-                int max(int i1, int i2, int i3) => max(max(i1, i2), i3);
-                int max(int i1, int i2, int i3, int i4) => max(max(i1, i2), max(i3, i4));
+                function max(i1: int, i2: int): int = i1 > i2 ? i1 : i2;
+                function max(i1: int, i2: int, i3: int): int = max(max(i1, i2), i3);
+                function max(i1: int, i2: int, i3: int, i4: int): int = max(max(i1, i2), max(i3, i4));
                 
                 intStorage.add(⟦max⟧(1));
                 """;
 
         String candidates = """
                 Candidates:
-                int max(int i1, int i2)
-                int max(int i1, int i2, int i3)
-                int max(int i1, int i2, int i3, int i4)""";
+                max(i1: int, i2: int): int
+                max(i1: int, i2: int, i3: int): int
+                max(i1: int, i2: int, i3: int, i4: int): int""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -586,14 +586,14 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void functionOverloadTest3() {
         String code = """
-                int max(int i1, int i2) => i1 > i2 ? i1 : i2;
+                function max(i1: int, i2: int): int = i1 > i2 ? i1 : i2;
                 
                 intStorage.add(⟦max⟧(1));
                 """;
 
         String candidates = """
                 Candidates:
-                int max(int i1, int i2)""";
+                max(i1: int, i2: int): int""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -604,8 +604,8 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void functionOverloadTest4() {
         String code = """
-                void func(int i1, int i2) {}
-                int ⟦func⟧(int a1, int a2) => 0;
+                function func(i1: int, i2: int): void {}
+                function ⟦func⟧(a1: int, a2: int): int = 0;
                 """;
 
         comparator.assertDiagnostics(

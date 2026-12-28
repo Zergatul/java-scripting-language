@@ -31,9 +31,7 @@ public class ExtensionTests {
                     <cursor>
                 }
                 """,
-                context -> Lists.of(
-                        types,
-                        new KeywordSuggestion(TokenType.VOID),
+                context -> List.of(
                         new KeywordSuggestion(TokenType.ASYNC)));
     }
 
@@ -41,7 +39,7 @@ public class ExtensionTests {
     public void arrowMethodBodyTest() {
         assertSuggestions("""
                 extension(int) {
-                    void print(string str) => <cursor>
+                    print(str: string): void = <cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -55,7 +53,7 @@ public class ExtensionTests {
     public void normalMethodBodyTest() {
         assertSuggestions("""
                 extension(int) {
-                    void print(string str) {
+                    print(str: string): void {
                         <cursor>
                     }
                 }
@@ -71,8 +69,8 @@ public class ExtensionTests {
     public void suggestExtensionMethodTest1() {
         assertSuggestions("""
                 extension(int) {
-                    int next() => this + 1;
-                    void print() {
+                    next(): int = this + 1;
+                    print(): void {
                         this.<cursor>
                     }
                 }
@@ -90,8 +88,8 @@ public class ExtensionTests {
     public void suggestExtensionMethodTest2() {
         assertSuggestions("""
                 extension(int) {
-                    int next() => this + 1;
-                    void print() {}
+                    next(): int = this + 1;
+                    print(): void {}
                 }
                 let x = (10).<cursor>
                 """,
@@ -108,10 +106,10 @@ public class ExtensionTests {
     public void arrowNameExpressionTest() {
         assertSuggestions("""
                 class ClassA {
-                    void method() {}
+                    method(): void {}
                 }
                 extension(ClassA) {
-                    void aaa() => t<cursor>
+                    aaa(): void = t<cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -125,7 +123,7 @@ public class ExtensionTests {
     public void unaryOperatorOverloadTest() {
         assertSuggestions("""
                 extension(string) {
-                    operator [+] int(string str) => <cursor>
+                    operator [+] (str: string): int = <cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -138,7 +136,7 @@ public class ExtensionTests {
     public void binaryOperatorOverloadTest() {
         assertSuggestions("""
                 extension(string) {
-                    operator [/] string[](string str, char separator) => <cursor>
+                    operator [/] (str: string, separator: char): string[] = <cursor>
                 }
                 """,
                 context -> Lists.of(

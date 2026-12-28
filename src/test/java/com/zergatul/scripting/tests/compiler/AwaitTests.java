@@ -77,7 +77,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void captureVariableTest() {
         String code = """
-                int x = 1;
+                let x: int = 1;
                 intStorage.add(x);
                 await futures.create();
                 x++;
@@ -105,7 +105,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void lambdaCapture1Test() {
         String code = """
-                int x = 1;
+                let x: int = 1;
                 await futures.create();
                 intStorage.add(x);
                 run.once(() => x++);
@@ -126,7 +126,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void lambdaCapture2Test() {
         String code = """
-                int x = 1;
+                let x: int = 1;
                 intStorage.add(x);
                 run.once(() => x++);
                 intStorage.add(x);
@@ -149,9 +149,9 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void lambdaCapture3Test() {
         String code = """
-                int x = 1;
+                let x: int = 1;
                 intStorage.add(x);
-                int y = 4;
+                let y: int = 4;
                 run.once(() => x += y);
                 intStorage.add(x);
                 await futures.create();
@@ -173,12 +173,12 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void lambdaCapture4Test() {
         String code = """
-                int x = 1;
+                let x: int = 1;
                 intStorage.add(x);
                 
                 await futures.create();
                 
-                int y = 2;
+                let y: int = 2;
                 run.multiple(2, () => {
                     run.multiple(3, () => {
                         run.multiple(4, () => {
@@ -213,12 +213,12 @@ public class AwaitTests extends ComparatorTest {
     public void if01Test() {
         String code = """
                 if (true) {
-                    int x = 10;
+                    let x: int = 10;
                     intStorage.add(x);
                     await futures.create();
                     intStorage.add(x + 1);
                 } else {
-                    int x = 20;
+                    let x: int = 20;
                     intStorage.add(x);
                     await futures.create();
                     intStorage.add(x + 1);
@@ -240,12 +240,12 @@ public class AwaitTests extends ComparatorTest {
     public void if02Test() {
         String code = """
                 if (false) {
-                    int x = 10;
+                    let x: int = 10;
                     intStorage.add(x);
                     await futures.create();
                     intStorage.add(x + 1);
                 } else {
-                    int x = 20;
+                    let x: int = 20;
                     intStorage.add(x);
                     await futures.create();
                     intStorage.add(x + 1);
@@ -267,7 +267,7 @@ public class AwaitTests extends ComparatorTest {
     public void if03Test() {
         String code = """
                 if (true) {
-                    int x = 10;
+                    let x: int = 10;
                     await futures.create();
                     intStorage.add(x + 1);
                     await futures.create();
@@ -275,7 +275,7 @@ public class AwaitTests extends ComparatorTest {
                     await futures.create();
                     intStorage.add(x + 3);
                 } else {
-                    int x = 20;
+                    let x: int = 20;
                     await futures.create();
                     intStorage.add(x + 1);
                     await futures.create();
@@ -308,7 +308,7 @@ public class AwaitTests extends ComparatorTest {
     public void if04Test() {
         String code = """
                 if (false) {
-                    int x = 10;
+                    let x: int = 10;
                     await futures.create();
                     intStorage.add(x + 1);
                     await futures.create();
@@ -316,7 +316,7 @@ public class AwaitTests extends ComparatorTest {
                     await futures.create();
                     intStorage.add(x + 3);
                 } else {
-                    int x = 20;
+                    let x: int = 20;
                     await futures.create();
                     intStorage.add(x + 1);
                     await futures.create();
@@ -349,7 +349,7 @@ public class AwaitTests extends ComparatorTest {
     public void if05Test() {
         String code = """
                 if (true) {
-                    int x = 10;
+                    let x: int = 10;
                     await futures.create();
                     intStorage.add(x);
                 }
@@ -370,7 +370,7 @@ public class AwaitTests extends ComparatorTest {
     public void if06Test() {
         String code = """
                 if (false) {
-                    int x = 10;
+                    let x: int = 10;
                     await futures.create();
                     intStorage.add(x);
                 }
@@ -388,7 +388,7 @@ public class AwaitTests extends ComparatorTest {
     public void if07Test() {
         String code = """
                 if (true) {
-                    int x = 10;
+                    let x: int = 10;
                     await futures.create();
                     intStorage.add(x);
                 } else {
@@ -417,7 +417,7 @@ public class AwaitTests extends ComparatorTest {
     public void if08Test() {
         String code = """
                 if (false) {
-                    int x = 10;
+                    let x: int = 10;
                     await futures.create();
                     intStorage.add(x);
                 } else {
@@ -529,7 +529,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void intFuture1Test() {
         String code = """
-                int x = await futures.createInt();
+                let x: int = await futures.createInt();
                 intStorage.add(x);
                 """;
 
@@ -547,8 +547,8 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void intFuture2Test() {
         String code = """
-                int a1 = await futures.createInt();
-                int a2 = await futures.createInt();
+                let a1: int = await futures.createInt();
+                let a2: int = await futures.createInt();
                 intStorage.add(a1 + a2);
                 """;
 
@@ -570,7 +570,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void unaryExpression1Test() {
         String code = """
-                int x = -await futures.createInt();
+                let x: int = -await futures.createInt();
                 intStorage.add(x);
                 """;
 
@@ -588,7 +588,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void unaryExpression2Test() {
         String code = """
-                boolean b = !await futures.createBool() && !await futures.createBool();
+                let b: boolean = !await futures.createBool() && !await futures.createBool();
                 intStorage.add(b ? 1 : 2);
                 """;
 
@@ -610,7 +610,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void binaryExpression1Test() {
         String code = """
-                int x = await futures.createInt() + await futures.createInt();
+                let x: int = await futures.createInt() + await futures.createInt();
                 intStorage.add(x);
                 """;
 
@@ -632,7 +632,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void binaryExpression2Test() {
         String code = """
-                int x = await futures.createInt() + 20;
+                let x: int = await futures.createInt() + 20;
                 intStorage.add(x);
                 """;
 
@@ -650,7 +650,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void binaryExpression3Test() {
         String code = """
-                int x = 10 + await futures.createInt();
+                let x: int = 10 + await futures.createInt();
                 intStorage.add(x);
                 """;
 
@@ -689,7 +689,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forLoop1Test() {
         String code = """
-                for (int i = 0; i < 100; i++) {
+                for (let i: int = 0; i < 100; i++) {
                     intStorage.add(i + await futures.createInt());
                 }
                 """;
@@ -717,7 +717,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forLoop2Test() {
         String code = """
-                for (int i = await futures.createInt(); i < 10; i++) {
+                for (let i: int = await futures.createInt(); i < 10; i++) {
                     intStorage.add(i + await futures.createInt());
                 }
                 """;
@@ -747,7 +747,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forLoop3Test() {
         String code = """
-                for (int i = 0; await futures.createBool(); i++) {
+                for (let i: int = 0; await futures.createBool(); i++) {
                     intStorage.add(await futures.createInt());
                 }
                 """;
@@ -790,7 +790,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forLoop4Test() {
         String code = """
-                for (int i = 0; i < 100; i += await futures.createInt()) {
+                for (let i: int = 0; i < 100; i += await futures.createInt()) {
                     intStorage.add(i);
                 }
                 """;
@@ -821,8 +821,8 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forLoopBreakTest() {
         String code = """
-                int sum = 0;
-                for (int i = 0; ; i += 1) {
+                let sum: int = 0;
+                for (let i: int = 0; ; i += 1) {
                     if (i == 3) break;
                     sum += await futures.createInt();
                 }
@@ -845,8 +845,8 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forLoopContinueTest() {
         String code = """
-                int sum = 0;
-                for (int i = 0; i < 5; i++) {
+                let sum: int = 0;
+                for (let i: int = 0; i < 5; i++) {
                     if (i % 2 == 0) continue;
                     sum += await futures.createInt();
                 }
@@ -867,9 +867,9 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forLoopNestedTest() {
         String code = """
-                int sum = 0;
-                for (int i = 0; i < 3; i++) {
-                    for (int j = 0; i < 10; j++) {
+                let sum: int = 0;
+                for (let i: int = 0; i < 3; i++) {
+                    for (let j: int = 0; i < 10; j++) {
                         if (j == 5) break;
                     }
                     sum += await futures.createInt();
@@ -893,11 +893,11 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forEachLoopTest() {
         String code = """
-                int[] array = new int[100];
-                for (int i = 0; i < array.length; i++) {
+                let array: int[] = new int[100];
+                for (let i: int = 0; i < array.length; i++) {
                     array[i] = i + 1;
                 }
-                foreach (int value in array) {
+                foreach (let value: int in array) {
                     intStorage.add(value + await futures.createInt());
                 }
                 """;
@@ -924,7 +924,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forEachLoopBreakTest() {
         String code = """
-                foreach (int value in new int[] { 1, 2, 3, 4, 5 }) {
+                foreach (let value: int in new int[] { 1, 2, 3, 4, 5 }) {
                     intStorage.add(value + await futures.createInt());
                     if (value == 3) break;
                 }
@@ -946,7 +946,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void forEachLoopContinueTest() {
         String code = """
-                foreach (int value in new int[] { 1, 2, 3, 4, 5 }) {
+                foreach (let value: int in new int[] { 1, 2, 3, 4, 5 }) {
                     if (value % 2 == 0) continue;
                     intStorage.add(value + await futures.createInt());
                 }
@@ -1017,7 +1017,7 @@ public class AwaitTests extends ComparatorTest {
     public void whileLoopBreakTest() {
         String code = """
                 while (true) {
-                    int x = await futures.createInt();
+                    let x: int = await futures.createInt();
                     if (x >= 3) break;
                     intStorage.add(x);
                 }
@@ -1047,7 +1047,7 @@ public class AwaitTests extends ComparatorTest {
     public void whileLoopContinueTest() {
         String code = """
                 while (true) {
-                    int x = await futures.createInt();
+                    let x: int = await futures.createInt();
                     if (x % 2 == 0) continue;
                     intStorage.add(x);
                     if (x >= 5) break;
@@ -1123,7 +1123,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void longTest() {
         String code = """
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     longStorage.add(await futures.createLong());
                 }
                 """;

@@ -19,7 +19,7 @@ public class WhileLoopTests {
     @Test
     public void basicTest() {
         String code = """
-                int i = 0;
+                let i: int = 0;
                 while (i < 10) {
                     intStorage.add(i);
                     i++;
@@ -37,8 +37,8 @@ public class WhileLoopTests {
     @Test
     public void continueBreakTest() {
         String code = """
-                int i = 0;
-                int sum = 0;
+                let i: int = 0;
+                let sum: int = 0;
                 while (true) {
                     i++;
                     if (i < 10) continue;

@@ -31,7 +31,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                Java::java.lang.Object modifyAttached(Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType type, Java::java.util.function.UnaryOperator modifier)
+                modifyAttached(type: Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType, modifier: Java::java.util.function.UnaryOperator): Java::java.lang.Object
                 """;
 
         comparator.assertDiagnostics(
@@ -49,7 +49,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
                 typealias UnaryOperator = Java::java.util.function.UnaryOperator;
                 
                 class AttachmentImpl : Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType {
-                    override Supplier initializer() => () => "bo";
+                    override initializer(): Supplier = () => "bo";
                 }
                 
                 let obj = test.getAttachmentTarget().modifyAttached(
@@ -72,7 +72,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                Java::java.lang.Comparable getValueOrElse(Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property property, Java::java.lang.Comparable defaultValue)
+                getValueOrElse(property: Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property, defaultValue: Java::java.lang.Comparable): Java::java.lang.Comparable
                 """;
 
         comparator.assertDiagnostics(
@@ -89,9 +89,9 @@ public class ComplexMethodParameterTests extends ComparatorTest {
                 typealias Comparable = Java::java.lang.Comparable;
                 
                 class PropertyImpl : Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property {
-                    Comparable value;
-                    constructor(Comparable value) => this.value = value;
-                    override Comparable get() => value;
+                    value: Comparable;
+                    constructor(value: Comparable) = this.value = value;
+                    override get(): Comparable = value;
                 }
                 
                 let value1 = test.getValueTarget().getValueOrElse(new PropertyImpl("go"), "x");

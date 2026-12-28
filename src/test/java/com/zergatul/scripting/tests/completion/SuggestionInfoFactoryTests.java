@@ -78,7 +78,7 @@ public class SuggestionInfoFactoryTests {
         Assertions.assertEquals(
                 new SuggestionInfo(
                         "parse",
-                        "boolean TestType.parse(string text)",
+                        "TestType.parse(text: string): boolean",
                         "Method documentation.",
                         "parse",
                         SuggestionKind.METHOD),
@@ -109,7 +109,7 @@ public class SuggestionInfoFactoryTests {
         SuggestionInfoFactory factory = new SuggestionInfoFactory(new TypeDisplayFormatter(Class::getSimpleName));
 
         Assertions.assertEquals(
-                "JavaType JavaType.convert(JavaType value)",
+                "JavaType.convert(value: JavaType): JavaType",
                 factory.getMethodSuggestion(method).detail());
     }
 
@@ -124,7 +124,7 @@ public class SuggestionInfoFactoryTests {
         SuggestionInfoFactory factory = new SuggestionInfoFactory(new TypeDisplayFormatter(Class::getSimpleName));
 
         Assertions.assertEquals(
-                "JavaType func(JavaType input)",
+                "func(input: JavaType): JavaType",
                 factory.getFunctionSuggestion(function).detail());
     }
 

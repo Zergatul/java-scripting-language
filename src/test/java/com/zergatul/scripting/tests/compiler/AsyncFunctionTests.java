@@ -61,7 +61,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void inferMethodOnAwaitedReceiverTest() {
         String code = """
-                async string getText() => "abc";
+                async function getText(): string = "abc";
                 let upper = (await getText()).toUpper;
                 stringStorage.add(upper());
                 """;
@@ -74,7 +74,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void noAwaitTest() {
         String code = """
-                async void func() {
+                async function func(): void {
                     intStorage.add(123);
                 }
                 
@@ -91,7 +91,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void voidTest() {
         String code = """
-                async void func() {
+                async function func(): void {
                     await futures.create();
                     intStorage.add(123);
                 }
@@ -113,7 +113,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void intTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     await futures.create();
                     return 20;
                 }
@@ -135,7 +135,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void floatTest() {
         String code = """
-                async float func() {
+                async function func(): float {
                     await futures.create();
                     return 20;
                 }
@@ -157,7 +157,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void stringTest() {
         String code = """
-                async string func() {
+                async function func(): string {
                     await futures.create();
                     return "test";
                 }
@@ -179,8 +179,8 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void forLoopSyncReturn() {
         String code = """
-                async int func() {
-                    for (int i = 0; i < 100; i++) {
+                async function func(): int {
+                    for (let i: int = 0; i < 100; i++) {
                         if (i == 2) return i;
                     }
                     return 0;
@@ -199,8 +199,8 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void forLoopAsyncReturn() {
         String code = """
-                async void func() {
-                    for (int i = 0; i < 100; i++) {
+                async function func(): void {
+                    for (let i: int = 0; i < 100; i++) {
                         await futures.create();
                         if (i == 2) return;
                     }
@@ -227,8 +227,8 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void forEachLoopSyncReturn() {
         String code = """
-                async int func() {
-                    foreach (int i in new int[] { 0, 1, 2, 3, 4, 5 }) {
+                async function func(): int {
+                    foreach (let i: int in new int[] { 0, 1, 2, 3, 4, 5 }) {
                         if (i == 2) return i;
                     }
                     return 0;
@@ -247,8 +247,8 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void forEachLoopAsyncReturn() {
         String code = """
-                async int func() {
-                    foreach (int i in new int[] { 0, 1, 2, 3, 4, 5 }) {
+                async function func(): int {
+                    foreach (let i: int in new int[] { 0, 1, 2, 3, 4, 5 }) {
                         await futures.create();
                         if (i == 2) return i;
                     }
@@ -276,8 +276,8 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void whileLoopSyncReturn() {
         String code = """
-                async int func() {
-                    int i = 0;
+                async function func(): int {
+                    let i: int = 0;
                     while (i < 100) {
                         if (i == 2) return i;
                         i++;
@@ -298,8 +298,8 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void whileLoopAsyncReturn() {
         String code = """
-                async int func() {
-                    int i = 0;
+                async function func(): int {
+                    let i: int = 0;
                     while (i < 100) {
                         await futures.create();
                         if (i == 2) return i;
@@ -329,7 +329,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void parametersTest1() {
         String code = """
-                async int func(int x) {
+                async function func(x: int): int {
                     return await futures.createInt() + x;
                 }
                 
@@ -349,7 +349,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void parametersTest2() {
         String code = """
-                async float func(float a, float b) {
+                async function func(a: float, b: float): float {
                     return await futures.createFloat() + a * a + b * b * b;
                 }
                 
@@ -369,7 +369,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void parametersTest3() {
         String code = """
-                async long func(int x1, long x2, int x3) {
+                async function func(x1: int, x2: long, x3: int): long {
                     return await futures.createInt() + x1 + x2 + x3;
                 }
                 
@@ -389,11 +389,11 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void nonAsyncMainContextTest() {
         String code = """
-                async int func1(int x) {
+                async function func1(x: int): int {
                     return await futures.createInt() + x;
                 }
                 
-                async void func2() {
+                async function func2(): void {
                     intStorage.add(await func1(10) + await func1(100));
                 }
                 
@@ -414,13 +414,13 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void privateFieldFromAsyncClassMethodTest() {
         String code = """
                 class Class {
-                    private int value;
+                    private value: int;
 
-                    constructor(int value) {
+                    constructor(value: int) {
                         this.value = value;
                     }
 
-                    async int getValue() => value;
+                    async getValue(): int = value;
                 }
 
                 intStorage.add(await new Class(17).getValue());
@@ -437,13 +437,13 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void protectedFieldFromAsyncClassMethodTest() {
         String code = """
                 class Class {
-                    protected int value;
+                    protected value: int;
 
-                    constructor(int value) {
+                    constructor(value: int) {
                         this.value = value;
                     }
 
-                    async int getValue() => value;
+                    async getValue(): int = value;
                 }
 
                 intStorage.add(await new Class(23).getValue());
@@ -460,9 +460,9 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void privateMethodFromAsyncClassMethodTest() {
         String code = """
                 class Class {
-                    private int getValue() => 31;
+                    private getValue(): int = 31;
 
-                    async int execute() => getValue();
+                    async execute(): int = getValue();
                 }
 
                 intStorage.add(await new Class().execute());
@@ -479,9 +479,9 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void protectedMethodFromAsyncClassMethodTest() {
         String code = """
                 class Class {
-                    protected int getValue() => 37;
+                    protected getValue(): int = 37;
 
-                    async int execute() => getValue();
+                    async execute(): int = getValue();
                 }
 
                 intStorage.add(await new Class().execute());
@@ -498,7 +498,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void protectedJavaFieldFromAsyncClassMethodTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
-                    async int getValue() => value;
+                    async getValue(): int = value;
                 }
 
                 intStorage.add(await new Class().getValue());
@@ -515,7 +515,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void protectedJavaMethodFromAsyncClassMethodTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
-                    async int execute() => getProtectedValue();
+                    async execute(): int = getProtectedValue();
                 }
 
                 intStorage.add(await new Class().execute());
@@ -532,7 +532,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void protectedJavaBaseMethodFromAsyncClassMethodTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
-                    async int execute() => base.getProtectedValue();
+                    async execute(): int = base.getProtectedValue();
                 }
 
                 intStorage.add(await new Class().execute());
@@ -549,15 +549,15 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void nonPublicMembersAfterAwaitFromAsyncClassMethodTest() {
         String code = """
                 class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
-                    private int ownValue;
+                    private ownValue: int;
 
-                    constructor(int value) {
+                    constructor(value: int) {
                         ownValue = value;
                     }
 
-                    private int getOwnValue() => ownValue + 2;
+                    private getOwnValue(): int = ownValue + 2;
 
-                    async int execute() {
+                    async execute(): int {
                         await futures.create();
                         return ownValue + getOwnValue() + value + base.getProtectedValue();
                     }
@@ -579,17 +579,17 @@ public class AsyncFunctionTests extends ComparatorTest {
     public void privateConstructorFromAsyncClassMethodTest() {
         String code = """
                 class Class {
-                    private int value;
+                    private value: int;
 
                     public constructor() : this(0) {}
 
-                    private constructor(int value) {
+                    private constructor(value: int) {
                         this.value = value;
                     }
 
-                    private int getValue() => value;
+                    private getValue(): int = value;
 
-                    async int createAndGetValue() => new Class(41).getValue();
+                    async createAndGetValue(): int = new Class(41).getValue();
                 }
 
                 intStorage.add(await new Class().createAndGetValue());
@@ -608,9 +608,9 @@ public class AsyncFunctionTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
-                    private int ownValue;
+                    private ownValue: int;
 
-                    async int execute() {
+                    async execute(): int {
                         await futures.create();
                         let self = this;
                         new Run().once(() => {
@@ -641,15 +641,15 @@ public class AsyncFunctionTests extends ComparatorTest {
                 typealias Runnable = Java::java.lang.Runnable;
 
                 class Class {
-                    private int value;
+                    private value: int;
 
-                    private void setValue(int value) {
+                    private setValue(value: int): void {
                         this.value = value;
                     }
 
-                    async int execute() {
+                    async execute(): int {
                         let self = this;
-                        Runnable action = () => self.setValue(73);
+                        let action: Runnable = () => self.setValue(73);
                         await futures.create();
                         action.run();
                         return value;
@@ -671,19 +671,19 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void missingAwaitTest() {
         String code = """
-                async int count() => 1;
-                int x = count();
+                async function count(): int = 1;
+                let x: int = count();
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(2, 9, 32, 7), "Future<int>", "int")),
+                new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(2, 14, 46, 7), "Future<int>", "int")),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void cancellationCascadesIntoNestedAsyncFunctionTest() {
         String code = """
-                async void func() {
+                async function func(): void {
                     intStorage.add(1);
                     await futures.create();
                     intStorage.add(2);

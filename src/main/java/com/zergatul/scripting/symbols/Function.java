@@ -44,22 +44,6 @@ public class Function extends Symbol implements Invocable {
 
     @Override
     public String toDiagnosticsString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(getFunctionType().getReturnType());
-        sb.append(' ');
-        sb.append(getName());
-        sb.append('(');
-        List<MethodParameter> parameters = getParameters();
-        for (int i = 0; i < parameters.size(); i++) {
-            MethodParameter parameter = parameters.get(i);
-            sb.append(parameter.type());
-            sb.append(' ');
-            sb.append(parameter.name());
-            if (i < parameters.size() - 1) {
-                sb.append(", ");
-            }
-        }
-        sb.append(')');
-        return sb.toString();
+        return getName() + formatParameters() + ": " + getFunctionType().getReturnType();
     }
 }

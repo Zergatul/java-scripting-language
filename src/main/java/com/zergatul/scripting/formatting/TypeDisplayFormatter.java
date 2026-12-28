@@ -84,15 +84,14 @@ public class TypeDisplayFormatter {
         MethodDefinition definition = syntheticInterface.getDefinition();
         StringBuilder builder = new StringBuilder();
         builder.append("{ ");
-        builder.append(format(definition.returnType(), expanding, false));
-        builder.append(" ");
         builder.append(definition.name());
         builder.append("(");
         if (definition.parameters().length > 0) {
             // most likely we will not need this
             throw new InternalException();
         }
-        builder.append(")");
+        builder.append("): ");
+        builder.append(format(definition.returnType(), expanding, false));
         builder.append(" }");
         return builder.toString();
     }

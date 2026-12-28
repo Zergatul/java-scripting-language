@@ -49,17 +49,17 @@ public class DisplayFormatterTests {
         MethodSignatureFormatter formatter = new MethodSignatureFormatter(typeFormatter);
 
         Assertions.assertEquals(
-                "JavaType JavaType.convert(JavaType value)",
+                "JavaType.convert(value: JavaType): JavaType",
                 formatter.format(method));
         Assertions.assertEquals(
-                "(JavaType value)",
+                "(value: JavaType)",
                 formatter.formatParameters(method.getParameters()));
     }
 
     @Test
     public void syntheticInterfaceTest() {
         Assertions.assertEquals(
-                "{ string toString() }",
+                "{ toString(): string }",
                 typeFormatter.format(SStringConvertible.instance));
     }
 

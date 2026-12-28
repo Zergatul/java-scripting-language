@@ -47,7 +47,7 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void initialValueTest() {
         String code = """
-                int[] array;
+                let array: int[];
                 intStorage.add(array.length);
                 """;
 
@@ -62,7 +62,7 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void simpleTest() {
         String code = """
-                int[] data3 = new int[5];
+                let data3: int[] = new int[5];
                 data3[0] = 10;
                 data3[1] = 20;
                 data3[2] = 30;
@@ -87,7 +87,7 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void incrementOperatorTest() {
         String code = """
-                int[] array = new int[5];
+                let array: int[] = new int[5];
                 intStorage.add(array[0]);
                 array[0]++;
                 intStorage.add(array[0]);
@@ -106,7 +106,7 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void inlineInitializationTest() {
         String code = """
-                int[] data = new int[] { 10, 20, 30, 40, 50 };
+                let data: int[] = new int[] { 10, 20, 30, 40, 50 };
                 intStorage.add(data.length);
                 intStorage.add(data[0]);
                 intStorage.add(data[1]);
@@ -126,8 +126,8 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void arrayOfArraysTest() {
         String code = """
-                int[][] a = new int[][10];
-                for (int i = 0; i < a.length; i++) {
+                let a: int[][] = new int[][10];
+                for (let i: int = 0; i < a.length; i++) {
                     a[i] = new int[i + 1];
                 }
                 a[5][2]++;
@@ -167,12 +167,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatBooleanTest() {
         String code = """
-                boolean[] a1 = new boolean[] { false, false, true };
-                boolean[] a2 = new boolean[] { false, true };
-                boolean[] a3 = a1 + a2 + false;
+                let a1: boolean[] = new boolean[] { false, false, true };
+                let a2: boolean[] = new boolean[] { false, true };
+                let a3: boolean[] = a1 + a2 + false;
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) boolStorage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) boolStorage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -185,12 +185,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatInt8Test() {
         String code = """
-                int8[] a1 = new int8[] { (1).toInt8(), (2).toInt8(), (3).toInt8() };
-                int8[] a2 = new int8[] { (7).toInt8(), (8).toInt8(), (9).toInt8() };
-                int8[] a3 = a1 + a2 + (10).toInt8();
+                let a1: int8[] = new int8[] { (1).toInt8(), (2).toInt8(), (3).toInt8() };
+                let a2: int8[] = new int8[] { (7).toInt8(), (8).toInt8(), (9).toInt8() };
+                let a3: int8[] = a1 + a2 + (10).toInt8();
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) intStorage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) intStorage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -202,12 +202,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatInt16Test() {
         String code = """
-                int16[] a1 = new int16[] { (1).toInt16(), (2).toInt16(), (3).toInt16() };
-                int16[] a2 = new int16[] { (7).toInt16(), (8).toInt16(), (9).toInt16() };
-                int16[] a3 = a1 + a2 + (10).toInt16();
+                let a1: int16[] = new int16[] { (1).toInt16(), (2).toInt16(), (3).toInt16() };
+                let a2: int16[] = new int16[] { (7).toInt16(), (8).toInt16(), (9).toInt16() };
+                let a3: int16[] = a1 + a2 + (10).toInt16();
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) intStorage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) intStorage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -219,12 +219,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatIntTest() {
         String code = """
-                int[] a1 = new int[] { 1, 2, 3 };
-                int[] a2 = new int[] { 7, 8, 9 };
-                int[] a3 = a1 + a2 + 10;
+                let a1: int[] = new int[] { 1, 2, 3 };
+                let a2: int[] = new int[] { 7, 8, 9 };
+                let a3: int[] = a1 + a2 + 10;
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) intStorage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) intStorage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -236,12 +236,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatLongTest() {
         String code = """
-                long[] a1 = new long[] { 1, 2, 3 };
-                long[] a2 = new long[] { 7, 8, 9 };
-                long[] a3 = a1 + a2 + 10L;
+                let a1: long[] = new long[] { 1, 2, 3 };
+                let a2: long[] = new long[] { 7, 8, 9 };
+                let a3: long[] = a1 + a2 + 10L;
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) int64Storage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) int64Storage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -254,18 +254,18 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatFloat32Test() {
         String code = """
-                float32 parse(string s) {
-                    float32 f;
+                function parse(s: string): float32 {
+                    let f: float32;
                     float32.tryParse(s, ref f);
                     return f;
                 }
                 
-                float32[] a1 = new float32[] { parse("0.5"), 2, 3 };
-                float32[] a2 = new float32[] { 7, 8, parse("9.5") };
-                float32[] a3 = a1 + a2 + parse("10.0");
+                let a1: float32[] = new float32[] { parse("0.5"), 2, 3 };
+                let a2: float32[] = new float32[] { 7, 8, parse("9.5") };
+                let a3: float32[] = a1 + a2 + parse("10.0");
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) float32Storage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) float32Storage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -278,12 +278,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatFloatTest() {
         String code = """
-                float[] a1 = new float[] { 0.5, 2, 3 };
-                float[] a2 = new float[] { 7, 8, 9.5 };
-                float[] a3 = a1 + a2 + 10.0;
+                let a1: float[] = new float[] { 0.5, 2, 3 };
+                let a2: float[] = new float[] { 7, 8, 9.5 };
+                let a3: float[] = a1 + a2 + 10.0;
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) floatStorage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) floatStorage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -296,12 +296,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatCharTest() {
         String code = """
-                char[] a1 = new char[] { 'q' };
-                char[] a2 = new char[] { 'w' };
-                char[] a3 = a1 + a2 + 'e';
+                let a1: char[] = new char[] { 'q' };
+                let a2: char[] = new char[] { 'w' };
+                let a3: char[] = a1 + a2 + 'e';
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) intStorage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) intStorage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -313,12 +313,12 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void concatStringTest() {
         String code = """
-                string[] a1 = new string[] { "aa", "qq" };
-                string[] a2 = new string[] { "", "!!!" };
-                string[] a3 = a1 + a2 + "tt";
+                let a1: string[] = new string[] { "aa", "qq" };
+                let a2: string[] = new string[] { "", "!!!" };
+                let a3: string[] = a1 + a2 + "tt";
                 
                 intStorage.add(a3.length);
-                for (int i = 0; i < a3.length; i++) stringStorage.add(a3[i]);
+                for (let i: int = 0; i < a3.length; i++) stringStorage.add(a3[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -370,8 +370,8 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void int64ArrayTest() {
         String code = """
-                long[] array = new long[10];
-                for (int i = 0; i < 10; i++) {
+                let array: long[] = new long[10];
+                for (let i: int = 0; i < 10; i++) {
                     array[i] = i * 1000000000L;
                 }
                 int64Storage.add(array[0]);
@@ -458,10 +458,10 @@ public class ArrayTests extends ComparatorTest {
     @Test
     public void emptyCollectionValidTest() {
         String code = """
-                int[] a1 = [];
-                float[] a2 = [];
-                string[] a3 = [];
-                boolean[] a4 = [];
+                let a1: int[] = [];
+                let a2: float[] = [];
+                let a3: string[] = [];
+                let a4: boolean[] = [];
                 
                 stringStorage.add(#typeof(a1).name);
                 stringStorage.add(#typeof(a2).name);

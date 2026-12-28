@@ -19,8 +19,8 @@ public class ReturnTest {
     @Test
     public void simpleTest() {
         String code = """
-                int a1 = 123;
-                int a2 = 456;
+                let a1: int = 123;
+                let a2: int = 456;
                 if (a1 > a2) {
                     return;
                 }

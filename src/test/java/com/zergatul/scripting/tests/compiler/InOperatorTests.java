@@ -60,8 +60,8 @@ public class InOperatorTests extends ComparatorTest {
     public void extensionMethodTest() {
         String code = """
                 extension(int[]) {
-                    boolean contains(int value) {
-                        for (int i = 0; i < this.length; i++) {
+                    contains(value: int): boolean {
+                        for (let i: int = 0; i < this.length; i++) {
                             if (this[i] == value) {
                                 return true;
                             }

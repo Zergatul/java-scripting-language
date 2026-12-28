@@ -58,8 +58,8 @@ public class MethodOverloadTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                float m1(float x, float y, float z, string s)
-                float m1(int x, int y, int z, string s)
+                m1(x: float, y: float, z: float, s: string): float
+                m1(x: int, y: int, z: int, s: string): float
                 """;
 
         comparator.assertDiagnostics(

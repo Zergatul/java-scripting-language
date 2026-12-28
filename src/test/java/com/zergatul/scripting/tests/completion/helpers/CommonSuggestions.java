@@ -20,7 +20,7 @@ public class CommonSuggestions {
 
     public static final List<Suggestion> unitMembers = List.of(
             new KeywordSuggestion(TokenType.STATIC),
-            new KeywordSuggestion(TokenType.VOID),
+            new KeywordSuggestion(TokenType.FUNCTION),
             new KeywordSuggestion(TokenType.CLASS),
             new KeywordSuggestion(TokenType.EXTENSION),
             new KeywordSuggestion(TokenType.TYPEALIAS));

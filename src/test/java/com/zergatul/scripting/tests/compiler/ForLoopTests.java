@@ -39,8 +39,8 @@ public class ForLoopTests {
     @Test
     public void continueStatementTest() {
         String code = """
-                int sum;
-                for (int i = 10; i >= 0; i--) {
+                let sum: int;
+                for (let i: int = 10; i >= 0; i--) {
                     if (i > 5) {
                         continue;
                     }
@@ -60,11 +60,11 @@ public class ForLoopTests {
     @Test
     public void loopArrayAssignTest() {
         String code = """
-                int[] a = new int[10];
-                for (int i = 0; i < a.length; i++) {
+                let a: int[] = new int[10];
+                for (let i: int = 0; i < a.length; i++) {
                     a[i] = i + 1;
                 }
-                for (int i = 0; i < a.length; i++) {
+                for (let i: int = 0; i < a.length; i++) {
                     intStorage.add(a[i]);
                 }
                 """;
@@ -80,8 +80,8 @@ public class ForLoopTests {
     @Test
     public void noInitializerTest() {
         String code = """
-                int sum = 0;
-                int j = 0;
+                let sum: int = 0;
+                let j: int = 0;
                 for (; j <= 10;) {
                     sum = sum + j;
                     j = j + 1;
@@ -100,9 +100,9 @@ public class ForLoopTests {
     @Test
     public void backwardsTest() {
         String code = """
-                int result = 1;
-                for (int i = 10; i >= 0; i--) {
-                    int mode = i % 3;
+                let result: int = 1;
+                for (let i: int = 10; i >= 0; i--) {
+                    let mode: int = i % 3;
                     if (mode == 0) {
                         result = result + i;
                     }
@@ -127,8 +127,8 @@ public class ForLoopTests {
     @Test
     public void floatArrayTest() {
         String code = """
-                float[] a = new float[] { 0.5, 1.5, 2.5 };
-                for (int i = 0; i < 3; i++) floatStorage.add(a[i]);
+                let a: float[] = new float[] { 0.5, 1.5, 2.5 };
+                for (let i: int = 0; i < 3; i++) floatStorage.add(a[i]);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);

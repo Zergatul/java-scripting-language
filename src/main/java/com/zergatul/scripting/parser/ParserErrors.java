@@ -15,13 +15,13 @@ public class ParserErrors {
     public static final ErrorCode SemicolonExpected = new ErrorCode("C010", "; expected");
     public static final ErrorCode SimpleStatementExpected = new ErrorCode("C011", "Simple statement expected, found %s");
     public static final ErrorCode CannotApplyIncDec = new ErrorCode("C012", "The operand of an increment or decrement must be a variable, property or indexer");
-    public static final ErrorCode ForEachTypeIdentifierRequired = new ErrorCode("C013", "Type and identifier are both required in a foreach statement");
+    public static final ErrorCode ForEachTypeIdentifierRequired = new ErrorCode("C013", "Expected 'let' in foreach statement");
     public static final ErrorCode InExpected = new ErrorCode("C014", "in expected");
     public static final ErrorCode InvalidRefExpression = new ErrorCode("C015", "A ref value should be assignable variable");
     public static final ErrorCode LeftParenthesisExpected = new ErrorCode("C016", "( expected, found %s");
     public static final ErrorCode RightParenthesisExpected = new ErrorCode("C017", ") expected, found %s");
     public static final ErrorCode ColonExpected = new ErrorCode("C018", ": expected");
-    public static final ErrorCode CannotUseLet = new ErrorCode("C019", "Cannot use 'let' without initialization");
+    public static final ErrorCode CannotUseLet = new ErrorCode("C019", "An inferred variable requires an initializer");
     public static final ErrorCode CommaOrCloseCurlyBracketExpected = new ErrorCode("C020", "'}' or ',' expected");
     public static final ErrorCode CommaOrCloseSquareBracketExpected = new ErrorCode("C021", "']' or ',' expected");
     public static final ErrorCode TypeExpected = new ErrorCode("C022", "Type expected, found '%s'");
@@ -30,7 +30,7 @@ public class ParserErrors {
     public static final ErrorCode InvalidNewExpression = new ErrorCode("C025", "A new expression requires '[' or '('");
     public static final ErrorCode SemicolonOrParenthesisExpected = new ErrorCode("C026", "; or ( expected, found %s");
     public static final ErrorCode FieldInitializersNotSupported = new ErrorCode("C027", "Field initializers not supported");
-    public static final ErrorCode CurlyBracketOrArrowExpected = new ErrorCode("C028", "{ or => expected, found %s");
+    public static final ErrorCode CurlyBracketOrEqualExpected = new ErrorCode("C028", "{ or = expected, found %s");
     public static final ErrorCode ArrowExpected = new ErrorCode("C029", "=> expected");
     public static final ErrorCode NotAStatement = new ErrorCode("C030", "Not a statement");
     public static final ErrorCode IdentifierOrCloseParenthesesExpected = new ErrorCode("C031", "Identifier or ) expected, found %s");
@@ -48,10 +48,11 @@ public class ParserErrors {
     public static final ErrorCode OpenParenthesisExpected = new ErrorCode("C043", "( expected, found %s");
     public static final ErrorCode CommaExpected = new ErrorCode("C044", ", expected, found %s");
     public static final ErrorCode PatternExpected = new ErrorCode("C045", "Pattern expected, fount %s");
-    public static final ErrorCode InvalidOperatorDeclaration = new ErrorCode("C046", "Invalid operator declaration, use 'operator [+] ReturnType(...)'");
+    public static final ErrorCode InvalidOperatorDeclaration = new ErrorCode("C046", "Invalid operator declaration, use 'operator [+](...): ReturnType'");
     public static final ErrorCode CatchOrFinallyExpected = new ErrorCode("C047", "'catch' or 'finally' expected, found %s");
     public static final ErrorCode OpenParenOrBraceExpected = new ErrorCode("C048", "'(' or '{' expected, found %s");
     public static final ErrorCode UnexpectedToken = new ErrorCode("C049", "Unexpected token '%s'");
     public static final ErrorCode ConflictingVisibilityModifiers = new ErrorCode("C050", "Conflicting visibility modifiers");
     public static final ErrorCode ClassMemberModifiersNotAllowed = new ErrorCode("C051", "These modifiers are not allowed on constructors or operator overloads");
+    public static final ErrorCode FunctionExpected = new ErrorCode("C052", "function expected");
 }

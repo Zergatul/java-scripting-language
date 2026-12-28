@@ -34,7 +34,7 @@ public class CustomInterfaceTests {
     @Test
     public void externalParametersTest2() {
         assertSuggestions("""
-                int a = 3;
+                let a: int = 3;
                 <cursor>
                 """,
                 Interface1.class,
@@ -49,9 +49,9 @@ public class CustomInterfaceTests {
     @Test
     public void externalParametersTest3() {
         assertSuggestions("""
-                int a = 3;
+                let a: int = 3;
                 <cursor>
-                int c = 5;
+                let c: int = 5;
                 """,
                 Interface1.class,
                 context -> Lists.of(
@@ -79,7 +79,7 @@ public class CustomInterfaceTests {
     @Test
     public void externalParametersTest5() {
         assertSuggestions("""
-                void func() {
+                function func(): void {
                     <cursor>
                 }
                 
@@ -97,7 +97,7 @@ public class CustomInterfaceTests {
     @Test
     public void externalParametersTest7() {
         assertSuggestions("""
-                int x = a<cursor>
+                let x: int = a<cursor>
                 """,
                 Interface2.class,
                 context -> Lists.of(
@@ -109,7 +109,7 @@ public class CustomInterfaceTests {
     @Test
     public void externalParametersTest6() {
         assertSuggestions("""
-                static int x = a<cursor>
+                static x: int = a<cursor>
                 
                 if (message.length > 0) {
                     func();

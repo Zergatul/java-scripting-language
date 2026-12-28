@@ -18,11 +18,12 @@ public class SearchEntry {
             case NAME_EXPRESSION -> {
                 if (parent.node.getNodeType() == BoundNodeType.EXPRESSION_STATEMENT) {
                     if (node.getRange().containsOrEnds(line, column)) {
-                        // check if we are inside simple statement after arrow
+                        // check if we are inside simple statement after =
                         boolean isSimpleStatement = switch (parent.parent.node.getNodeType()) {
-                            case CLASS_CONSTRUCTOR -> ((BoundClassConstructorNode) parent.parent.node).syntaxNode.arrow != null;
-                            case CLASS_METHOD -> ((BoundClassMethodNode) parent.parent.node).syntaxNode.arrow != null;
-                            case EXTENSION_METHOD -> ((BoundExtensionMethodNode) parent.parent.node).syntaxNode.arrow != null;
+                            case FUNCTION_DECLARATION -> ((BoundFunctionDeclarationNode) parent.parent.node).syntaxNode.equal != null;
+                            case CLASS_CONSTRUCTOR -> ((BoundClassConstructorNode) parent.parent.node).syntaxNode.equal != null;
+                            case CLASS_METHOD -> ((BoundClassMethodNode) parent.parent.node).syntaxNode.equal != null;
+                            case EXTENSION_METHOD -> ((BoundExtensionMethodNode) parent.parent.node).syntaxNode.equal != null;
                             case LAMBDA_EXPRESSION -> true;
                             default -> false;
                         };
@@ -32,17 +33,8 @@ public class SearchEntry {
                 yield false;
             }
 
-            case CUSTOM_TYPE, DECLARED_CLASS_TYPE, ALIASED_TYPE, LET_TYPE, INVALID_TYPE -> {
-                yield parent.node.getNodeType() == BoundNodeType.VARIABLE_DECLARATION;
-            }
-
-            case PREDEFINED_TYPE -> {
-                if (parent.node.getNodeType() == BoundNodeType.VARIABLE_DECLARATION) {
-                    BoundVariableDeclarationNode declaration = (BoundVariableDeclarationNode) parent.node;
-                    yield declaration.name.value.isEmpty() && declaration.expression == null;
-                }
-                yield parent.node.getNodeType() == BoundNodeType.STATIC_REFERENCE;
-            }
+            case CUSTOM_TYPE, DECLARED_CLASS_TYPE, ALIASED_TYPE, PREDEFINED_TYPE ->
+                    parent.node.is(BoundNodeType.STATIC_REFERENCE);
 
             case STATIC_REFERENCE -> {
                 BoundStaticReferenceExpression staticReference = (BoundStaticReferenceExpression) node;

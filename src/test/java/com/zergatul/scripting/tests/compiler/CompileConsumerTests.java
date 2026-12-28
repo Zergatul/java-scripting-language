@@ -133,13 +133,13 @@ public class CompileConsumerTests {
     @Test
     public void blockPosConsumer2Test() {
         String code = """
-                void func1(int x, int y, int z) {
+                function func1(x: int, y: int, z: int): void {
                     intStorage.add(x);
                     intStorage.add(y);
                     intStorage.add(z);
                 }
                 
-                void func2(int a, int b, int c) {
+                function func2(a: int, b: int, c: int): void {
                     intStorage.add(a);
                     intStorage.add(b);
                     intStorage.add(c);

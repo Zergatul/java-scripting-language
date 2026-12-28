@@ -24,7 +24,7 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is string str) {
                     <cursor>
                 }
@@ -42,7 +42,7 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is not string str) {
                     <cursor>
                 }
@@ -59,7 +59,7 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is string str) {
                 } else {
                     <cursor>
@@ -77,7 +77,7 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is not string str) {
                 } else {
                     <cursor>
@@ -96,8 +96,8 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 1;
+                let o1: Object = "hello";
+                let o2: Object = 1;
                 if (o1 is string str && o2 is int x) {
                     <cursor>
                 }
@@ -117,8 +117,8 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 1;
+                let o1: Object = "hello";
+                let o2: Object = 1;
                 if (o1 is not string str || o2 is not int x) {
                 } else {<cursor>}
                 """,
@@ -137,8 +137,8 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 1;
+                let o1: Object = "hello";
+                let o2: Object = 1;
                 if (o1 is not string str) {
                     return;
                 }
@@ -158,8 +158,8 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 1;
+                let o1: Object = "hello";
+                let o2: Object = 1;
                 if (o1 is string str) {
                     return;
                 }
@@ -178,8 +178,8 @@ public class IsExpressionTests {
         assertSuggestions("""
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 1;
+                let o1: Object = "hello";
+                let o2: Object = 1;
                 if (o1 is string str) {
                     //
                 } else {

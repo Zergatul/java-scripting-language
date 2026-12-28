@@ -66,10 +66,10 @@ public class JavaClassesTests extends ComparatorTest {
         compile(ApiRoot.class, """
                 typealias Named = Java::com.zergatul.scripting.tests.compiler.JavaClassesTests$Named;
                 class Item : Named {
-                    int getHash() => hashCode();
+                    getHash(): int = hashCode();
                 }
                 let item = new Item();
-                Named named = item;
+                let named: Named = item;
                 boolStorage.add(named.hashCode() == item.getHash());
                 boolStorage.add(named.toString() == item.toString());
                 boolStorage.add(named.equals(item));
@@ -82,7 +82,7 @@ public class JavaClassesTests extends ComparatorTest {
     public void builtInObjectMethodsTest() {
         compile(ApiRoot.class, """
                 let array = [1, 2];
-                int => int f = x => x;
+                let f: int => int = x => x;
                 boolStorage.add(array.equals(array));
                 boolStorage.add(f.equals(f));
                 stringStorage.add("text".toString());
@@ -97,7 +97,7 @@ public class JavaClassesTests extends ComparatorTest {
         comparator.assertDiagnostics(ApiRoot.class, """
                 class Item {}
                 extension(Item) {
-                    string ⟦toString⟧() => "item";
+                    ⟦toString⟧(): string = "item";
                 }
                 """, "⟦⟧", BinderErrors.MethodAlreadyDeclared);
     }

@@ -33,22 +33,31 @@ public class ClassTests {
     }
 
     @Test
+    public void fieldTypeTest() {
+        assertSuggestions("class Class { value: <cursor>; }",
+                context -> Lists.of(types, new ClassSuggestion(context, "Class")));
+    }
+
+    @Test
+    public void methodReturnTypeTest() {
+        assertSuggestions("class Class { getValue(): <cursor> {} }",
+                context -> Lists.of(types, new ClassSuggestion(context, "Class"), new KeywordSuggestion(TokenType.VOID)));
+    }
+
+    @Test
     public void memberSuggestionsTest1() {
         assertSuggestions("""
                 class Class {
                     <cursor>
                 }
                 """,
-                context -> Lists.of(
-                        types,
-                        new KeywordSuggestion(TokenType.VOID),
+                context -> List.of(
                         new KeywordSuggestion(TokenType.ASYNC),
                         new KeywordSuggestion(TokenType.VIRTUAL),
                         new KeywordSuggestion(TokenType.OVERRIDE),
                         new KeywordSuggestion(TokenType.PUBLIC),
                         new KeywordSuggestion(TokenType.PROTECTED),
                         new KeywordSuggestion(TokenType.PRIVATE),
-                        new ClassSuggestion(context, "Class"),
                         new KeywordSuggestion(TokenType.CONSTRUCTOR)));
     }
 
@@ -56,20 +65,17 @@ public class ClassTests {
     public void memberSuggestionsTest2() {
         assertSuggestions("""
                 class Class {
-                    int x;
+                    x: int;
                     <cursor>
                 }
                 """,
-                context -> Lists.of(
-                        types,
-                        new KeywordSuggestion(TokenType.VOID),
+                context -> List.of(
                         new KeywordSuggestion(TokenType.ASYNC),
                         new KeywordSuggestion(TokenType.VIRTUAL),
                         new KeywordSuggestion(TokenType.OVERRIDE),
                         new KeywordSuggestion(TokenType.PUBLIC),
                         new KeywordSuggestion(TokenType.PROTECTED),
                         new KeywordSuggestion(TokenType.PRIVATE),
-                        new ClassSuggestion(context, "Class"),
                         new KeywordSuggestion(TokenType.CONSTRUCTOR)));
     }
 
@@ -77,21 +83,18 @@ public class ClassTests {
     public void memberSuggestionsTest3() {
         assertSuggestions("""
                 class Class {
-                    int x;
+                    x: int;
                     <cursor>
                     constructor(){}
                 }
                 """,
-                context -> Lists.of(
-                        types,
-                        new KeywordSuggestion(TokenType.VOID),
+                context -> List.of(
                         new KeywordSuggestion(TokenType.ASYNC),
                         new KeywordSuggestion(TokenType.VIRTUAL),
                         new KeywordSuggestion(TokenType.OVERRIDE),
                         new KeywordSuggestion(TokenType.PUBLIC),
                         new KeywordSuggestion(TokenType.PROTECTED),
                         new KeywordSuggestion(TokenType.PRIVATE),
-                        new ClassSuggestion(context, "Class"),
                         new KeywordSuggestion(TokenType.CONSTRUCTOR)));
     }
 
@@ -99,7 +102,7 @@ public class ClassTests {
     public void constructorTest() {
         assertSuggestions("""
                 class Class {
-                    constructor(int a, string b) {<cursor>}
+                    constructor(a: int, b: string) {<cursor>}
                 }
                 """,
                 context -> Lists.of(
@@ -117,7 +120,7 @@ public class ClassTests {
     public void methodTest() {
         assertSuggestions("""
                 class Class {
-                    void method(int x, int y) {<cursor>}
+                    method(x: int, y: int): void {<cursor>}
                 }
                 """,
                 context -> Lists.of(
@@ -136,11 +139,11 @@ public class ClassTests {
     public void thisTest() {
         assertSuggestions("""
                 class Class {
-                    int a;
-                    float b;
-                    void method1(int x, int y) {}
-                    void method2(string s) {}
-                    void method3() {
+                    a: int;
+                    b: float;
+                    method1(x: int, y: int): void {}
+                    method2(s: string): void {}
+                    method3(): void {
                         this.<cursor>
                     }
                 }
@@ -158,11 +161,11 @@ public class ClassTests {
     public void fieldSuggestionTest() {
         assertSuggestions("""
                 class Class {
-                    int a;
-                    float b;
-                    void method1(int x, int y) {}
-                    void method2(string s) {}
-                    void method3() {
+                    a: int;
+                    b: float;
+                    method1(x: int, y: int): void {}
+                    method2(s: string): void {}
+                    method3(): void {
                         <cursor>
                     }
                 }
@@ -185,8 +188,8 @@ public class ClassTests {
     public void arrowMethodTest() {
         assertSuggestions("""
                 class Class {
-                    int a;
-                    void method(int x) => <cursor>
+                    a: int;
+                    method(x: int): void = <cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -262,10 +265,10 @@ public class ClassTests {
     public void suggestBaseMethodsTest1() {
         assertSuggestions("""
                 class ClassA {
-                    void method1() {}
+                    method1(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         <cursor>
                     }
                 }
@@ -286,10 +289,10 @@ public class ClassTests {
     public void suggestBaseMethodsTest2() {
         assertSuggestions("""
                 class ClassA {
-                    void method1() {}
+                    method1(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         this.<cursor>
                     }
                 }
@@ -304,10 +307,10 @@ public class ClassTests {
     public void suggestBaseMethodsTest3() {
         assertSuggestions("""
                 class ClassA {
-                    void method1() {}
+                    method1(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         base.<cursor>
                     }
                 }
@@ -321,10 +324,10 @@ public class ClassTests {
     public void suggestBaseMethodsTest4() {
         assertSuggestions("""
                 class ClassA {
-                    void method1() {}
+                    method1(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         base.<cursor>a();
                     }
                 }
@@ -338,10 +341,10 @@ public class ClassTests {
     public void suggestBaseMethodsTest5() {
         assertSuggestions("""
                 class ClassA {
-                    void method1() {}
+                    method1(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         base.a<cursor>();
                     }
                 }
@@ -355,10 +358,10 @@ public class ClassTests {
     public void suggestBaseMethodsTest6() {
         assertSuggestions("""
                 class ClassA {
-                    void method1() {}
+                    method1(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         base.method1<cursor>();
                     }
                 }
@@ -372,8 +375,8 @@ public class ClassTests {
     public void constructorInitializerTest() {
         assertSuggestions("""
                 class ClassA {
-                    constructor(int v) {}
-                    constructor(int x, int y) : this(<cursor>)
+                    constructor(v: int) {}
+                    constructor(x: int, y: int) : this(<cursor>)
                 }
                 """,
                 context -> Lists.of(
@@ -391,7 +394,7 @@ public class ClassTests {
     public void constructorArrowNameExpressionTest() {
         assertSuggestions("""
                 class ClassA {
-                    constructor() => t<cursor>
+                    constructor() = t<cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -407,7 +410,7 @@ public class ClassTests {
     public void methodArrowNameExpressionTest() {
         assertSuggestions("""
                 class ClassA {
-                    void method() => t<cursor>
+                    method(): void = t<cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -424,7 +427,7 @@ public class ClassTests {
     public void unaryOperatorOverloadTest1() {
         assertSuggestions("""
                 class ClassA {
-                    operator [+] int(ClassA instance) => <cursor>
+                    operator [+] (instance: ClassA): int = <cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -438,7 +441,7 @@ public class ClassTests {
     public void unaryOperatorOverloadTest2() {
         assertSuggestions("""
                 class ClassA {
-                    operator [+] int(ClassA instance) {
+                    operator [+] (instance: ClassA): int {
                         return 10 + <cursor>
                     }
                 }
@@ -454,7 +457,7 @@ public class ClassTests {
     public void binaryOperatorOverloadTest1() {
         assertSuggestions("""
                 class ClassA {
-                    operator [+] int(ClassA instance1, ClassA instance2) => <cursor>
+                    operator [+] (instance1: ClassA, instance2: ClassA): int = <cursor>
                 }
                 """,
                 context -> Lists.of(
@@ -469,7 +472,7 @@ public class ClassTests {
     public void binaryOperatorOverloadTest2() {
         assertSuggestions("""
                 class ClassA {
-                    operator [+] int(ClassA instance1, ClassA instance2) {
+                    operator [+] (instance1: ClassA, instance2: ClassA): int {
                         return 10 + <cursor>
                     }
                 }
@@ -486,13 +489,13 @@ public class ClassTests {
     public void visibilityMembersOnThisTest() {
         assertSuggestions("""
                 class Class {
-                    public int publicField;
-                    protected int protectedField;
-                    private int privateField;
-                    public void publicMethod() {}
-                    protected void protectedMethod() {}
-                    private void privateMethod() {}
-                    void test() {
+                    public publicField: int;
+                    protected protectedField: int;
+                    private privateField: int;
+                    public publicMethod(): void {}
+                    protected protectedMethod(): void {}
+                    private privateMethod(): void {}
+                    test(): void {
                         this.<cursor>
                     }
                 }
@@ -512,12 +515,12 @@ public class ClassTests {
     public void visibilityMembersOutsideClassTest() {
         assertSuggestions("""
                 class Class {
-                    public int publicField;
-                    protected int protectedField;
-                    private int privateField;
-                    public void publicMethod() {}
-                    protected void protectedMethod() {}
-                    private void privateMethod() {}
+                    public publicField: int;
+                    protected protectedField: int;
+                    private privateField: int;
+                    public publicMethod(): void {}
+                    protected protectedMethod(): void {}
+                    private privateMethod(): void {}
                 }
                 new Class().<cursor>
                 """,
@@ -531,15 +534,15 @@ public class ClassTests {
     public void inheritedVisibilityMembersTest() {
         assertSuggestions("""
                 class Base {
-                    public int publicField;
-                    protected int protectedField;
-                    private int privateField;
-                    public void publicMethod() {}
-                    protected void protectedMethod() {}
-                    private void privateMethod() {}
+                    public publicField: int;
+                    protected protectedField: int;
+                    private privateField: int;
+                    public publicMethod(): void {}
+                    protected protectedMethod(): void {}
+                    private privateMethod(): void {}
                 }
                 class Child : Base {
-                    void test() {
+                    test(): void {
                         this.<cursor>
                     }
                 }
@@ -608,7 +611,7 @@ public class ClassTests {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class : Java::com.zergatul.scripting.tests.completion.ClassTests$TestClass {
-                    void execute() {
+                    execute(): void {
                         let run = new Run();
                         let self = this;
                         run.once(() => self.<cursor>);
@@ -628,10 +631,10 @@ public class ClassTests {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
-                    private int field;
-                    private void method() {}
+                    private field: int;
+                    private method(): void {}
 
-                    void execute() {
+                    execute(): void {
                         let run = new Run();
                         let self = this;
                         run.once(() => self.<cursor>);

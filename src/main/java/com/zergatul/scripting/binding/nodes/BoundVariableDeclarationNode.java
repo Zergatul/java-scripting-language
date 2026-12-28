@@ -58,11 +58,11 @@ public class BoundVariableDeclarationNode extends BoundStatementNode {
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
+        name.accept(visitor);
         // type can be null for generator tree
         if (type != null) {
             type.accept(visitor);
         }
-        name.accept(visitor);
         if (expression != null) {
             expression.accept(visitor);
         }
@@ -76,10 +76,10 @@ public class BoundVariableDeclarationNode extends BoundStatementNode {
     @Override
     public List<BoundNode> getChildren() {
         List<BoundNode> children = new ArrayList<>();
+        children.add(name);
         if (type != null) {
             children.add(type);
         }
-        children.add(name);
         if (expression != null) {
             children.add(expression);
         }

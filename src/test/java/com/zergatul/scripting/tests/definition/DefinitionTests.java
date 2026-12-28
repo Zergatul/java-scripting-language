@@ -16,53 +16,53 @@ public class DefinitionTests extends ComparatorTest {
     @Test
     public void variableTest() {
         checkDefinition("""
-                int x = 123;
+                let x: int = 123;
                 x.toString();
                 """,
                 2, 1,
-                new SingleLineTextRange(1, 1, 0, 5));
+                new SingleLineTextRange(1, 1, 0, 10));
     }
 
     @Test
     public void functionTest() {
         checkDefinition("""
-                void func() {}
+                function func(): void {}
                 func();
                 """,
                 2, 1,
-                new SingleLineTextRange(1, 1, 0, 11));
+                new SingleLineTextRange(1, 1, 0, 21));
     }
 
     @Test
     public void functionParameterTest() {
         checkDefinition("""
-                int func(int value) {
+                function func(value: int): int {
                     return value + 1;
                 }
                 """,
                 2, 12,
-                new SingleLineTextRange(1, 10, 9, 9));
+                new SingleLineTextRange(1, 15, 14, 10));
     }
 
     @Test
     public void lambdaParameterTest() {
         checkDefinition("""
-                int func(int => int mapper) {
+                function func(mapper: int => int): int {
                     return mapper(0);
                 }
                 func(x => x + 1);
                 """,
                 4, 11,
-                new SingleLineTextRange(4, 6, 59, 1));
+                new SingleLineTextRange(4, 6, 70, 1));
     }
 
     @Test
     public void classTest() {
         checkDefinition("""
                 class MyClass {}
-                MyClass instance = new MyClass();
+                let instance: MyClass = new MyClass();
                 """,
-                2, 1,
+                2, 16,
                 new SingleLineTextRange(1, 1, 0, 13));
     }
 
@@ -70,22 +70,22 @@ public class DefinitionTests extends ComparatorTest {
     public void fieldTest() {
         checkDefinition("""
                 class MyClass {
-                    int value;
+                    value: int;
                 }
-                MyClass instance = new MyClass();
+                let instance: MyClass = new MyClass();
                 instance.value = 3;
                 """,
                 5, 10,
-                new SingleLineTextRange(2, 5, 20, 9));
+                new SingleLineTextRange(2, 5, 20, 10));
     }
 
     @Test
     public void constructorTest1() {
         checkDefinition("""
                 class MyClass {}
-                MyClass instance = new MyClass();
+                let instance: MyClass = new MyClass();
                 """,
-                2, 26,
+                2, 30,
                 new SingleLineTextRange(1, 1, 0, 13));
     }
 
@@ -95,9 +95,9 @@ public class DefinitionTests extends ComparatorTest {
                 class MyClass {
                     constructor() {}
                 }
-                MyClass instance = new MyClass();
+                let instance: MyClass = new MyClass();
                 """,
-                4, 25,
+                4, 30,
                 new SingleLineTextRange(2, 5, 20, 13));
     }
 
@@ -106,7 +106,7 @@ public class DefinitionTests extends ComparatorTest {
         checkDefinition("""
                 class MyClass {
                     constructor() {}
-                    constructor(int x) : this() {}
+                    constructor(x: int) : this() {}
                 }
                 """,
                 3, 28,
@@ -117,55 +117,55 @@ public class DefinitionTests extends ComparatorTest {
     public void constructorTest4() {
         checkDefinition("""
                 class BaseClass {
-                    constructor(int x) {}
+                    constructor(x: int) {}
                 }
                 class ChildClass : BaseClass {
-                    constructor(int x) : base(x) {}
+                    constructor(x: int) : base(x) {}
                 }
                 """,
                 5, 28,
-                new SingleLineTextRange(2, 5, 22, 18));
+                new SingleLineTextRange(2, 5, 22, 19));
     }
 
     @Test
     public void methodTest1() {
         checkDefinition("""
                 class MyClass {
-                    void method(int x) {}
+                    method(x: int): void {}
                 }
-                MyClass instance = new MyClass();
+                let instance: MyClass = new MyClass();
                 instance.method(10);
                 """,
                 5, 12,
-                new SingleLineTextRange(2, 5, 20, 18));
+                new SingleLineTextRange(2, 5, 20, 20));
     }
 
     @Test
     public void methodTest2() {
         checkDefinition("""
                 class BaseClass {
-                    virtual void method(int x) {}
+                    virtual method(x: int): void {}
                 }
                 class ChildClass : BaseClass {
-                    override void method(int x) {
+                    override method(x: int): void {
                         base.method(x + 1);
                     }
                 }
                 """,
                 6, 16,
-                new SingleLineTextRange(2, 5, 22, 26));
+                new SingleLineTextRange(2, 5, 22, 28));
     }
 
     @Test
     public void extensionMethodTest() {
         checkDefinition("""
                 extension(int) {
-                    int next() => this + 1;
+                    next(): int = this + 1;
                 }
                 (0).next();
                 """,
                 4, 6,
-                new SingleLineTextRange(2, 5, 21, 10));
+                new SingleLineTextRange(2, 5, 21, 11));
     }
 
     @Test
@@ -173,9 +173,9 @@ public class DefinitionTests extends ComparatorTest {
         checkDefinition("""
                 typealias Int1 = Int2;
                 typealias Int2 = int;
-                Int1 a;
+                let a: Int1;
                 """,
-                3, 1,
+                3, 9,
                 new SingleLineTextRange(1, 1, 0, 14));
     }
 

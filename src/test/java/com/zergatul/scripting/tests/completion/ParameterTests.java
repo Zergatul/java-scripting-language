@@ -19,7 +19,7 @@ public class ParameterTests {
     @Test
     public void functionParameterTest1() {
         assertSuggestions("""
-                void f(int a) {}
+                function f(a: int): void {}
                 
                 f(<cursor>)
                 """,
@@ -32,7 +32,7 @@ public class ParameterTests {
     @Test
     public void functionParameterTest2() {
         assertSuggestions("""
-                void f(int a) {}
+                function f(a: int): void {}
                 
                 f(100, <cursor>)
                 """,

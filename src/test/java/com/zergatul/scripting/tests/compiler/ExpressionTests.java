@@ -24,11 +24,11 @@ public class ExpressionTests extends ComparatorTest {
     @Test
     public void popExpressionReturnFromStackTest() {
         String code = """
-                int32 get1() => 123;
-                int64 get2() => 321;
+                function get1(): int32 = 123;
+                function get2(): int64 = 321;
                 
-                int count = 0;
-                for (int i = 0; i < 1000000; i++) {
+                let count: int = 0;
+                for (let i: int = 0; i < 1000000; i++) {
                     get1();
                     get2();
                     count++;
@@ -48,14 +48,14 @@ public class ExpressionTests extends ComparatorTest {
     @Test
     public void staticReferenceAsExpressionTest1() {
         String code = """
-                int x = int;
+                let x: int = int;
                 """;
 
         comparator.assertEquals(
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.TypeReferenceNotAllowed,
-                                new SingleLineTextRange(1, 9, 8, 3),
+                                new SingleLineTextRange(1, 14, 13, 3),
                                 "int")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -63,7 +63,7 @@ public class ExpressionTests extends ComparatorTest {
     @Test
     public void staticReferenceAsExpressionTest2() {
         String code = """
-                void func(int x, int y) {}
+                function func(x: int, y: int): void {}
                 func(int, Java::java.lang.Object);
                 """;
 
@@ -71,11 +71,11 @@ public class ExpressionTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.TypeReferenceNotAllowed,
-                                new SingleLineTextRange(2, 6, 32, 3),
+                                new SingleLineTextRange(2, 6, 44, 3),
                                 "int"),
                         new DiagnosticMessage(
                                 BinderErrors.TypeReferenceNotAllowed,
-                                new SingleLineTextRange(2, 11, 37, 22),
+                                new SingleLineTextRange(2, 11, 49, 22),
                                 "Java::java.lang.Object")),
                 getDiagnostics(ApiRoot.class, code));
     }

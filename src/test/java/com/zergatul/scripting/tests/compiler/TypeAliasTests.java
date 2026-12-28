@@ -28,7 +28,7 @@ public class TypeAliasTests extends ComparatorTest {
         String code = """
                 typealias Int = int;
                 
-                Int i = 123;
+                let i: Int = 123;
                 intStorage.add(i);
                 """;
 
@@ -42,7 +42,7 @@ public class TypeAliasTests extends ComparatorTest {
     public void parameterTest() {
         String code = """
                 typealias str = string;
-                str double(str s) => s + s;
+                function double(s: str): str = s + s;
                 
                 stringStorage.add(double("x"));
                 """;
@@ -94,8 +94,8 @@ public class TypeAliasTests extends ComparatorTest {
                 typealias Element = Number;
                 typealias Number = int;
 
-                Row row = [10, 20];
-                Matrix matrix = [row];
+                let row: Row = [10, 20];
+                let matrix: Matrix = [row];
                 intStorage.add(matrix[0][1]);
                 """).run();
 
@@ -110,7 +110,7 @@ public class TypeAliasTests extends ComparatorTest {
                 typealias Value = int;
                 typealias Text = string;
 
-                Apply apply = (mapper, values) => mapper(values[0]);
+                let apply: Apply = (mapper, values) => mapper(values[0]);
                 stringStorage.add(apply(x => x.toString(), [42]));
                 """).run();
 
@@ -125,7 +125,7 @@ public class TypeAliasTests extends ComparatorTest {
         }
         code.append("""
                 typealias T5000 = int;
-                Items items = [42];
+                let items: Items = [42];
                 intStorage.add(items[0]);
                 """);
 

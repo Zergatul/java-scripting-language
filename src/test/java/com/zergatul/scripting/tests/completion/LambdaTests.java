@@ -73,9 +73,9 @@ public class LambdaTests {
     @Test
     public void variableCapturingTest2() {
         assertSuggestions("""
-                void write(string x) => {};
+                function write(x: string): void = {};
                 
-                int[] players = [];
+                let players: int[] = [];
                 run.onString(str1 => {
                     players += 10;
                     write("A: " + p<cursor>)
@@ -92,8 +92,8 @@ public class LambdaTests {
     @Test
     public void singleWordStatementStartTest() {
         assertSuggestions("""
-                int x = 1;
-                int => int mapper = value => f<cursor>
+                let x: int = 1;
+                let mapper: int => int = value => f<cursor>
                 x = 2;
                 """,
                 context -> Lists.of(
@@ -109,8 +109,8 @@ public class LambdaTests {
         // in this case "value" is SUnknown, but that's ok, because as soon as we have at least 1 character
         // "value" will get bound properly
         assertSuggestions("""
-                int x = 1;
-                int => int mapper = value => <cursor>
+                let x: int = 1;
+                let mapper: int => int = value => <cursor>
                 x = 2;
                 """,
                 context -> Lists.of(

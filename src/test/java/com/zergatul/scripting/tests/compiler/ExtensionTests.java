@@ -31,8 +31,8 @@ public class ExtensionTests extends ComparatorTest {
     public void int32Test() {
         String code = """
                 extension(int) {
-                    int next() => this + 1;
-                    int more(int x) => this + x;
+                    next(): int = this + 1;
+                    more(x: int): int = this + x;
                 }
                 
                 intStorage.add((10).next());
@@ -49,11 +49,11 @@ public class ExtensionTests extends ComparatorTest {
     public void int64Test() {
         String code = """
                 extension(int64) {
-                    int64 next() => this + 1;
-                    int64 more(long x) => this + x;
+                    next(): int64 = this + 1;
+                    more(x: long): int64 = this + x;
                 }
                 
-                int64 x = 10;
+                let x: int64 = 10;
                 int64Storage.add(x.next());
                 int64Storage.add(x.more(5));
                 """;
@@ -68,8 +68,8 @@ public class ExtensionTests extends ComparatorTest {
     public void intArrayTest() {
         String code = """
                 extension(int[]) {
-                    boolean contains(int value) {
-                        for (int i = 0; i < this.length; i++) {
+                    contains(value: int): boolean {
+                        for (let i: int = 0; i < this.length; i++) {
                             if (this[i] == value) {
                                 return true;
                             }
@@ -92,17 +92,17 @@ public class ExtensionTests extends ComparatorTest {
     public void conflictWithInstanceMethodTest() {
         String code = """
                 extension(MyClass) {
-                    void myMethod() {}
+                    myMethod(): void {}
                 }
                 class MyClass {
-                    void myMethod() {}
+                    myMethod(): void {}
                 }
                 """;
 
         comparator.assertEquals(List.of(
                         new DiagnosticMessage(
                                 BinderErrors.MethodAlreadyDeclared,
-                                new SingleLineTextRange(2, 10, 30, 8))),
+                                new SingleLineTextRange(2, 5, 25, 8))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -110,21 +110,21 @@ public class ExtensionTests extends ComparatorTest {
     public void conflictWithExtensionMethodTest() {
         String code = """
                 extension(MyClass) {
-                    void myMethod(long[] array) {}
-                    void lol(string[] strings) {}
+                    myMethod(array: long[]): void {}
+                    lol(strings: string[]): void {}
                 }
                 class MyClass {
-                    void myMethod(int[] array) {}
+                    myMethod(array: int[]): void {}
                 }
                 extension(MyClass) {
-                    int lol(string[] strings) => 1;
+                    lol(strings: string[]): int = 1;
                 }
                 """;
 
         comparator.assertEquals(List.of(
                         new DiagnosticMessage(
                                 BinderErrors.ExtensionMethodAlreadyDeclared,
-                                new SingleLineTextRange(9, 9, 173, 3))),
+                                new SingleLineTextRange(9, 5, 175, 3))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -132,10 +132,10 @@ public class ExtensionTests extends ComparatorTest {
     public void extensionFromClassTest() {
         String code = """
                 extension(int) {
-                    int next() => this + 1;
+                    next(): int = this + 1;
                 }
                 class Test {
-                    int inc(int value) => value.next();
+                    inc(value: int): int = value.next();
                 }
                 
                 intStorage.add(new Test().inc(123));
@@ -151,8 +151,8 @@ public class ExtensionTests extends ComparatorTest {
     public void asyncVoidTest() {
         String code = """
                 extension(int) {
-                    async void wait() {
-                        for (int i = 0; i < this; i++) {
+                    async wait(): void {
+                        for (let i: int = 0; i < this; i++) {
                             await futures.create();
                         }
                     }
@@ -177,9 +177,9 @@ public class ExtensionTests extends ComparatorTest {
     public void asyncValueTest() {
         String code = """
                 extension(int) {
-                    async int sum() {
-                        int result = 0;
-                        for (int i = 0; i < this; i++) {
+                    async sum(): int {
+                        let result: int = 0;
+                        for (let i: int = 0; i < this; i++) {
                             result += await futures.createInt();
                         }
                         return result;
@@ -206,8 +206,8 @@ public class ExtensionTests extends ComparatorTest {
     public void capturingVariableTest() {
         String code = """
                 extension(int) {
-                    int => int createMultiplier() {
-                        int self = this;
+                    createMultiplier(): int => int {
+                        let self: int = this;
                         return x => x * self;
                     }
                 }
@@ -230,8 +230,8 @@ public class ExtensionTests extends ComparatorTest {
     public void capturingParameterTest() {
         String code = """
                 extension(int) {
-                    int => int createLinearFunction(int add) {
-                        int self = this;
+                    createLinearFunction(add: int): int => int {
+                        let self: int = this;
                         return x => x * self + add;
                     }
                 }
@@ -252,7 +252,7 @@ public class ExtensionTests extends ComparatorTest {
     public void javaTypeTest() {
         String code = """
                 extension(Java::java.util.Hashtable) {
-                    int getInt(string key) {
+                    getInt(key: string): int {
                         let value = this.get(key);
                         if (value is int) {
                             return value as int;
@@ -280,7 +280,7 @@ public class ExtensionTests extends ComparatorTest {
     public void classInheritanceTest() {
         String code = """
                 extension(Java::java.util.Dictionary) {
-                    int getInt(string key) {
+                    getInt(key: string): int {
                         let value = this.get(key);
                         if (value is int) {
                             return value as int;
@@ -308,7 +308,7 @@ public class ExtensionTests extends ComparatorTest {
     public void interfaceInheritanceTest() {
         String code = """
                 extension(Java::java.util.Map) {
-                    int getInt(string key) {
+                    getInt(key: string): int {
                         let value = this.get(key);
                         if (value is int) {
                             return value as int;
@@ -336,8 +336,8 @@ public class ExtensionTests extends ComparatorTest {
     public void unaryOperationTest() {
         String code = """
                 extension(string) {
-                    operator [+] int(string str) {
-                        int value;
+                    operator [+] (str: string): int {
+                        let value: int;
                         if (int.tryParse(str, ref value)) {
                             return value;
                         } else {
@@ -361,7 +361,7 @@ public class ExtensionTests extends ComparatorTest {
     public void binaryOperationTest() {
         String code = """
                 extension(string) {
-                    operator [/] string[](string str, char ch) => str.split(ch);
+                    operator [/] (str: string, ch: char): string[] = str.split(ch);
                 }
                 
                 let str = "hello world! bye world!";

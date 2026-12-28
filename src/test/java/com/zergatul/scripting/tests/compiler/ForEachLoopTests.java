@@ -26,11 +26,11 @@ public class ForEachLoopTests extends ComparatorTest {
     @Test
     public void breakStatementTest() {
         String code = """
-                int[] array = new int[10];
-                for (int i = 0; i < array.length; i++) {
+                let array: int[] = new int[10];
+                for (let i: int = 0; i < array.length; i++) {
                     array[i] = (i + 1) * 10;
                 }
-                foreach (int x in array) {
+                foreach (let x: int in array) {
                     if (x > 50) {
                         break;
                     }
@@ -49,11 +49,11 @@ public class ForEachLoopTests extends ComparatorTest {
     @Test
     public void continueStatementTest()  {
         String code = """
-                int[] array = new int[10];
-                for (int i = 0; i < array.length; i++) {
+                let array: int[] = new int[10];
+                for (let i: int = 0; i < array.length; i++) {
                     array[i] = i + 1;
                 }
-                foreach (int x in array) {
+                foreach (let x: int in array) {
                     if (x % 2 == 0) {
                         continue;
                     }
@@ -72,8 +72,8 @@ public class ForEachLoopTests extends ComparatorTest {
     @Test
     public void floatArrayTest() {
         String code = """
-                float[] a = new float[] { 0.5, 1.5, 2.5 };
-                foreach (float f in a) floatStorage.add(f);
+                let a: float[] = new float[] { 0.5, 1.5, 2.5 };
+                foreach (let f: float in a) floatStorage.add(f);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);

@@ -78,7 +78,7 @@ typealias JString = Java::java.lang.String;
 
 Both `string` and `Java::java.lang.String` share the same underlying Java class. All type checks and casts (`is` / `as`) are based on that underlying Java class, so they are compatible:
 ```c#
-Java::java.lang.Object obj = ...;
+let obj: Java::java.lang.Object = ...;
 
 if (obj is string) {
     // true if obj actually contains a java.lang.String
@@ -88,16 +88,17 @@ if (obj is JString) {
     // also true in the same case
 }
 
-string s1 = obj as string;
-JString s2 = obj as JString;
+let s1: string = obj as string;
+let s2: JString = obj as JString;
 ```
 
 Use `string` for normal scripting and only use `Java::java.lang.String` (or its alias) when you specifically need to call Java APIs that require an explicit `java.lang.String` type, or you are doing low-level reflection.
 
 ### Variables
+Use `let name: Type` for an explicit type. For local variables, `let name = expression` infers the type from the initializer.
 ```c#
-int x;        // will have value 0 assigned implicitly
-float f = 11.25;
+let x: int;        // will have value 0 assigned implicitly
+let f: float = 11.25;
 let s = "qq"; // variable "s" will have "string" type
 ```
 
@@ -110,27 +111,27 @@ Supported unary operators: `+`, `-`, `!`
 `in` operator is just a syntactic sugar for `contains` method that returns `boolean` and accepts single argument. You can also declare extension `contains` method and `in` operator will work for this:
 ```c#
 extension(int) {
-    boolean contains(int value) => value.toString() in this.toString();
+    contains(value: int): boolean = value.toString() in this.toString();
 }
 
-boolean b1 = 12 in 123; // true, equivalent: "123".contains("12")
-boolean b2 = 34 in 123; // false, equivalent: "123".contains("34")
+let b1: boolean = 12 in 123; // true, equivalent: "123".contains("12")
+let b2: boolean = 34 in 123; // false, equivalent: "123".contains("34")
 ```
 
 ### Arrays
 ```c#
-int[] array1; // will have zero length array assigned implicitly
-int[] array2 = new int[5];
+let array1: int[]; // will have zero length array assigned implicitly
+let array2: int[] = new int[5];
 let array3 = new int[] { 10, 20, 30, 40, 50 };
 let array4 = [1, 2, 3];
 let array5 = [];   // not allowed, cannot infer type of array5
-int[] array6 = []; // allowed
-int[][] array7 = new int[][10]; // array of 10 arrays, by default with null values
+let array6: int[] = []; // allowed
+let array7: int[][] = new int[][10]; // array of 10 arrays, by default with null values
 
 // array concatenation
-int[] a1 = [1, 2, 3];
-int[] a2 = [7, 8, 9];
-int[] a3 = a1 + a2 + 10; // a3=[1,2,3,7,8,9,10]
+let a1: int[] = [1, 2, 3];
+let a2: int[] = [7, 8, 9];
+let a3: int[] = a1 + a2 + 10; // a3=[1,2,3,7,8,9,10]
 ```
 
 Array length is **static**, it cannot be resized. "+" operation always creates new array.
@@ -140,9 +141,9 @@ Static variables should be defined in the beginning of the script, along with fu
 These variables preserve values across multiple script invocations (meaning when mod engine executes script in response to some event).
 Imagine below script bound to some key:
 ```c#
-static int x1;
+static x1: int;
 
-int x2;
+let x2: int;
 x1++;
 x2++;
 debug.write(x1.toString()); // increases each time you press a key
@@ -161,8 +162,8 @@ if (api.getCount() > 10) {
 
 #### Conditional Expressions
 ```c#
-int x = 123;
-int y = x > 100 ? x - 100 : x + 100;
+let x: int = 123;
+let y: int = x > 100 ? x - 100 : x + 100;
 ```
 
 #### Loops
@@ -173,7 +174,7 @@ for (let i = 0; i < array.length; i++) {
 }
 ```
 
-`foreach` loop works only with arrays.
+The `foreach` loop works only with arrays. It supports both `foreach (let x in array)` and `foreach (let x: int in array)`.
 ```c#
 let array = [1, 2, 3];
 foreach (let x in array) {
@@ -185,7 +186,7 @@ foreach (let x in array) {
 
 ### Parsing Strings
 ```c#
-int x;
+let x: int;
 if (int.tryParse("123", ref x)) {
     // success
     // x is 123 here
@@ -196,9 +197,9 @@ if (int.tryParse("123", ref x)) {
 
 ### Functions
 #### Simple Functions
-Functions should be defined in the beginning of the script, before all script statements:
+Define functions before script statements. Write parameters as `name: Type` or `name: ref Type` for a reference parameter.
 ```c#
-int factorial(int value) {
+function factorial(value: int): int {
     if (value <= 1) {
         return 1;
     } else {
@@ -209,16 +210,17 @@ int factorial(int value) {
 debug.write(factorial(10).toString());
 ```
 
-You can also use arrow syntax if function is short:
+Use `=` for an expression body. The return type is required, including `void`. The arrow `=>` is used for function types and lambdas.
 ```c#
-int sum(int a, int b) => a + b;
+function sum(a: int, b: int): int = a + b;
+function createAdder(a: int): int => int = b => a + b;
 ```
 
 Function overloading is supported:
 ```c#
-int max(int i1, int i2) => i1 > i2 ? i1 : i2;
-int max(int i1, int i2, int i3) => max(i1, max(i2, i3));
-int max(int i1, int i2, int i3, int i4) => max(max(i1, i2), max(i3, i4));
+function max(i1: int, i2: int): int = i1 > i2 ? i1 : i2;
+function max(i1: int, i2: int, i3: int): int = max(i1, max(i2, i3));
+function max(i1: int, i2: int, i3: int, i4: int): int = max(max(i1, i2), max(i3, i4));
 ```
 
 #### Lambda Functions
@@ -246,7 +248,7 @@ inventory.findAndMoveToHotbar(1, (ItemStack stack) => stack.item.id == "minecraf
 
 #### Function as Values
 ```c#
-boolean filterSword(ItemStack stack) {
+function filterSword(stack: ItemStack): boolean {
     return stack.item.id == "minecraft:wooden_sword";
 }
 
@@ -256,12 +258,12 @@ inventory.findAndMoveToHotbar(1, filterSword);
 Class methods can be used as functions:
 ```c#
 class MyClass {
-    void method(int x) {
+    method(x: int): void {
         debug.write((x * x).toString());
     }
 }
 
-void test(int => void func) {
+function test(func: int => void): void {
     func(10);
 }
 
@@ -290,7 +292,7 @@ typealias Mappers = (int => string)[];  // array of mappers
 
 You can use them as function parameters:
 ```c#
-void run(() => void func, int times) {
+function run(func: () => void, times: int): void {
     for (let i = 0; i < times; i++) {
         func();
     }
@@ -301,19 +303,19 @@ run(() => debug.write("a"), 3); // writes "a" to debug 3 times
 
 As local variables:
 ```c#
-int x = 3;
-int => int add3 = a => a + x;
+let x: int = 3;
+let add3: int => int = a => a + x;
 
 debug.write(add3(5).toString()); // writes 8
 ```
 
 Functions can be cast to functional type:
 ```c#
-void write(string value) {
+function write(value: string): void {
     debug.write(value);
 }
 
-string => void f = write;
+let f: string => void = write;
 f("example");
 ```
 
@@ -328,7 +330,7 @@ for (let i = 0; i < 10; i++) {
 
 You can declare your own async functions:
 ```c#
-async void loop() {
+async function loop(): void {
     for (let i = 0; i < 5; i++) {
         ui.systemMessage(game.getTick().toString());
         await delay.ticks(10);
@@ -344,7 +346,7 @@ if (api.getSomething()) {
 
 You can call async function without await. In this case function will run in "background":
 ```c#
-async void loop() {
+async function loop(): void {
     for (let i = 0; i < 5; i++) {
         ui.systemMessage(game.getTick().toString());
         await delay.ticks(10);
@@ -358,13 +360,13 @@ loop();
 
 Async functions can also return any type:
 ```c#
-async int waitForChestAndCountItems(string itemId) {
+async function waitForChestAndCountItems(itemId: string): int {
     while (containers.getMenuClass() != "net.minecraft.world.inventory.ChestMenu") {
         await delay.ticks(1);
     }
 
-    int count = 0;
-    int slots = containers.getSlotsSize();
+    let count: int = 0;
+    let slots: int = containers.getSlotsSize();
     for (let i = 0; i < slots; i++) {
         let stack = containers.getItemAtSlot(i);
         if (stack.item.id == itemId) {
@@ -396,7 +398,7 @@ This works for basic types like `int`, `string`, for defined classes, and for Ja
   typealias Object = Java::java.lang.Object;
   typealias Integer = Java::java.lang.Integer;
 
-  Object getInt() => 10;
+  function getInt(): Object = 10;
 
   let a = getInt() as int; // a is 10, unboxed
   let b = 20 as Integer;   // b is 20, boxed
@@ -405,7 +407,7 @@ This works for basic types like `int`, `string`, for defined classes, and for Ja
 Use `#cast(<expr>, <type>)` expression for strong check cast. If expression can't be cast to type, `ClassCastException` is thrown.
 ```c#
 typealias Object = Java::java.lang.Object;
-Object getInt() => 10;
+function getInt(): Object = 10;
 let x = #cast(getInt(), int); // x is 10
 ```
 
@@ -414,7 +416,7 @@ let x = #cast(getInt(), int); // x is 10
 ```c#
 typealias Object = Java::java.lang.Object;
 // ...
-Object o = func();
+let o: Object = func();
 
 // constant patterns
 if (o is null) { /* ... */ }
@@ -447,8 +449,8 @@ if (o is not float f) {
 
 Multiple declaration patterns are support in single condition:
 ```c#
-Object o1 = func1();
-Object o2 = func1();
+let o1: Object = func1();
+let o2: Object = func1();
 
 if (o1 is string str && o2 is int x) {
     // str and x can be used here
@@ -457,7 +459,7 @@ if (o1 is string str && o2 is int x) {
 
 However, pattern variables can't be used in the same expression:
 ```c#
-Object o1 = func1();
+let o1: Object = func1();
 // will not work, str is not defined here
 if (o1 is string str && str.length > 5) {}
 ```
@@ -468,7 +470,7 @@ This way it should be more beginner-friendly to not get NullReferenceException.
 But for Java interop you most likely have to work with `null` a lot.
 
 ```c#
-string s = null;
+let s: string = null;
 if (s == null) {
     debug.write("s is null");
 }
@@ -476,10 +478,10 @@ if (s == null) {
 
 Null-coalescing operator is supported:
 ```c#
-string s1 = null;
-string s2 = "hello";
-string s3 = s1 ?? s2; // s3 is "hello" here
-string s4 = s1 ?? throw new Java::java.lang.RuntimeException();
+let s1: string = null;
+let s2: string = "hello";
+let s3: string = s1 ?? s2; // s3 is "hello" here
+let s4: string = s1 ?? throw new Java::java.lang.RuntimeException();
 ```
 
 ### Boxing
@@ -488,7 +490,7 @@ Normally you don't need to use them explicitly, but you may often see them as pa
 
 For example, API method may return `Future<Boxed<boolean>>`, because `Future` type corresponds to `CompletableFuture` under the hood, and it actually has `java.lang.Boolean` as type parameter. But you can write code like this:
 ```c#
-boolean result = await game.connect("my.server.example.com");
+let result: boolean = await game.connect("my.server.example.com");
 ```
 
 ### Reflection
@@ -502,13 +504,14 @@ if (type == #type(string)) {
 ```
 
 ### Classes
+Fields use `name: Type`. Methods omit the top-level `function` keyword and keep the explicit return type.
 Classes should be defined in the beginning of the script, before all script statements.
 Class can have fields, constructors, methods, operator overloads.
 Class without constructors receives implicit parameterless constructor:
 ```c#
 class MyClass {
-    int x;
-    int y;
+    x: int;
+    y: int;
 }
 
 let c = new MyClass();
@@ -517,37 +520,37 @@ c.y = 2;
 debug.write((c.x + c.y).toString());
 ```
 
-For constructor/method bodies you can use square brackets, or arrow if method is short:
+Constructors and methods support a block in braces or a single expression after `=`.
 ```c#
 class MyClass {
-    int x;
+    x: int;
 
-    constructor(int x) {
+    constructor(x: int) {
         this.x = x;
     }
     // or
-    // constructor(int x) => this.x = x;
+    // constructor(x: int) = this.x = x;
 
-    int getX() {
+    getX(): int {
         return x;
     }
     // or
-    // int getX() => x;
+    // getX(): int = x;
     
-    void inc() {
+    inc(): void {
         x++;
     }
     // or
-    // void inc() => x++;
+    // inc(): void = x++;
 }
 ```
 
 Fields, constructors, and methods can use `public`, `protected`, or `private` visibility. Omitting the modifier remains equivalent to `public`:
 ```c#
 class MyClass {
-    private int value;
-    protected constructor(int value) => this.value = value;
-    public int getValue() => value;
+    private value: int;
+    protected constructor(value: int) = this.value = value;
+    public getValue(): int = value;
 }
 ```
 
@@ -556,10 +559,10 @@ Async methods supported.
 Inheritance supported:
 ```c#
 class BaseClass {
-    virtual int calc() => 12;
+    virtual calc(): int = 12;
 }
 class ChildClass : BaseClass {
-    override int calc() => base.calc() + 3;
+    override calc(): int = base.calc() + 3;
 }
 ```
 Using `virtual`/`override` is required for polymorphism. Methods/fields shadowing is not allowed.
@@ -567,50 +570,50 @@ Using `virtual`/`override` is required for polymorphism. Methods/fields shadowin
 You can also extend Java classes:
 ```c#
 class MyList : Java::java.util.Vector {
-    void add(int value) => base.add(value);
-    int get2(int index) => base.get(index) as int;
+    add(value: int): void = base.add(value);
+    get2(index: int): int = base.get(index) as int;
 }
 class FakeList : Java::java.util.Vector {
-    override int size() => 0;
+    override size(): int = 0;
 }
 ```
 
 Constructor initializers:
 ```c#
 class BaseClass {
-    constructor(int value) {}
+    constructor(value: int) {}
 }
 class ChildClass : BaseClass {
-    constructor(int a, int b) : base(a + b) {}
-    constructor(int a, int b, int c) : this(a, b + c) {}
+    constructor(a: int, b: int) : base(a + b) {}
+    constructor(a: int, b: int, c: int) : this(a, b + c) {}
 }
 ```
 
 Operator overloads:
 ```c#
 class Vec2 {
-    float x;
-    float y;
+    x: float;
+    y: float;
 
-    constructor(float x, float y) {
+    constructor(x: float, y: float) {
         this.x = x;
         this.y = y;
     }
 
-    operator [+] Vec2(Vec2 vec) => vec;
+    operator [+](vec: Vec2): Vec2 = vec;
 
-    operator [+] Vec2(Vec2 left, Vec2 right) {
+    operator [+](left: Vec2, right: Vec2): Vec2 {
         return new Vec2(left.x + right.x, left.y + right.y);
     }
 
-    operator [-] Vec2(Vec2 vec) => new Vec2(-vec.x, -vec.y, -vec.z);
+    operator [-](vec: Vec2): Vec2 = new Vec2(-vec.x, -vec.y, -vec.z);
 
-    operator [-] Vec2(Vec2 left, Vec2 right) {
+    operator [-](left: Vec2, right: Vec2): Vec2 {
         return new Vec2(left.x - right.x, left.y - right.y);
     }
 
-    operator [==] boolean(Vec2 left, Vec2 right) => left.x == right.x && left.y == right.y;
-    operator [!=] boolean(Vec2 left, Vec2 right) => left.x != right.x || left.y != right.y;
+    operator [==](left: Vec2, right: Vec2): boolean = left.x == right.x && left.y == right.y;
+    operator [!=](left: Vec2, right: Vec2): boolean = left.x != right.x || left.y != right.y;
 }
 
 let v1 = new Vec2(1, 2);
@@ -632,18 +635,18 @@ Extension blocks can have methods inside:
 
 ```c#
 extension(int) {
-    int next() => this + 1;
-    int more(int x) => this + x;
+    next(): int = this + 1;
+    more(x: int): int = this + x;
 }
 
-int a = (10).next(); // 11
-int b = a.more(5);   // 16
+let a: int = (10).next(); // 11
+let b: int = a.more(5);   // 16
 ```
 
 ```c#
 extension(int[]) {
-    boolean contains(int value) {
-        for (int i = 0; i < this.length; i++) {
+    contains(value: int): boolean {
+        for (let i: int = 0; i < this.length; i++) {
             if (this[i] == value) {
                 return true;
             }
@@ -652,16 +655,16 @@ extension(int[]) {
     }
 }
 
-boolean b1 = 1 in [1, 2, 3]; // true
-boolean b2 = 4 in [1, 2, 3]; // false
+let b1: boolean = 1 in [1, 2, 3]; // true
+let b2: boolean = 4 in [1, 2, 3]; // false
 ```
 
 Extension blocks can have operator overloads inside:
 
 ```c#
 extension(string) {
-    operator [+] int(string str) {
-        int value;
+    operator [+](str: string): int {
+        let value: int;
         if (int.tryParse(str, ref value)) {
             return value;
         } else {
@@ -670,13 +673,13 @@ extension(string) {
     }
 }
 
-string s = "100"
-int x = +s;      // 100
+let s: string = "100";
+let x: int = +s;      // 100
 ```
 
 ```c#
 extension(string) {
-    operator [/] string[](string str, char ch) => str.split(ch);
+    operator [/](str: string, ch: char): string[] = str.split(ch);
 }
 
 let str = "hello world";
@@ -771,11 +774,11 @@ Type aliases should be defined in the beginning of the script, before all script
 Example:
 ```c#
 typealias str = string;
-void log(str s) => debug.write(s);
+function log(s: str): void = debug.write(s);
 
-str x1 = "s1";
+let x1: str = "s1";
 log(x1);
-string x2 = "s2";
+let x2: string = "s2";
 log(x2);
 ```
 
@@ -785,8 +788,8 @@ typealias Minecraft = Java::net.minecraft.client.Minecraft;
 typealias LocalPlayer = Java::net.minecraft.client.player.LocalPlayer;
 typealias ClientLevel = Java::net.minecraft.client.multiplayer.ClientLevel;
 
-LocalPlayer player = Minecraft.instance.player;
-ClientLevel level = Minecraft.instance.level;
+let player: LocalPlayer = Minecraft.instance.player;
+let level: ClientLevel = Minecraft.instance.level;
 ```
 
 ### Exceptions
@@ -831,7 +834,7 @@ In few cases `throw` behaves like expression, and not like statement:
 // in lambda
 typealias RuntimeException = Java::java.lang.RuntimeException;
 
-void log(() => int func) => debug.log(func().toString());
+function log(func: () => int): void = debug.log(func().toString());
 
 log(() => throw new RuntimeException());
 ```
@@ -840,15 +843,15 @@ log(() => throw new RuntimeException());
 // in conditional expression
 typealias RuntimeException = Java::java.lang.RuntimeException;
 
-boolean b = api.getSomething();
-int value = b ? 100 : throw new RuntimeException();
+let b: boolean = api.getSomething();
+let value: int = b ? 100 : throw new RuntimeException();
 ```
 
 ```c#
 // in null-coalescing expression
 typealias RuntimeException = Java::java.lang.RuntimeException;
 
-string value = api.getStr() ?? throw new RuntimeException();
+let value: string = api.getStr() ?? throw new RuntimeException();
 value ??= throw new RuntimeException();
 ```
 

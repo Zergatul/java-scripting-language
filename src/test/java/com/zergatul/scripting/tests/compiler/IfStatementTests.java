@@ -19,10 +19,10 @@ public class IfStatementTests {
     @Test
     public void nestedIfTest1() {
         String code = """
-                static boolean b1;
-                static boolean b2;
+                static b1: boolean;
+                static b2: boolean;
                 
-                void test() {
+                function test(): void {
                     if (b1)
                         if (b2)
                             intStorage.add(11);
@@ -64,10 +64,10 @@ public class IfStatementTests {
     @Test
     public void nestedIfTest2() {
         String code = """
-                static boolean b1;
-                static boolean b2;
+                static b1: boolean;
+                static b2: boolean;
                 
-                void test() {
+                function test(): void {
                     if (b1) if (b2) intStorage.add(1); else intStorage.add(2);
                 }
                 

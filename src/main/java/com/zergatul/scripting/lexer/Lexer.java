@@ -603,6 +603,7 @@ public class Lexer {
             case "break" -> TokenType.BREAK;
             case "continue" -> TokenType.CONTINUE;
             case "in" -> TokenType.IN;
+            case "function" -> TokenType.FUNCTION;
             case "static" -> TokenType.STATIC;
             case "void" -> TokenType.VOID;
             case "ref" -> TokenType.REF;

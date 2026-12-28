@@ -28,7 +28,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void basicTest() {
         String code = """
-                Java::java.lang.Object o = api.getObject();
+                let o: Java::java.lang.Object = api.getObject();
                 intStorage.add(o.hashCode());
                 stringStorage.add(o.toString());
                 """;
@@ -46,7 +46,7 @@ public class JavaTypeTests extends ComparatorTest {
                 typealias Math = Java::java.lang.Math;
                 typealias Java = int;
 
-                Java n;
+                let n: Java;
                 boolStorage.add(int::tryParse("42", ref n));
                 intStorage.add(Math.abs(-n));
                 intStorage.add(Math::abs(-7));
@@ -127,7 +127,7 @@ public class JavaTypeTests extends ComparatorTest {
     public void inheritedMemberCallsTest() {
         String code = """
                 class Derived : Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members {
-                    void test() {
+                    test(): void {
                         value = 7;
                         intStorage.add(value());
                         intStorage.add(this.value(1));
@@ -166,13 +166,13 @@ public class JavaTypeTests extends ComparatorTest {
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
                 BinderErrors.NoOverloadedMethods,
-                "process", 1, "Candidates:\nvoid process()");
+                "process", 1, "Candidates:\nprocess(): void");
     }
 
     @Test
     public void enumTest() {
         String code = """
-                int func(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA e) {
+                function func(e: Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA): int {
                     return e.getValue();
                 }
                 
@@ -189,11 +189,11 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void compareTest() {
         String code = """
-                int func1(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA e) {
+                function func1(e: Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA): int {
                     return e == Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_1 ? 1 : 2;
                 }
                 
-                int func2(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA e) {
+                function func2(e: Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA): int {
                     return e != Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_1 ? 3 : 4;
                 }
                 
@@ -259,7 +259,7 @@ public class JavaTypeTests extends ComparatorTest {
                     vector.add(i);
                 }
                 
-                int sum = 0;
+                let sum: int = 0;
                 for (let i = 0; i < vector.size(); i++) {
                     if (vector.get(i) is int) {
                         sum += vector.get(i) as int;
@@ -279,7 +279,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void interfaceMethodTest() {
         String code = """
-                Java::java.util.List list = new Java::java.util.Vector();
+                let list: Java::java.util.List = new Java::java.util.Vector();
                 for (let i = 10; i < 16; i++) {
                     list.add(i.toString());
                 }
@@ -300,7 +300,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionReturnTypeTest() {
         String code = """
-                Java::java.util.Vector[] func() {
+                function func(): Java::java.util.Vector[] {
                     let list = new Java::java.util.Vector();
                     for (let i = 1; i <= 5; i++) {
                         list.add(i);
@@ -340,8 +340,8 @@ public class JavaTypeTests extends ComparatorTest {
                 typealias Character = Java::java.lang.Character;
                 typealias String = Java::java.lang.String;
                 
-                string test = "";
-                for (int i = 0; i < 6; i++) {
+                let test: string = "";
+                for (let i: int = 0; i < 6; i++) {
                     let ch = Character.toChars('A' + i);
                     test += String.valueOf(ch[0]);
                 }
@@ -391,14 +391,14 @@ public class JavaTypeTests extends ComparatorTest {
                 ApiRoot.class, code, "⟦⟧",
                 BinderErrors.CallableInvalidArguments,
                 "string",
-                "string <invocable>(int value)");
+                "<invocable>(value: int): string");
     }
 
     @Test
     public void functionalInterfaceLambdaConversionTest() {
         String code = """
                 typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
-                MyCallable callable = () => "lambda";
+                let callable: MyCallable = () => "lambda";
                 stringStorage.add(callable());
                 """;
 
@@ -412,9 +412,9 @@ public class JavaTypeTests extends ComparatorTest {
     public void functionalInterfaceFunctionGroupConversionTest() {
         String code = """
                 typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
-                string getValue() => "function";
+                function getValue(): string = "function";
                 
-                MyCallable callable = getValue;
+                let callable: MyCallable = getValue;
                 stringStorage.add(callable());
                 """;
 
@@ -428,7 +428,7 @@ public class JavaTypeTests extends ComparatorTest {
     public void functionalInterfaceMethodGroupConversionTest() {
         String code = """
                 typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
-                MyCallable callable = api.getString;
+                let callable: MyCallable = api.getString;
                 stringStorage.add(callable());
                 """;
 
@@ -448,8 +448,8 @@ public class JavaTypeTests extends ComparatorTest {
         String candidates = """
                 Candidates:
                 constructor Java::java.util.ArrayList()
-                constructor Java::java.util.ArrayList(int arg0)
-                constructor Java::java.util.ArrayList(Java::java.util.Collection arg0)""";
+                constructor Java::java.util.ArrayList(arg0: int)
+                constructor Java::java.util.ArrayList(arg0: Java::java.util.Collection)""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -461,7 +461,7 @@ public class JavaTypeTests extends ComparatorTest {
     public void defaultValueTest() {
         String code = """
                 typealias ArrayList = Java::java.util.ArrayList;
-                ArrayList list;
+                let list: ArrayList;
                 objectStorage.add(list);
                 """;
 

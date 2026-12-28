@@ -25,7 +25,7 @@ public class Int16Tests {
     @Test
     public void initialValueTest() {
         String code = """
-                int16 i;
+                let i: int16;
                 int16Storage.add(i);
                 """;
 
@@ -38,7 +38,7 @@ public class Int16Tests {
     @Test
     public void initExpressionTest() {
         String code = """
-                int16 i = (123).toInt16();
+                let i: int16 = (123).toInt16();
                 int16Storage.add(i);
                 """;
 
@@ -51,8 +51,8 @@ public class Int16Tests {
     @Test
     public void addTest() {
         String code = """
-                int16 i1 = (123).toInt16();
-                int16 i2 = (456).toInt16();
+                let i1: int16 = (123).toInt16();
+                let i2: int16 = (456).toInt16();
                 intStorage.add(i1 + i2);
                 """;
 
@@ -65,8 +65,8 @@ public class Int16Tests {
     @Test
     public void subtractTest() {
         String code = """
-                int16 i1 = (123).toInt16();
-                int16 i2 = (456).toInt16();
+                let i1: int16 = (123).toInt16();
+                let i2: int16 = (456).toInt16();
                 intStorage.add(i1 - i2);
                 """;
 
@@ -79,8 +79,8 @@ public class Int16Tests {
     @Test
     public void multiplyTest() {
         String code = """
-                int16 i1 = (123).toInt16();
-                int16 i2 = (456).toInt16();
+                let i1: int16 = (123).toInt16();
+                let i2: int16 = (456).toInt16();
                 intStorage.add(i1 * i2);
                 """;
 
@@ -93,8 +93,8 @@ public class Int16Tests {
     @Test
     public void divisionTest() {
         String code = """
-                int16 i1 = (1234).toInt16();
-                int16 i2 = (56).toInt16();
+                let i1: int16 = (1234).toInt16();
+                let i2: int16 = (56).toInt16();
                 intStorage.add(i1 / i2);
                 """;
 
@@ -107,8 +107,8 @@ public class Int16Tests {
     @Test
     public void moduloTest() {
         String code = """
-                int16 i1 = (1234).toInt16();
-                int16 i2 = (56).toInt16();
+                let i1: int16 = (1234).toInt16();
+                let i2: int16 = (56).toInt16();
                 intStorage.add(i1 % i2);
                 """;
 
@@ -121,9 +121,9 @@ public class Int16Tests {
     @Test
     public void equalsOperatorTest() {
         String code = """
-                int16 i1 = (123).toInt16();
-                int16 i2 = (456).toInt16();
-                int16 i3 = (456).toInt16();
+                let i1: int16 = (123).toInt16();
+                let i2: int16 = (456).toInt16();
+                let i3: int16 = (456).toInt16();
                 boolStorage.add(i1 == i2);
                 boolStorage.add(i2 == i3);
                 """;
@@ -137,9 +137,9 @@ public class Int16Tests {
     @Test
     public void notEqualsOperatorTest() {
         String code = """
-                int16 i1 = (123).toInt16();
-                int16 i2 = (456).toInt16();
-                int16 i3 = (456).toInt16();
+                let i1: int16 = (123).toInt16();
+                let i2: int16 = (456).toInt16();
+                let i3: int16 = (456).toInt16();
                 boolStorage.add(i1 != i2);
                 boolStorage.add(i2 != i3);
                 """;
@@ -249,7 +249,7 @@ public class Int16Tests {
     @Test
     public void tryParseTest() {
         String code = """
-                int16 x;
+                let x: int16;
                 boolStorage.add(int16.tryParse("2010", ref x));
                 int16Storage.add(x);
                 
@@ -267,11 +267,11 @@ public class Int16Tests {
     @Test
     public void castsTest() {
         String code = """
-                int16 i16 = (123).toInt16();
-                int32 i32 = i16;
-                int64 i64 = i16;
-                float32 f32 = i16;
-                float64 f64 = i16;
+                let i16: int16 = (123).toInt16();
+                let i32: int32 = i16;
+                let i64: int64 = i16;
+                let f32: float32 = i16;
+                let f64: float64 = i16;
                 stringStorage.add(i32.toString());
                 stringStorage.add(i64.toString());
                 stringStorage.add(f32.toString());

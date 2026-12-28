@@ -176,7 +176,7 @@ public class TryStatementAsyncTryCatchFinallyTests {
     @Test
     public void returnFromCatchThroughNestedFinallyTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     try {
                         try {
                             intStorage.add(1);
@@ -283,7 +283,7 @@ public class TryStatementAsyncTryCatchFinallyTests {
     @Test
     public void jumpFromCatchOuterFinallyTest() {
         String code = """
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     try {
                         try {
                             intStorage.add(i);

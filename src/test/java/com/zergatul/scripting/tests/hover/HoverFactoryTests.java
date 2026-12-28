@@ -36,7 +36,7 @@ public class HoverFactoryTests {
         HoverInfoFactory factory = new HoverInfoFactory(new TypeDisplayFormatter(Class::getSimpleName));
 
         Assertions.assertEquals(
-                "JavaType JavaType.convert(JavaType value)",
+                "JavaType.convert(value: JavaType): JavaType",
                 factory.getMethodHover(method).signature());
     }
 

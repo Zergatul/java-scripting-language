@@ -27,11 +27,33 @@ public class GenericFunctionTests extends ComparatorTest {
     }
 
     @Test
+    public void expressionBodiesReturningLambdasTest() {
+        compile(ApiRoot.class, """
+                static factor: int = 2;
+                function add(offset: int): int => int = x => x + offset;
+                class Transform {
+                    private mapper: int => int;
+                    constructor(mapper: int => int) = this.mapper = mapper;
+                    scaled(f: int => int): int => int = x => f(x) * factor;
+                    getMapper(): int => int = this.scaled(this.mapper);
+                }
+
+                let transform = new Transform(add(3));
+                let apply: int => int = transform.getMapper();
+                foreach (let value: int in [1, 2]) {
+                    intStorage.add(apply(value));
+                }
+                """).run();
+
+        Assertions.assertEquals(List.of(8, 10), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void groupedFunctionTypesTest() {
         compile(ApiRoot.class, """
-                (int => int) => int apply = f => f(10);
-                (int => int)[] operations = new (int => int)[] { x => x + 1, x => x * 2 };
-                int => int[] pair = x => [x, x + 1];
+                let apply: (int => int) => int = f => f(10);
+                let operations: (int => int)[] = new (int => int)[] { x => x + 1, x => x * 2 };
+                let pair: int => int[] = x => [x, x + 1];
                 intStorage.add(apply(operations[0]));
                 intStorage.add(operations[1](6));
                 intStorage.add(pair(12)[1]);
@@ -46,11 +68,11 @@ public class GenericFunctionTests extends ComparatorTest {
                 typealias Mapper = (value: Number) => Number;
                 typealias Number = (int);
 
-                Mapper increment = x => x + 1;
-                (n: int) => int named = increment;
-                int => int unnamed = named;
-                (int) => int grouped = unnamed;
-                (f: int => int, arg: int) => int apply = (f, x) => f(x);
+                let increment: Mapper = x => x + 1;
+                let named: (n: int) => int = increment;
+                let unnamed: int => int = named;
+                let grouped: (int) => int = unnamed;
+                let apply: (f: int => int, arg: int) => int = (f, x) => f(x);
                 intStorage.add(apply(grouped, 41));
                 """).run();
 
@@ -60,10 +82,10 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void conversionFromFunctionTest() {
         String code = """
-                int f1() => 10;
-                int f2() => 20;
-                int f3() => 30;
-                () => int func(int p) {
+                function f1(): int = 10;
+                function f2(): int = 20;
+                function f3(): int = 30;
+                function func(p: int): () => int {
                     if (p == 1) return f1;
                     if (p == 2) return f2;
                     return f3;
@@ -86,10 +108,10 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void argumentTest() {
         String code = """
-                int f1() => 10;
-                int f2() => 20;
-                int f3() => 30;
-                int sqr(() => int func) {
+                function f1(): int = 10;
+                function f2(): int = 20;
+                function f3(): int = 30;
+                function sqr(func: () => int): int {
                     return func() * func();
                 }
                 
@@ -107,10 +129,10 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void voidTest() {
         String code = """
-                void f1() => intStorage.add(1);
-                void f2() => intStorage.add(2);
-                void f3() => intStorage.add(3);
-                void run(() => void func) => func();
+                function f1(): void = intStorage.add(1);
+                function f2(): void = intStorage.add(2);
+                function f3(): void = intStorage.add(3);
+                function run(func: () => void): void = func();
                 
                 run(f3);
                 run(f2);
@@ -126,8 +148,8 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void returnLambdaTest() {
         String code = """
-                int sum(int x1, int x2) => x1 + x2;
-                int => int add(int x) => y => sum(x, y);
+                function sum(x1: int, x2: int): int = x1 + x2;
+                function add(x: int): int => int = y => sum(x, y);
                 
                 let add1 = add(1);
                 let add5 = add(5);
@@ -149,7 +171,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void returnInnerLambdaTest1() {
         String code = """
-                int => int => int func(int a) =>
+                function func(a: int): int => int => int =
                     x => y => (x + y) * a;
                 
                 intStorage.add(func(9)(8)(7));
@@ -164,7 +186,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void returnInnerLambdaTest2() {
         String code = """
-                int => int => int => int func(int a) =>
+                function func(a: int): int => int => int => int =
                     x => y => z => (x * y + z) * a;
                 
                 intStorage.add(func(9)(8)(7)(6));
@@ -179,7 +201,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void variableDeclarationTest1() {
         String code = """
-                (int, int, int) => int func = (a, b, c) => a * b + c;
+                let func: (int, int, int) => int = (a, b, c) => a * b + c;
                 intStorage.add(func(7, 8, 9));
                 """;
 
@@ -203,7 +225,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void inferFunctionAndMethodTest() {
         String code = """
-                int twice(int value) => value * 2;
+                function twice(value: int): int = value * 2;
                 let transform = twice;
                 let add = intStorage.add;
                 add(transform(6));
@@ -218,13 +240,13 @@ public class GenericFunctionTests extends ComparatorTest {
     public void inferredMethodCapturesReceiverOnceTest() {
         String code = """
                 class Counter {
-                    int value;
-                    int next() {
+                    value: int;
+                    next(): int {
                         value++;
                         return value;
                     }
                 }
-                Counter create() {
+                function create(): Counter {
                     intStorage.add(0);
                     return new Counter();
                 }
@@ -257,8 +279,8 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void inferFunctionWithScriptClassTest() {
         String code = """
-                class Data { int value; }
-                Data identity(Data data) => data;
+                class Data { value: int; }
+                function identity(data: Data): Data = data;
                 let copy = identity;
                 let item = new Data();
                 item.value = 42;
@@ -274,7 +296,7 @@ public class GenericFunctionTests extends ComparatorTest {
     public void inferInterfaceAndPrivateMethodsTest() {
         String code = """
                 typealias List = Java::java.util.List;
-                List list = new Java::java.util.ArrayList();
+                let list: List = new Java::java.util.ArrayList();
                 let count = list.size;
                 let read = new Java::com.zergatul.scripting.tests.compiler.GenericFunctionTests$Data().#read;
                 list.add("one");
@@ -290,8 +312,8 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void overloadedReferencesRequireExplicitTypeTest() {
         String code = """
-                int f() => 1;
-                int f(int x) => x;
+                function f(): int = 1;
+                function f(x: int): int = x;
                 ⟦let⟧ func = f;
                 ⟪let⟫ method = "abc".substring;
                 """;
@@ -307,13 +329,13 @@ public class GenericFunctionTests extends ComparatorTest {
     public void invalidFunctionConversionsTest() {
         String code = """
                 class Data {
-                    int value;
+                    value: int;
                 }
                 let data = new Data();
-                () => int invalid = ⟦data.value⟧;
-                () => int func = () => 1;
-                string text = ⟪func⟫;
-                int => int other = ⟨func⟩;
+                let invalid: () => int = ⟦data.value⟧;
+                let func: () => int = () => 1;
+                let text: string = ⟪func⟫;
+                let other: int => int = ⟨func⟩;
                 """;
 
         comparator.assertDiagnostics(
@@ -327,10 +349,10 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void functionReferenceConversionsTest() {
         String code = """
-                () => int func = null;
+                let func: () => int = null;
                 func = () => 42;
-                () => int copy = func;
-                Java::java.lang.Object obj = copy;
+                let copy: () => int = func;
+                let obj: Java::java.lang.Object = copy;
                 boolStorage.add(obj != null);
                 intStorage.add(copy());
                 """;
@@ -345,12 +367,12 @@ public class GenericFunctionTests extends ComparatorTest {
     public void classMethodAsFunctionSimpleTest() {
         String code = """
                 class MyClass {
-                    int delta;
-                    constructor(int delta) { this.delta = delta; }
-                    void add(int x) { intStorage.add(this.delta + x); }
+                    delta: int;
+                    constructor(delta: int) { this.delta = delta; }
+                    add(x: int): void { intStorage.add(this.delta + x); }
                 }
                 
-                int => void func = new MyClass(10).add;
+                let func: int => void = new MyClass(10).add;
                 func(1); func(3); func(5);
                 """;
 
@@ -364,16 +386,16 @@ public class GenericFunctionTests extends ComparatorTest {
     public void classMethodAsFunctionOverloadTest() {
         String code = """
                 class MyClass {
-                    int delta;
-                    constructor(int delta) { this.delta = delta; }
-                    void add(int x) { intStorage.add(this.delta + x); }
-                    void add(int x, int y) { intStorage.add(this.delta + x + y); }
-                    void add(int x, int y, int z) { intStorage.add(this.delta + x + y * z); }
+                    delta: int;
+                    constructor(delta: int) { this.delta = delta; }
+                    add(x: int): void { intStorage.add(this.delta + x); }
+                    add(x: int, y: int): void { intStorage.add(this.delta + x + y); }
+                    add(x: int, y: int, z: int): void { intStorage.add(this.delta + x + y * z); }
                 }
                 
-                int => void func1 = new MyClass(10).add;
-                (int, int) => void func2 = new MyClass(10).add;
-                (int, int, int) => void func3 = new MyClass(10).add;
+                let func1: int => void = new MyClass(10).add;
+                let func2: (int, int) => void = new MyClass(10).add;
+                let func3: (int, int, int) => void = new MyClass(10).add;
                 
                 func1(8);
                 func2(9, 9);
@@ -390,16 +412,16 @@ public class GenericFunctionTests extends ComparatorTest {
     public void classMethodAsFunctionNoOverloadTest() {
         String code = """
                 class MyClass {
-                    int delta;
-                    constructor(int delta) { this.delta = delta; }
-                    void add(int x, int y) { intStorage.add(this.delta + x + y); }
+                    delta: int;
+                    constructor(delta: int) { this.delta = delta; }
+                    add(x: int, y: int): void { intStorage.add(this.delta + x + y); }
                 }
                 
-                int => void func1 = new MyClass(10).add;
+                let func1: int => void = new MyClass(10).add;
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(7, 21, 172, 19),
+                new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(7, 26, 182, 19),
                         "<MethodGroup>", "int => void")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -408,7 +430,7 @@ public class GenericFunctionTests extends ComparatorTest {
     public void classFieldTest() {
         String code = """
                 class MyClass {
-                    int => int func;
+                    func: int => int;
                 }
                 
                 let c = new MyClass();
@@ -426,8 +448,8 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void localFunctionCaptureTest() {
         String code = """
-                int x = 3;
-                int => int add = a => a + x;
+                let x: int = 3;
+                let add: int => int = a => a + x;
                 intStorage.add(add(5));
                 """;
 
@@ -440,8 +462,8 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void defaultValueTest() {
         String code = """
-                ⟪static int => int add;⟫
-                ⟦int => boolean sub;⟧
+                ⟪static add: int => int;⟫
+                ⟦let sub: int => boolean;⟧
                 """;
 
         comparator.assertDiagnostics(

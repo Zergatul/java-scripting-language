@@ -60,13 +60,13 @@ public class ErrorRecoveryTests extends BinderTestBase {
     @Test
     public void unfinishedReturnStatementTest() {
         BinderOutput result = bind("""
-                int func() {
+                function func(): int {
                     return ;
                 }
                 """);
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.EmptyReturnStatement, new SingleLineTextRange(2, 5, 17, 8), "void")),
+                new DiagnosticMessage(BinderErrors.EmptyReturnStatement, new SingleLineTextRange(2, 5, 27, 8), "void")),
                 result.diagnostics());
 //        comparator.assertEquals(
 //                new BoundCompilationUnitNode(
@@ -201,27 +201,27 @@ public class ErrorRecoveryTests extends BinderTestBase {
     public void equalsToUndefinedVariableTest() {
         BinderOutput result = bind("""
                 typealias JString = Java::java.lang.String;
-                JString var = "";
+                let var: JString = "";
                 if (var == abc) {}
                 """);
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.NameDoesNotExist, new SingleLineTextRange(3, 12, 73, 3), "abc")),
+                        new DiagnosticMessage(BinderErrors.NameDoesNotExist, new SingleLineTextRange(3, 12, 78, 3), "abc")),
                 result.diagnostics());
     }
 
     @Test
     public void unfinishedReturnTest() {
         BinderOutput result = bind("""
-                int func(int x) {
+                function func(x: int): int {
                     return x +
                 }
                 """);
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(ParserErrors.ExpressionExpected, new SingleLineTextRange(3, 1, 33, 1), "}")),
+                        new DiagnosticMessage(ParserErrors.ExpressionExpected, new SingleLineTextRange(3, 1, 44, 1), "}")),
                 result.diagnostics());
     }
 

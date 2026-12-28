@@ -40,13 +40,13 @@ public abstract class BoundClassOperatorOverloadNode extends BoundClassMemberNod
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-        returnTypeNode.accept(visitor);
         parameters.accept(visitor);
+        returnTypeNode.accept(visitor);
         body.accept(visitor);
     }
 
     @Override
     public List<BoundNode> getChildren() {
-        return List.of(returnTypeNode, parameters, body);
+        return List.of(parameters, returnTypeNode, body);
     }
 }

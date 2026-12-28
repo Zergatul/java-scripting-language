@@ -30,7 +30,7 @@ public class UnitStructureTests {
     public void beforeUnitMembersTest() {
         assertSuggestions("""
                 <cursor>
-                static int x = 1;
+                static x: int = 1;
                 """,
                 context -> Lists.of(
                         unitMembers,
@@ -41,7 +41,7 @@ public class UnitStructureTests {
     @Test
     public void afterUnitMembersTest1() {
         assertSuggestions("""
-                static int x = 1;
+                static x: int = 1;
                 <cursor>
                 """,
                 context -> Lists.of(
@@ -55,9 +55,9 @@ public class UnitStructureTests {
     @Test
     public void afterUnitMembersTest2() {
         assertSuggestions("""
-                static int x = 1;
+                static x: int = 1;
                 <cursor>
-                int y = 3;
+                let y: int = 3;
                 """,
                 context -> Lists.of(
                         unitMembers,
@@ -70,7 +70,7 @@ public class UnitStructureTests {
     @Test
     public void afterStatementsTest() {
         assertSuggestions("""
-                int x = 3;
+                let x: int = 3;
                 <cursor>
                 """,
                 context -> Lists.of(
@@ -82,7 +82,7 @@ public class UnitStructureTests {
     @Test
     public void staticFieldTest() {
         assertSuggestions("""
-                static <cursor>
+                static x: <cursor>
                 """,
                 context -> Lists.of(
                         types));

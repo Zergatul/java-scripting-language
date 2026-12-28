@@ -47,7 +47,7 @@ public class LineNumberTests {
     @Test
     public void functionTest() {
         Runnable program = compile("""
-                void foo(int[] arr) {
+                function foo(arr: int[]): void {
                     arr[3] = 0;
                 }
                 
@@ -70,7 +70,7 @@ public class LineNumberTests {
     @Test
     public void recursionTest() {
         Runnable program = compile("""
-                int sum(int[] array, int index) {
+                function sum(array: int[], index: int): int {
                     return array[index] + sum(array, index + 1);
                 }
                 
@@ -141,7 +141,7 @@ public class LineNumberTests {
     @Test
     public void lambdaInFunctionTest() {
         Runnable program = compile("""
-                void fail() {
+                function fail(): void {
                     let array = [1, 2, 3];
                     lambdas.iterate(0, 4, index => {
                         array[index]++;
@@ -170,7 +170,7 @@ public class LineNumberTests {
     public void lambdaInClassMethodTest() {
         Runnable program = compile("""
                 class Class {
-                    void fail() {
+                    fail(): void {
                         let array = [1, 2, 3];
                         lambdas.iterate(0, 4, index => {
                             array[index]++;
@@ -229,7 +229,7 @@ public class LineNumberTests {
     @Test
     public void lambdaInStaticInitializerTest() {
         Runnable program = compile("""
-                static int => void fail = index => {
+                static fail: int => void = index => {
                     let array = [1, 2, 3];
                     array[index]++;
                 };
@@ -255,7 +255,7 @@ public class LineNumberTests {
         AsyncRunnable program = compileAsync("""
                 let array = [1, 2, 3, 4, 5, 6, 7];
                 while (true) {
-                    int value = await futures.createInt();
+                    let value: int = await futures.createInt();
                     if (value == 100) {
                         break;
                     }
@@ -283,7 +283,7 @@ public class LineNumberTests {
     @Test
     public void asyncFunctionTest() {
         AsyncRunnable program = compileAsync("""
-                async void fail() {
+                async function fail(): void {
                     let array = [1, 2, 3];
                     await futures.create();
                     array[3]++;
@@ -310,7 +310,7 @@ public class LineNumberTests {
     public void asyncClassMethodTest() {
         AsyncRunnable program = compileAsync("""
                 class Class {
-                    async void fail() {
+                    async fail(): void {
                         let array = [1, 2, 3];
                         await futures.create();
                         array[3]++;

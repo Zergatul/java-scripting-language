@@ -33,7 +33,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is string str) {
                     stringStorage.add(str);
                 }
@@ -50,7 +50,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is not string str) {
                 } else {
                     stringStorage.add(str);
@@ -68,7 +68,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (!(x is string str)) {
                 } else {
                     stringStorage.add(str);
@@ -86,7 +86,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (!!(x is string str)) {
                     stringStorage.add(str);
                 }
@@ -103,8 +103,8 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 123;
+                let o1: Object = "hello";
+                let o2: Object = 123;
                 if (o1 is string str && o2 is int i) {
                     stringStorage.add(str);
                     intStorage.add(i);
@@ -123,8 +123,8 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 123;
+                let o1: Object = "hello";
+                let o2: Object = 123;
                 if (o1 is not string str || o2 is not int i) {
                 } else {
                     stringStorage.add(str);
@@ -144,7 +144,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is string str) {
                 } else {
                     stringStorage.add(str);
@@ -155,7 +155,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(6, 23, 118, 3),
+                                new SingleLineTextRange(6, 23, 123, 3),
                                 "str")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -165,7 +165,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is not string str) {
                     stringStorage.add(str);
                 } else {
@@ -176,7 +176,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(5, 23, 113, 3),
+                                new SingleLineTextRange(5, 23, 118, 3),
                                 "str")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -186,8 +186,8 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 123;
+                let o1: Object = "hello";
+                let o2: Object = 123;
                 if (o1 is not string str && o2 is not int i) {
                     stringStorage.add(str);
                     intStorage.add(i);
@@ -198,11 +198,11 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(6, 23, 151, 3),
+                                new SingleLineTextRange(6, 23, 161, 3),
                                 "str"),
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(7, 20, 176, 1),
+                                new SingleLineTextRange(7, 20, 186, 1),
                                 "i")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -212,8 +212,8 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 123;
+                let o1: Object = "hello";
+                let o2: Object = 123;
                 if (o1 is string str || o2 is int i) {
                     stringStorage.add(str);
                     intStorage.add(i);
@@ -224,11 +224,11 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(6, 23, 143, 3),
+                                new SingleLineTextRange(6, 23, 153, 3),
                                 "str"),
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(7, 20, 168, 1),
+                                new SingleLineTextRange(7, 20, 178, 1),
                                 "i")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -238,7 +238,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is not string str) {
                     return;
                 }
@@ -256,7 +256,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is string str) {
                     stringStorage.add(str);
                 } else {
@@ -276,7 +276,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is string str) {
                     return;
                 }
@@ -287,7 +287,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(7, 19, 119, 3),
+                                new SingleLineTextRange(7, 19, 124, 3),
                                 "str")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -297,7 +297,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object x = "hello";
+                let x: Object = "hello";
                 if (x is not string str) {
                 } else {
                     return;
@@ -309,7 +309,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
-                                new SingleLineTextRange(8, 19, 132, 3),
+                                new SingleLineTextRange(8, 19, 137, 3),
                                 "str")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -389,8 +389,8 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                int str = 1;
-                Object x = "hello";
+                let str: int = 1;
+                let x: Object = "hello";
                 if (x is string str) {}
                 """;
 
@@ -398,7 +398,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.SymbolAlreadyDeclared,
-                                new SingleLineTextRange(5, 17, 93, 3),
+                                new SingleLineTextRange(5, 17, 103, 3),
                                 "str")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -408,8 +408,8 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object o1 = "hello";
-                Object o2 = 1;
+                let o1: Object = "hello";
+                let o2: Object = 1;
                 if (o1 is string str && o2 is int str) {}
                 """;
 
@@ -417,7 +417,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.VariableRedeclarationInCondition,
-                                new SingleLineTextRange(5, 5, 84, 33),
+                                new SingleLineTextRange(5, 5, 94, 33),
                                 "str")),
                 getDiagnostics(ApiRoot.class, code));
     }

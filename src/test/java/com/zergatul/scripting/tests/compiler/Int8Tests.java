@@ -22,7 +22,7 @@ public class Int8Tests {
     @Test
     public void initialValueTest() {
         String code = """
-                int8 i;
+                let i: int8;
                 int8Storage.add(i);
                 """;
 
@@ -35,7 +35,7 @@ public class Int8Tests {
     @Test
     public void initExpressionTest() {
         String code = """
-                int8 i = (123).toInt8();
+                let i: int8 = (123).toInt8();
                 int8Storage.add(i);
                 """;
 
@@ -48,8 +48,8 @@ public class Int8Tests {
     @Test
     public void addTest() {
         String code = """
-                int8 i1 = (123).toInt8();
-                int8 i2 = (112).toInt8();
+                let i1: int8 = (123).toInt8();
+                let i2: int8 = (112).toInt8();
                 intStorage.add(i1 + i2);
                 """;
 
@@ -62,8 +62,8 @@ public class Int8Tests {
     @Test
     public void subtractTest() {
         String code = """
-                int8 i1 = (123).toInt8();
-                int8 i2 = (-102).toInt8();
+                let i1: int8 = (123).toInt8();
+                let i2: int8 = (-102).toInt8();
                 intStorage.add(i1 - i2);
                 """;
 
@@ -76,8 +76,8 @@ public class Int8Tests {
     @Test
     public void multiplyTest() {
         String code = """
-                int8 i1 = (123).toInt8();
-                int8 i2 = (102).toInt8();
+                let i1: int8 = (123).toInt8();
+                let i2: int8 = (102).toInt8();
                 intStorage.add(i1 * i2);
                 """;
 
@@ -90,8 +90,8 @@ public class Int8Tests {
     @Test
     public void divisionTest() {
         String code = """
-                int8 i1 = (123).toInt8();
-                int8 i2 = (6).toInt8();
+                let i1: int8 = (123).toInt8();
+                let i2: int8 = (6).toInt8();
                 intStorage.add(i1 / i2);
                 """;
 
@@ -104,8 +104,8 @@ public class Int8Tests {
     @Test
     public void moduloTest() {
         String code = """
-                int8 i1 = (123).toInt8();
-                int8 i2 = (6).toInt8();
+                let i1: int8 = (123).toInt8();
+                let i2: int8 = (6).toInt8();
                 intStorage.add(i1 % i2);
                 """;
 
@@ -118,9 +118,9 @@ public class Int8Tests {
     @Test
     public void equalsOperatorTest() {
         String code = """
-                int8 i1 = (123).toInt8();
-                int8 i2 = (124).toInt8();
-                int8 i3 = (124).toInt8();
+                let i1: int8 = (123).toInt8();
+                let i2: int8 = (124).toInt8();
+                let i3: int8 = (124).toInt8();
                 boolStorage.add(i1 == i2);
                 boolStorage.add(i2 == i3);
                 """;
@@ -134,9 +134,9 @@ public class Int8Tests {
     @Test
     public void notEqualsOperatorTest() {
         String code = """
-                int8 i1 = (123).toInt8();
-                int8 i2 = (124).toInt8();
-                int8 i3 = (124).toInt8();
+                let i1: int8 = (123).toInt8();
+                let i2: int8 = (124).toInt8();
+                let i3: int8 = (124).toInt8();
                 boolStorage.add(i1 != i2);
                 boolStorage.add(i2 != i3);
                 """;
@@ -245,7 +245,7 @@ public class Int8Tests {
     @Test
     public void tryParseTest() {
         String code = """
-                int8 x;
+                let x: int8;
                 boolStorage.add(int8.tryParse("98", ref x));
                 int8Storage.add(x);
                 
@@ -263,12 +263,12 @@ public class Int8Tests {
     @Test
     public void castsTest() {
         String code = """
-                int8 i8 = (123).toInt8();
-                int16 i16 = i8;
-                int32 i32 = i8;
-                int64 i64 = i8;
-                float32 f32 = i8;
-                float64 f64 = i8;
+                let i8: int8 = (123).toInt8();
+                let i16: int16 = i8;
+                let i32: int32 = i8;
+                let i64: int64 = i8;
+                let f32: float32 = i8;
+                let f64: float64 = i8;
                 stringStorage.add(i16.toString());
                 stringStorage.add(i32.toString());
                 stringStorage.add(i64.toString());

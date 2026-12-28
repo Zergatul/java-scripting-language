@@ -76,7 +76,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void returnTest() {
         String code = """
-                async int func(int param) {
+                async function func(param: int): int {
                     try {
                         intStorage.add(1);
                         await futures.create();
@@ -108,7 +108,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void nestedFinallyReturnFromTryBlockTest() {
         String code = """
-                async int func(int param) {
+                async function func(param: int): int {
                     try {
                         intStorage.add(1);
                         await futures.create();
@@ -149,7 +149,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void nestedFinallyReturnFromFinallyBlockTest() {
         String code = """
-                async int func(int param) {
+                async function func(param: int): int {
                     try {
                         intStorage.add(1);
                         await futures.create();
@@ -296,7 +296,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void exceptionInFinallyOverridesReturnTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     try {
                         intStorage.add(1);
                         await futures.create();
@@ -324,7 +324,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void loopContinueBreakBeforeAwaitWithFinallyTest() {
         String code = """
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     try {
                         intStorage.add(i);
                         if (i == 1) {
@@ -356,7 +356,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void loopContinueBreakAfterAwaitWithFinallyTest() {
         String code = """
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     try {
                         intStorage.add(i);
                         await futures.create();
@@ -396,7 +396,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void catchWithAwaitAndOuterFinallyReturnTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     try {
                         try {
                             intStorage.add(1);
@@ -464,7 +464,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void returnFromTryAwaitInFinallyTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     try {
                         intStorage.add(1);
                         return 10;
@@ -491,8 +491,8 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void returnFromTryAwaitWithLoopTest() {
         String code = """
-                async int func() {
-                    for (int i = 0; i < 3; i++) {
+                async function func(): int {
+                    for (let i: int = 0; i < 3; i++) {
                         try {
                             if (i == 1) return 10;
                             await futures.create();
@@ -528,7 +528,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void innerFinallyThrowsTest() {
         String code = """
-                async void func() {
+                async function func(): void {
                     try {
                         try {
                             intStorage.add(1);
@@ -560,7 +560,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void innerTryThrowsTest() {
         String code = """
-                async void func() {
+                async function func(): void {
                     try {
                         try {
                             intStorage.add(1);
@@ -591,8 +591,8 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void loopWithInnerFinallyThrowsTest() {
         String code = """
-                async void func() {
-                    for (int i = 0; i < 2; i++) {
+                async function func(): void {
+                    for (let i: int = 0; i < 2; i++) {
                         try {
                             try {
                                 intStorage.add(i);
@@ -624,7 +624,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void returnInFinallyOverridesExceptionTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     try {
                         intStorage.add(1);
                         await futures.create();
@@ -660,7 +660,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void innerFinallyReturnsOuterFinallyThrowsTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     try {
                         try {
                             intStorage.add(1);
@@ -711,7 +711,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void loopBreakContinueInFinallyTest() {
         String code = """
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     try {
                         intStorage.add(i);
                         await futures.create();            // F0, F2, ...
@@ -758,9 +758,9 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void exceptionInTryInLoopTest() {
         String code = """
-                async void test() {
+                async function test(): void {
                     try {
-                        for (int i = 0; i < 3; i++) {
+                        for (let i: int = 0; i < 3; i++) {
                             try {
                                 if (i == -1) continue;
                                 if (i == -2) break;
@@ -814,9 +814,9 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void exceptionInFinallyInLoopBreakTest() {
         String code = """
-                async void test() {
+                async function test(): void {
                     try {
-                        for (int i = 0; i < 3; i++) {
+                        for (let i: int = 0; i < 3; i++) {
                             try {
                                 intStorage.add(i);
                                 if (i == 0) {
@@ -864,9 +864,9 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void exceptionInFinallyInLoopContinueTest() {
         String code = """
-                async void test() {
+                async function test(): void {
                     try {
-                        for (int i = 0; i < 3; i++) {
+                        for (let i: int = 0; i < 3; i++) {
                             try {
                                 intStorage.add(i);
                                 if (i == 0) {
@@ -910,7 +910,7 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void loopJumpOverrideInFinallyTest() {
         String code = """
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     try {
                         intStorage.add(i);
                         if (i == 0) {
@@ -946,8 +946,8 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void pendingJumpOverrideByReturnTest() {
         String code = """
-                async int func() {
-                    for (int i = 0; i < 2; i++) {
+                async function func(): int {
+                    for (let i: int = 0; i < 2; i++) {
                         try {
                             intStorage.add(i);
                             if (i == 0) {
@@ -982,9 +982,9 @@ public class TryStatementAsyncTryFinallyTests {
     @Test
     public void pendingJumpOverrideByReturnAndOuterFinallyTest() {
         String code = """
-                async int func() {
+                async function func(): int {
                     try {
-                        for (int i = 0; i < 1; i++) {
+                        for (let i: int = 0; i < 1; i++) {
                             try {
                                 intStorage.add(1);
                                 continue;

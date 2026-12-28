@@ -23,7 +23,7 @@ public class BooleanTests {
     @Test
     public void initialValueTest() {
         String code = """
-                boolean b;
+                let b: boolean;
                 storage.add(b);
                 """;
 
@@ -38,7 +38,7 @@ public class BooleanTests {
     @Test
     public void initExpressionTest() {
         String code = """
-                boolean b = true || false;
+                let b: boolean = true || false;
                 storage.add(b);
                 """;
 
@@ -219,11 +219,11 @@ public class BooleanTests {
     @Test
     public void bitwiseVsBooleanOr() {
         String code = """
-                boolean getFalse() {
+                function getFalse(): boolean {
                     intStorage.add(101);
                     return false;
                 }
-                boolean getTrue() {
+                function getTrue(): boolean {
                     intStorage.add(102);
                     return true;
                 }
@@ -251,11 +251,11 @@ public class BooleanTests {
     @Test
     public void bitwiseVsBooleanAnd() {
         String code = """
-                boolean getFalse() {
+                function getFalse(): boolean {
                     intStorage.add(101);
                     return false;
                 }
-                boolean getTrue() {
+                function getTrue(): boolean {
                     intStorage.add(102);
                     return true;
                 }
@@ -283,7 +283,7 @@ public class BooleanTests {
     @Test
     public void augmentedAssignmentTest() {
         String code = """
-                boolean b = false;
+                let b: boolean = false;
 
                 b |= false;
                 storage.add(b);

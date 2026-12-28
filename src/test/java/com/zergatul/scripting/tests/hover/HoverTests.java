@@ -84,18 +84,18 @@ public class HoverTests extends ComparatorTest {
                 let <cursor>x = "aa";
                 """,
                 1,
-                List.of("(local variable) string x"));
+                List.of("(local variable) x: string"));
     }
 
     @Test
     public void parameterTest() {
         assertHover("""
-                void func(int a) {
+                function func(a: int): void {
                     <cursor>a
                 }
                 """,
                 1,
-                List.of("(parameter) int a"));
+                List.of("(parameter) a: int"));
     }
 
     @Test
@@ -104,7 +104,7 @@ public class HoverTests extends ComparatorTest {
                 <cursor>intStorage
                 """,
                 10,
-                List.of("(external static constant) com.zergatul.scripting.tests.compiler.helpers.IntStorage intStorage"));
+                List.of("(external static constant) intStorage: com.zergatul.scripting.tests.compiler.helpers.IntStorage"));
     }
 
     @Test
@@ -113,7 +113,7 @@ public class HoverTests extends ComparatorTest {
                 let x = 1 <cursor>+ 2;
                 """,
                 1,
-                List.of("int +(int left, int right)"));
+                List.of("operator [+](left: int, right: int): int"));
     }
 
     @Test
@@ -122,27 +122,27 @@ public class HoverTests extends ComparatorTest {
                 let x = [1, 2, 3] <cursor>+ 4;
                 """,
                 1,
-                List.of("int[] +(int[] left, int right)"));
+                List.of("operator [+](left: int[], right: int): int[]"));
     }
 
     @Test
     public void classTest() {
         assertHover("""
                 class MyType {}
-                MyType <cursor>x;
+                let <cursor>x: MyType;
                 """,
                 1,
-                List.of("(local variable) MyType x"));
+                List.of("(local variable) x: MyType"));
     }
 
     @Test
     public void functionTest() {
         assertHover("""
-                void func(int abc){}
+                function func(abc: int): void{}
                 <cursor>func();
                 """,
                 4,
-                List.of("(function) void func(int abc)"));
+                List.of("(function) func(abc: int): void"));
     }
 
     @Test
@@ -151,7 +151,7 @@ public class HoverTests extends ComparatorTest {
                 "".<cursor>contains("");
                 """,
                 8,
-                List.of("boolean string.contains(string str)"));
+                List.of("string.contains(str: string): boolean"));
     }
 
     @Test
@@ -160,31 +160,31 @@ public class HoverTests extends ComparatorTest {
                 let check = "abc".<cursor>contains;
                 """,
                 8,
-                List.of("boolean string.contains(string str)"));
+                List.of("string.contains(str: string): boolean"));
         assertHover("""
                 let <cursor>check = "abc".contains;
                 """,
                 5,
-                List.of("(local variable) string => boolean check"));
+                List.of("(local variable) check: string => boolean"));
     }
 
     @Test
     public void methodReferenceWithExplicitTypeTest() {
         assertHover("""
-                int => string slice = "abc".<cursor>substring;
+                let slice: int => string = "abc".<cursor>substring;
                 """,
                 9,
-                List.of("string string.substring(int beginIndex)"));
+                List.of("string.substring(beginIndex: int): string"));
     }
 
     @Test
     public void inferredFunctionReferenceTest() {
         assertHover("""
-                int twice(int value) => value * 2;
+                function twice(value: int): int = value * 2;
                 let transform = <cursor>twice;
                 """,
                 5,
-                List.of("(function) int twice(int value)"));
+                List.of("(function) twice(value: int): int"));
     }
 
     @Test
@@ -194,7 +194,7 @@ public class HoverTests extends ComparatorTest {
                 """,
                 7,
                 List.of(
-                        "boolean string.matches(string regex)",
+                        "string.matches(regex: string): boolean",
                         "Returns true if string instance matches specified regex.\n" +
                         "For more documentation check https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html\n"));
     }
@@ -202,26 +202,26 @@ public class HoverTests extends ComparatorTest {
     @Test
     public void fieldPropertyDocumentationTest() {
         assertHover("""
-                TestType value;
+                let value: TestType;
                 value.<cursor>field;
                 """,
                 TestType.class,
                 5,
                 List.of(
-                        "(property) int TestType.field",
+                        "(property) TestType.field: int",
                         "Field description."));
     }
 
     @Test
     public void getterPropertyDocumentationTest() {
         assertHover("""
-                TestType value;
+                let value: TestType;
                 value.<cursor>property;
                 """,
                 TestType.class,
                 8,
                 List.of(
-                        "(property) int TestType.property",
+                        "(property) TestType.property: int",
                         "Getter description."));
     }
 
@@ -229,89 +229,89 @@ public class HoverTests extends ComparatorTest {
     public void extensionTest1() {
         assertHover("""
                 extension(int) {
-                    int next() => <cursor>this + 1;
+                    next(): int = <cursor>this + 1;
                 }
                 """,
                 4,
-                List.of("int this"));
+                List.of("this: int"));
     }
 
     @Test
     public void extensionTest2() {
         assertHover("""
                 extension(int) {
-                    int next() => this + 1;
+                    next(): int = this + 1;
                 }
                 
                 (0).<cursor>next();
                 """,
                 4,
-                List.of("(extension) int int.next()"));
+                List.of("(extension) int.next(): int"));
     }
 
     @Test
     public void baseKeywordInvalidExpressionTest() {
         assertHover("""
                 class ClassA {
-                    void method() {}
+                    method(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         <cursor>base.
                     }
                 }
                 """,
                 4,
-                List.of("ClassA base"));
+                List.of("base: ClassA"));
     }
 
     @Test
     public void baseKeywordValidExpressionTest() {
         assertHover("""
                 class ClassA {
-                    void method() {}
+                    method(): void {}
                 }
                 class ClassB : ClassA {
-                    void method2() {
+                    method2(): void {
                         <cursor>base.method();
                     }
                 }
                 """,
                 4,
-                List.of("ClassA base"));
+                List.of("base: ClassA"));
     }
 
     @Test
     public void classInitializerTest1() {
         assertHover("""
                 class ClassA {
-                    constructor(int x) {}
+                    constructor(x: int) {}
                 }
                 class ClassB : ClassA {
-                    constructor(int a, int b) : <cursor>base(a + b) {}
+                    constructor(a: int, b: int) : <cursor>base(a + b) {}
                 }
                 """,
                 4,
-                List.of("constructor ClassA(int x)"));
+                List.of("constructor ClassA(x: int)"));
     }
 
     @Test
     public void classInitializerTest2() {
         assertHover("""
                 class ClassA {
-                    constructor(int x) {}
-                    constructor(int x, int y) : <cursor>this(x + y) {}
+                    constructor(x: int) {}
+                    constructor(x: int, y: int) : <cursor>this(x + y) {}
                 }
                 """,
                 4,
-                List.of("constructor ClassA(int x)"));
+                List.of("constructor ClassA(x: int)"));
     }
 
     @Test
     public void typeAliasTest1() {
         assertHover("""
                 typealias Int = int;
-                <cursor>Int i = 123;
+                let i: <cursor>Int = 123;
                 """,
                 3,
                 List.of("typealias Int = int"));
@@ -324,7 +324,7 @@ public class HoverTests extends ComparatorTest {
                 typealias Int2 = Int3;
                 typealias Int3 = Int4;
                 typealias Int4 = int;
-                <cursor>Int1 i = 123;
+                let i: <cursor>Int1 = 123;
                 """,
                 4,
                 List.of("typealias Int1 = int"));
@@ -337,7 +337,7 @@ public class HoverTests extends ComparatorTest {
                 if (new ArrayList().get(0) is string <cursor>str) {}
                 """,
                 3,
-                List.of("(local variable) string str"));
+                List.of("(local variable) str: string"));
     }
 
     private static void assertHover(String code, int length, List<String> expected) {

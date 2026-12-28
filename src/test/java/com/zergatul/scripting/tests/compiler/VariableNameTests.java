@@ -28,8 +28,8 @@ public class VariableNameTests {
     @Test
     public void functionVariableTest() {
         Runnable program = compile("""
-                void func() {
-                    string x = api.getNull();
+                function func(): void {
+                    let x: string = api.getNull();
                     x.substring(10);
                 }
                 
@@ -49,7 +49,7 @@ public class VariableNameTests {
     @Test
     public void functionParameterTest() {
         Runnable program = compile("""
-                void func(string abc) {
+                function func(abc: string): void {
                     abc.substring(10);
                 }
                 
@@ -69,14 +69,14 @@ public class VariableNameTests {
     @Test
     public void variableOverlayTest1() {
         Runnable program = compile("""
-                string getString(boolean isNull) => isNull ? api.getNull() : "";
+                function getString(isNull: boolean): string = isNull ? api.getNull() : "";
                 
                 {
-                    string str1 = getString(true);
+                    let str1: string = getString(true);
                     str1.substring(0);
                 }
                 {
-                    string str2 = getString(false);
+                    let str2: string = getString(false);
                     str2.substring(0);
                 }
                 """);
@@ -94,14 +94,14 @@ public class VariableNameTests {
     @Test
     public void variableOverlayTest2() {
         Runnable program = compile("""
-                string getString(boolean isNull) => isNull ? api.getNull() : "";
+                function getString(isNull: boolean): string = isNull ? api.getNull() : "";
                 
                 {
-                    string str1 = getString(false);
+                    let str1: string = getString(false);
                     str1.substring(0);
                 }
                 {
-                    string str2 = getString(true);
+                    let str2: string = getString(true);
                     str2.substring(0);
                 }
                 """);
@@ -177,7 +177,7 @@ public class VariableNameTests {
     @Test
     public void lambdaTest() {
         Runnable program = compile("""
-                void process(string => void func) => func(api.getNull());
+                function process(func: string => void): void = func(api.getNull());
                 
                 process(sss => sss.substring(10));
                 """);

@@ -47,7 +47,7 @@ public class HighlightingProvider {
             case BOOLEAN_LITERAL -> process((BoundBooleanLiteralExpressionNode) node);
             case BREAK_STATEMENT -> process((BoundBreakStatementNode) node);
             case CHAR_LITERAL -> process((BoundCharLiteralExpressionNode) node);
-            case CLASS_BINARY_OPERATION -> process((BoundClassBinaryOperationNode) node);
+            case CLASS_BINARY_OPERATION, CLASS_UNARY_OPERATION -> process((BoundClassOperatorOverloadNode) node);
             case CLASS_CONSTRUCTOR -> process((BoundClassConstructorNode) node);
             case CLASS_DECLARATION -> process((BoundClassNode) node);
             case CLASS_FIELD -> process((BoundClassFieldNode) node);
@@ -236,15 +236,16 @@ public class HighlightingProvider {
         process(node.syntaxNode.token);
     }
 
-    private void process(BoundClassBinaryOperationNode node) {
+    private void process(BoundClassOperatorOverloadNode node) {
         process(node.syntaxNode.keyword, SemanticTokenType.KEYWORD);
         process(node.syntaxNode.openBracket);
         process(node.syntaxNode.operator);
         process(node.syntaxNode.closeBracket);
-        process(node.returnTypeNode);
         process(node.parameters);
-        if (node.syntaxNode.arrow != null) {
-            process(node.syntaxNode.arrow);
+        process(node.syntaxNode.colon);
+        process(node.returnTypeNode);
+        if (node.syntaxNode.equal != null) {
+            process(node.syntaxNode.equal);
         }
         process(node.body);
     }
@@ -259,8 +260,8 @@ public class HighlightingProvider {
         if (node.syntaxNode.initializer != null) {
             process(node.initializer);
         }
-        if (node.syntaxNode.arrow != null) {
-            process(node.syntaxNode.arrow);
+        if (node.syntaxNode.equal != null) {
+            process(node.syntaxNode.equal);
         }
         process(node.body);
     }
@@ -281,18 +282,20 @@ public class HighlightingProvider {
 
     private void process(BoundClassFieldNode node) {
         process(node.syntaxNode.modifiers);
-        process(node.typeNode);
         process(node.name);
+        process(node.syntaxNode.colon);
+        process(node.typeNode);
         process(node.syntaxNode.semicolon);
     }
 
     private void process(BoundClassMethodNode node) {
         process(node.syntaxNode.modifiers);
-        process(node.typeNode);
         process(node.name);
         process(node.parameters);
-        if (node.syntaxNode.arrow != null) {
-            process(node.syntaxNode.arrow);
+        process(node.syntaxNode.colon);
+        process(node.typeNode);
+        if (node.syntaxNode.equal != null) {
+            process(node.syntaxNode.equal);
         }
         process(node.body);
     }
@@ -402,21 +405,23 @@ public class HighlightingProvider {
         process(node.syntaxNode.openBracket);
         process(node.syntaxNode.operator);
         process(node.syntaxNode.closeBracket);
-        process(node.returnTypeNode);
         process(node.parameters);
-        if (node.syntaxNode.arrow != null) {
-            process(node.syntaxNode.arrow);
+        process(node.syntaxNode.colon);
+        process(node.returnTypeNode);
+        if (node.syntaxNode.equal != null) {
+            process(node.syntaxNode.equal);
         }
         process(node.body);
     }
 
     private void process(BoundExtensionMethodNode node) {
         process(node.syntaxNode.modifiers);
-        process(node.typeNode);
         process(node.name);
         process(node.parameters);
-        if (node.syntaxNode.arrow != null) {
-            process(node.syntaxNode.arrow);
+        process(node.syntaxNode.colon);
+        process(node.typeNode);
+        if (node.syntaxNode.equal != null) {
+            process(node.syntaxNode.equal);
         }
         process(node.body);
     }
@@ -426,10 +431,11 @@ public class HighlightingProvider {
         process(node.syntaxNode.openBracket);
         process(node.syntaxNode.operator);
         process(node.syntaxNode.closeBracket);
-        process(node.returnTypeNode);
         process(node.parameters);
-        if (node.syntaxNode.arrow != null) {
-            process(node.syntaxNode.arrow);
+        process(node.syntaxNode.colon);
+        process(node.returnTypeNode);
+        if (node.syntaxNode.equal != null) {
+            process(node.syntaxNode.equal);
         }
         process(node.body);
     }
@@ -441,8 +447,12 @@ public class HighlightingProvider {
     private void process(BoundForEachLoopStatementNode node) {
         process(node.syntaxNode.keyword);
         process(node.syntaxNode.openParen);
-        process(node.typeNode);
+        process(node.syntaxNode.let);
         process(node.name);
+        if (node.syntaxNode.colon != null) {
+            process(node.syntaxNode.colon);
+            process(node.typeNode);
+        }
         process(node.syntaxNode.in);
         process(node.iterable);
         process(node.syntaxNode.closeParen);
@@ -473,11 +483,13 @@ public class HighlightingProvider {
 
     private void process(BoundFunctionDeclarationNode node) {
         process(node.syntaxNode.modifiers);
-        process(node.returnType);
+        process(node.syntaxNode.keyword);
         process(node.name);
         process(node.parameters);
-        if (node.syntaxNode.arrow != null) {
-            process(node.syntaxNode.arrow);
+        process(node.syntaxNode.colon);
+        process(node.returnType);
+        if (node.syntaxNode.equal != null) {
+            process(node.syntaxNode.equal);
         }
         process(node.body);
     }
@@ -690,10 +702,11 @@ public class HighlightingProvider {
     }
 
     private void process(BoundParameterNode node) {
-        if (node.getTypeNode() != null) {
+        process(node.getName());
+        if (node.syntaxNode != null) {
+            process(node.syntaxNode.colon);
             process(node.getTypeNode());
         }
-        process(node.getName());
     }
 
     private void process(BoundParameterListNode node) {
@@ -766,8 +779,9 @@ public class HighlightingProvider {
 
     private void process(BoundStaticVariableNode node) {
         process(node.syntaxNode.keyword);
-        process(node.type);
         process(node.name);
+        process(node.syntaxNode.colon);
+        process(node.type);
         if (node.syntaxNode.equal != null) {
             process(node.syntaxNode.equal);
         }
@@ -858,8 +872,12 @@ public class HighlightingProvider {
     }
 
     private void process(BoundVariableDeclarationNode node) {
-        process(node.type);
+        process(node.syntaxNode.keyword);
         process(node.name);
+        if (node.syntaxNode.colon != null) {
+            process(node.syntaxNode.colon);
+            process(node.type);
+        }
         if (node.syntaxNode.equal != null) {
             process(node.syntaxNode.equal);
         }
@@ -940,7 +958,7 @@ public class HighlightingProvider {
                      EXCLAMATION_EQUAL, QUESTION, EQUAL_GREATER, QUESTION_QUESTION,
                      QUESTION_QUESTION_EQUAL -> SemanticTokenType.OPERATOR;
                 case BOOLEAN, INT8, INT16, INT, INT32, INT64, LONG, CHAR, FLOAT32, FLOAT, FLOAT64, STRING, IF, ELSE, BREAK,
-                     CONTINUE, WHILE, FOR, FOREACH, FALSE, TRUE, IN, NEW, REF, RETURN, STATIC, VOID, ASYNC, AWAIT, LET, IS,
+                     CONTINUE, WHILE, FOR, FOREACH, FALSE, TRUE, IN, NEW, REF, RETURN, STATIC, FUNCTION, VOID, ASYNC, AWAIT, LET, IS,
                      AS, META_UNKNOWN, META_CAST, META_TYPE, META_TYPE_OF, CLASS, CONSTRUCTOR, THIS, EXTENSION, ABSTRACT,
                      VIRTUAL, OVERRIDE, PUBLIC, PROTECTED, PRIVATE, BASE, TYPEALIAS, NULL, TRY, CATCH, FINALLY, THROW -> SemanticTokenType.KEYWORD;
                 case INTEGER_LITERAL, INTEGER64_LITERAL, FLOAT_LITERAL, INVALID_NUMBER -> SemanticTokenType.NUMBER;

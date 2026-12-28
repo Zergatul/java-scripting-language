@@ -38,7 +38,7 @@ public class ClassTests extends ComparatorTest {
         String code = """
                 class Class{}
                 
-                Class x = new Class();
+                let x: Class = new Class();
                 stringStorage.add(#typeof(x).name);
                 """;
 
@@ -51,7 +51,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void functionTest() {
         String code = """
-                Class func(Class c) { return c; }
+                function func(c: Class): Class { return c; }
                 class Class {}
                 
                 stringStorage.add(#typeof(func(new Class())).name);
@@ -66,7 +66,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void staticVariableTest() {
         String code = """
-                static Class cc = new Class();
+                static cc: Class = new Class();
                 class Class {}
                 
                 stringStorage.add(#typeof(cc).name);
@@ -84,7 +84,7 @@ public class ClassTests extends ComparatorTest {
                 class Class {}
                 class Class {}
                 
-                Class c = new Class();
+                let c: Class = new Class();
                 """;
 
         comparator.assertEquals(List.of(
@@ -96,10 +96,10 @@ public class ClassTests extends ComparatorTest {
     public void fieldTest() {
         String code = """
                 class Class {
-                    int x;
+                    x: int;
                 }
                 
-                Class c = new Class();
+                let c: Class = new Class();
                 c.x = 123;
                 c.x++;
                 c.x += 2;
@@ -116,22 +116,22 @@ public class ClassTests extends ComparatorTest {
     public void memberVisibilityTest() throws Exception {
         String code = """
                 class Class {
-                    int defaultField;
-                    public int publicField;
-                    protected int protectedField;
-                    private int privateField;
+                    defaultField: int;
+                    public publicField: int;
+                    protected protectedField: int;
+                    private privateField: int;
 
                     public constructor() : this(7) {}
-                    private constructor(int value) {
+                    private constructor(value: int) {
                         privateField = value;
                     }
 
-                    int defaultMethod() => defaultField;
-                    public int publicMethod() => publicField;
-                    protected int protectedMethod() => protectedField;
-                    private int privateMethod() => privateField;
+                    defaultMethod(): int = defaultField;
+                    public publicMethod(): int = publicField;
+                    protected protectedMethod(): int = protectedField;
+                    private privateMethod(): int = privateField;
 
-                    public int callPrivate(Class other) => other.privateField + other.privateMethod();
+                    public callPrivate(other: Class): int = other.privateField + other.privateMethod();
                 }
 
                 let instance = new Class();
@@ -165,13 +165,13 @@ public class ClassTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
-                    private int field;
+                    private field: int;
 
-                    private void add(int value) {
+                    private add(value: int): void {
                         field += value;
                     }
 
-                    public void execute() {
+                    public execute(): void {
                         let self = this;
                         new Run().once(() => {
                             self.field = 100;
@@ -196,17 +196,17 @@ public class ClassTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
-                    private int value;
+                    private value: int;
 
                     public constructor() : this(0) {}
 
-                    private constructor(int value) {
+                    private constructor(value: int) {
                         this.value = value;
                     }
 
-                    private int getValue() => value;
+                    private getValue(): int = value;
 
-                    public void execute() {
+                    public execute(): void {
                         new Run().once(() => {
                             let instance = new Class(53);
                             intStorage.add(instance.getValue());
@@ -229,17 +229,17 @@ public class ClassTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
-                    private int value;
+                    private value: int;
 
-                    private void add(int delta) {
+                    private add(delta: int): void {
                         value += delta;
                     }
 
-                    public void execute() {
+                    public execute(): void {
                         let self = this;
-                        int outer = 7;
+                        let outer: int = 7;
                         new Run().once(() => {
-                            int inner = 11;
+                            let inner: int = 11;
                             new Run().once(() => {
                                 self.add(outer + inner);
                                 intStorage.add(self.value);
@@ -263,16 +263,16 @@ public class ClassTests extends ComparatorTest {
                 typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
-                    private int value;
+                    private value: int;
 
-                    public Run createHandler() {
+                    public createHandler(): Run {
                         let run = new Run();
                         let self = this;
                         run.onInteger(delta => self.value += delta);
                         return run;
                     }
 
-                    public int getValue() => value;
+                    public getValue(): int = value;
                 }
 
                 let instance = new Class();
@@ -291,7 +291,7 @@ public class ClassTests extends ComparatorTest {
     public void privateMemberCannotBeAccessedOutsideClassTest() {
         String code = """
                 class Class {
-                    private int value;
+                    private value: int;
                 }
 
                 new Class().⟦value⟧ = 1;
@@ -310,7 +310,7 @@ public class ClassTests extends ComparatorTest {
     public void protectedMemberCannotBeAccessedOutsideClassTest() {
         String code = """
                 class Class {
-                    protected void method() {}
+                    protected method(): void {}
                 }
 
                 new Class().⟦method⟧();
@@ -348,7 +348,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void visibilityModifierOnFunctionTest() {
         String code = """
-                ⟦private⟧ void function() {}
+                ⟦private⟧ function test(): void {}
                 """;
 
         comparator.assertDiagnostics(ApiRoot.class, code, "⟦⟧", BinderErrors.VisibilityModifierNotAllowed);
@@ -358,7 +358,7 @@ public class ClassTests extends ComparatorTest {
     public void visibilityModifierOnExtensionMethodTest() {
         String code = """
                 extension(int) {
-                    ⟦protected⟧ void method() {}
+                    ⟦protected⟧ method(): void {}
                 }
                 """;
 
@@ -369,7 +369,7 @@ public class ClassTests extends ComparatorTest {
     public void privateVirtualMethodTest() {
         String code = """
                 class Class {
-                    ⟦private⟧ virtual void method() {}
+                    ⟦private⟧ virtual method(): void {}
                 }
                 """;
 
@@ -380,7 +380,7 @@ public class ClassTests extends ComparatorTest {
     public void conflictingVisibilityModifiersTest() {
         String code = """
                 class Class {
-                    public ⟦private⟧ int value;
+                    public ⟦private⟧ value: int;
                 }
                 """;
 
@@ -402,10 +402,10 @@ public class ClassTests extends ComparatorTest {
     public void selfReferenceTest() {
         String code = """
                 class ListItem {
-                    ListItem next;
+                    next: ListItem;
                 }
                 
-                int len(ListItem item) {
+                function len(item: ListItem): int {
                     if (item.next is ListItem) {
                         return len(item.next) + 1;
                     } else {
@@ -438,13 +438,13 @@ public class ClassTests extends ComparatorTest {
     public void fieldRedefineTest() {
         String code = """
                 class Item {
-                    int val;
-                    int val;
+                    val: int;
+                    val: int;
                 }
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.MemberAlreadyDeclared, new SingleLineTextRange(3, 9, 34, 3), "val")),
+                new DiagnosticMessage(BinderErrors.MemberAlreadyDeclared, new SingleLineTextRange(3, 5, 31, 3), "val")),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -467,10 +467,10 @@ public class ClassTests extends ComparatorTest {
     public void constructorTest1() {
         String code = """
                 class Class {
-                    constructor(int x) {
+                    constructor(x: int) {
                         this.x = x;
                     }
-                    int x;
+                    x: int;
                 }
                 
                 let c = new Class(10);
@@ -487,14 +487,14 @@ public class ClassTests extends ComparatorTest {
     public void constructorTest2() {
         String code = """
                 class Class {
-                    constructor(boolean b, int x) {
+                    constructor(b: boolean, x: int) {
                         if (b) {
                             this.x = x + x;
                         } else {
                             this.x = x * x;
                         }
                     }
-                    int x;
+                    x: int;
                 }
                 
                 let c1 = new Class(false, 10);
@@ -512,8 +512,8 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void constructorTest3() {
         String code = """
-                int sum(TreeEntry entry) {
-                    int total = entry.value;
+                function sum(entry: TreeEntry): int {
+                    let total: int = entry.value;
                     if (entry.left is TreeEntry) {
                         total += entry.left.value;
                     }
@@ -524,17 +524,17 @@ public class ClassTests extends ComparatorTest {
                 }
                 
                 class TreeEntry {
-                    constructor(int value) {
+                    constructor(value: int) {
                         this.value = value;
                     }
-                    constructor(TreeEntry left, TreeEntry right, int value) {
+                    constructor(left: TreeEntry, right: TreeEntry, value: int) {
                         this.left = left;
                         this.right = right;
                         this.value = value;
                     }
-                    TreeEntry left;
-                    TreeEntry right;
-                    int value;
+                    left: TreeEntry;
+                    right: TreeEntry;
+                    value: int;
                 }
                 
                 let tree = new TreeEntry(
@@ -554,14 +554,14 @@ public class ClassTests extends ComparatorTest {
     public void constructorTest4() {
         String code = """
                 class Fib {
-                    constructor(int value) {
+                    constructor(value: int) {
                         if (value <= 2) {
                             this.value = 1;
                         } else {
                             this.value = new Fib(value - 1).value + new Fib(value - 2).value;
                         }
                     }
-                    int value;
+                    value: int;
                 }
                 
                 intStorage.add(new Fib(8).value);
@@ -577,13 +577,13 @@ public class ClassTests extends ComparatorTest {
     public void constructorRedefineTest() {
         String code = """
                 class Test {
-                    constructor(Test s1, Test s2) {}
-                    constructor(Test t1, Test t2) {}
+                    constructor(s1: Test, s2: Test) {}
+                    constructor(t1: Test, t2: Test) {}
                 }
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.ConstructorAlreadyDeclared, new SingleLineTextRange(3, 5, 54, 11))),
+                new DiagnosticMessage(BinderErrors.ConstructorAlreadyDeclared, new SingleLineTextRange(3, 5, 56, 11))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -591,7 +591,7 @@ public class ClassTests extends ComparatorTest {
     public void methodTest1() {
         String code = """
                 class Class {
-                    void add(int x) {
+                    add(x: int): void {
                         intStorage.add(x);
                     }
                 }
@@ -612,16 +612,16 @@ public class ClassTests extends ComparatorTest {
     public void methodTest2() {
         String code = """
                 class Class {
-                    void add(int x) {
+                    add(x: int): void {
                         intStorage.add(x);
                     }
-                    void add(int x, int y) {
+                    add(x: int, y: int): void {
                         intStorage.add(x + y);
                     }
-                    void add(int x, int y, int z) {
+                    add(x: int, y: int, z: int): void {
                         intStorage.add(x + y + z);
                     }
-                    void add(string s) {
+                    add(s: string): void {
                         stringStorage.add(s);
                     }
                 }
@@ -644,7 +644,7 @@ public class ClassTests extends ComparatorTest {
     public void methodTest3() {
         String code = """
                 class Class {
-                    int inc(int x) {
+                    inc(x: int): int {
                         return x + 1;
                     }
                 }
@@ -662,13 +662,13 @@ public class ClassTests extends ComparatorTest {
     public void methodTest4() {
         String code = """
                 class Class {
-                    int factorial1(int x) {
+                    factorial1(x: int): int {
                         return x > 1 ? x * this.factorial2(x - 1) : 1;
                     }
-                    int factorial2(int x) {
+                    factorial2(x: int): int {
                         return x > 1 ? x * this.factorial3(x - 1) : 1;
                     }
-                    int factorial3(int x) {
+                    factorial3(x: int): int {
                         return x > 1 ? x * this.factorial1(x - 1) : 1;
                     }
                 }
@@ -686,7 +686,7 @@ public class ClassTests extends ComparatorTest {
     public void methodTest5() {
         String code = """
                 class Calculator {
-                    int factorial(int x) {
+                    factorial(x: int): int {
                         let c1 = new Class1();
                         let c2 = new Class2();
                         if (x % 2 == 0) {
@@ -697,12 +697,12 @@ public class ClassTests extends ComparatorTest {
                     }
                 }
                 class Class1 {
-                    int factorial(int x, Class2 c) {
+                    factorial(x: int, c: Class2): int {
                         return x > 1 ? x * c.factorial(x - 1, this) : 1;
                     }
                 }
                 class Class2 {
-                    int factorial(int x, Class1 c) {
+                    factorial(x: int, c: Class1): int {
                         return x > 1 ? x * c.factorial(x - 1, this) : 1;
                     }
                 }
@@ -720,13 +720,13 @@ public class ClassTests extends ComparatorTest {
     public void methodRedefineTest() {
         String code = """
                 class Test {
-                    void method(int x, Test t) {}
-                    int method(int a, Test b) { return 0; }
+                    method(x: int, t: Test): void {}
+                    method(a: int, b: Test): int { return 0; }
                 }
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.MethodAlreadyDeclared, new SingleLineTextRange(3, 9, 55, 6))),
+                new DiagnosticMessage(BinderErrors.MethodAlreadyDeclared, new SingleLineTextRange(3, 5, 54, 6))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -734,7 +734,7 @@ public class ClassTests extends ComparatorTest {
     public void methodReturnPathTest() {
         String code = """
                 class Class {
-                    int inc(int x) {
+                    inc(x: int): int {
                         if (x > 0) {
                             return x + 1;
                         }
@@ -745,7 +745,7 @@ public class ClassTests extends ComparatorTest {
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new MultiLineTextRange(2, 20, 6, 6, 33, 64))),
+                new DiagnosticMessage(BinderErrors.NotAllPathReturnValue, new MultiLineTextRange(2, 22, 6, 6, 35, 64))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -768,14 +768,14 @@ public class ClassTests extends ComparatorTest {
     public void awaitInMethodTest() {
         String code = """
                 class Class {
-                    void method() {
+                    method(): void {
                         await futures.create();
                     }
                 }
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.AwaitInNonAsyncContext, new SingleLineTextRange(3, 9, 42, 5))),
+                new DiagnosticMessage(BinderErrors.AwaitInNonAsyncContext, new SingleLineTextRange(3, 9, 43, 5))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -783,7 +783,7 @@ public class ClassTests extends ComparatorTest {
     public void asyncMethodTest1() {
         String code = """
                 class Class {
-                    async int sum2() {
+                    async sum2(): int {
                         return await futures.createInt() + await futures.createInt();
                     }
                 }
@@ -807,9 +807,9 @@ public class ClassTests extends ComparatorTest {
     public void asyncMethodTest2() {
         String code = """
                 class Class {
-                    int f1;
-                    int f2;
-                    async int calc(int p1, int p2) {
+                    f1: int;
+                    f2: int;
+                    async calc(p1: int, p2: int): int {
                         let m1 = await futures.createInt();
                         let a1 = p1 * this.f1 * m1;
                         let m2 = await futures.createInt();
@@ -840,8 +840,8 @@ public class ClassTests extends ComparatorTest {
     public void arrowConstructorTest() {
         String code = """
             class Class {
-                constructor(int x) => this.x = x;
-                int x;
+                constructor(x: int) = this.x = x;
+                x: int;
             }
             
             let c = new Class(12);
@@ -858,7 +858,7 @@ public class ClassTests extends ComparatorTest {
     public void constructorInvalidArgumentsTest() {
         String code = """
             class Class {
-                constructor(int x) {}
+                constructor(x: int) {}
             }
 
             let c = new Class⟦("text")⟧;
@@ -866,7 +866,7 @@ public class ClassTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                constructor Class(int x)""";
+                constructor Class(x: int)""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -880,9 +880,9 @@ public class ClassTests extends ComparatorTest {
     public void arrowMethodVoidTest() {
         String code = """
             class Class {
-                int x;
-                constructor(int x) => this.x = x;
-                void inc() => this.x++;
+                x: int;
+                constructor(x: int) = this.x = x;
+                inc(): void = this.x++;
             }
             
             let c = new Class(12);
@@ -900,9 +900,9 @@ public class ClassTests extends ComparatorTest {
     public void arrowMethodReturnTest() {
         String code = """
             class Class {
-                int x;
-                constructor(int x) => this.x = x;
-                int sqr() => this.x * this.x;
+                x: int;
+                constructor(x: int) = this.x = x;
+                sqr(): int = this.x * this.x;
             }
             
             let c = new Class(12);
@@ -919,17 +919,17 @@ public class ClassTests extends ComparatorTest {
     public void noThisAccessTest() {
         String code = """
             class Class {
-                int x;
-                constructor(int value) => x = value;
-                int sqr() => x * x;
-                void inc() => x++;
-                int cubic() => sqr() * x;
-                int overload() => x + 2;
-                int overload(int y) => x + y;
-                int overload(int y, int z) => x * y + z;
-                () => int func1() => overload;
-                int => int func2() => overload;
-                (int, int) => int func3() => overload;
+                x: int;
+                constructor(value: int) = x = value;
+                sqr(): int = x * x;
+                inc(): void = x++;
+                cubic(): int = sqr() * x;
+                overload(): int = x + 2;
+                overload(y: int): int = x + y;
+                overload(y: int, z: int): int = x * y + z;
+                func1(): () => int = overload;
+                func2(): int => int = overload;
+                func3(): (int, int) => int = overload;
             }
             
             let c = new Class(12);
@@ -956,9 +956,9 @@ public class ClassTests extends ComparatorTest {
     public void captureVariablesConstructorTest() {
         String code = """
             class Class {
-                int => int func;
-                constructor(int factor) {
-                    int add = 8;
+                func: int => int;
+                constructor(factor: int) {
+                    let add: int = 8;
                     func = x => x * factor + add;
                 }
             }
@@ -977,9 +977,9 @@ public class ClassTests extends ComparatorTest {
     public void captureVariablesMethodTest() {
         String code = """
             class Class {
-                int => int func;
-                void create(int factor) {
-                    int add = 8;
+                func: int => int;
+                create(factor: int): void {
+                    let add: int = 8;
                     func = x => x * factor + add;
                 }
             }
@@ -999,7 +999,7 @@ public class ClassTests extends ComparatorTest {
     public void defaultValueTest() {
         String code = """
                 class Class {}
-                Class c;
+                let c: Class;
                 objectStorage.add(c);
                 """;
 

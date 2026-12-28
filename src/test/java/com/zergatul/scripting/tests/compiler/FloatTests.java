@@ -23,7 +23,7 @@ public class FloatTests {
     @Test
     public void initialValueTest() {
         String code = """
-                float f;
+                let f: float;
                 floatStorage.add(f);
                 """;
 
@@ -38,7 +38,7 @@ public class FloatTests {
     @Test
     public void initExpressionTest() {
         String code = """
-                float f = 1.5 + 5.5;
+                let f: float = 1.5 + 5.5;
                 floatStorage.add(f);
                 """;
 
@@ -149,7 +149,7 @@ public class FloatTests {
     @Test
     public void minusTest() {
         String code = """
-                float f = -123;
+                let f: float = -123;
                 floatStorage.add(- -f);
                 """;
 
@@ -236,7 +236,7 @@ public class FloatTests {
     @Test
     public void toStringTest() {
         String code = """
-                float x = 100.25;
+                let x: float = 100.25;
                 stringStorage.add(x.toString());
                 stringStorage.add((10.125).toString());
                 
@@ -254,7 +254,7 @@ public class FloatTests {
     @Test
     public void tryParseTest() {
         String code = """
-                float x;
+                let x: float;
                 boolStorage.add(float.tryParse("0.75", ref x));
                 floatStorage.add(x);
                 
@@ -276,9 +276,9 @@ public class FloatTests {
     @Test
     public void leftAssociativityTest() {
         String code = """
-                int x1 = 25;
-                int x2 = 200;
-                float percents = 100.0 * x1 / x2;
+                let x1: int = 25;
+                let x2: int = 200;
+                let percents: float = 100.0 * x1 / x2;
                 floatStorage.add(percents);
                 """;
 

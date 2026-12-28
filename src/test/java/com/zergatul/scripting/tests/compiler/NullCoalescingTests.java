@@ -30,8 +30,8 @@ public class NullCoalescingTests extends ComparatorTest {
     @Test
     public void basicTest() {
         String code = """
-                string getStr1() => null;
-                string getStr2() => "y";
+                function getStr1(): string = null;
+                function getStr2(): string = "y";
                 
                 stringStorage.add(getStr1() ?? "x");
                 stringStorage.add(getStr2() ?? "x");
@@ -48,7 +48,7 @@ public class NullCoalescingTests extends ComparatorTest {
         String code = """
                 typealias RuntimeException = Java::java.lang.RuntimeException;
                 
-                string getStr() => null;
+                function getStr(): string = null;
                 
                 stringStorage.add(getStr() ?? throw new RuntimeException());
                 """;
@@ -64,9 +64,9 @@ public class NullCoalescingTests extends ComparatorTest {
                 class Dog : Animal {}
                 class Cat : Animal {}
                 
-                Dog dog = null;
-                Cat cat = null;
-                Animal animal = new Animal();
+                let dog: Dog = null;
+                let cat: Cat = null;
+                let animal: Animal = new Animal();
                 boolStorage.add((dog ?? cat ?? animal) is not null);
                 """;
 
@@ -83,9 +83,9 @@ public class NullCoalescingTests extends ComparatorTest {
                 class Dog : Animal {}
                 class Cat : Animal {}
                 
-                Dog dog = null;
-                Cat cat = new Cat();
-                Animal animal = null;
+                let dog: Dog = null;
+                let cat: Cat = new Cat();
+                let animal: Animal = null;
                 boolStorage.add((animal ?? dog ?? cat) is not null);
                 """;
 
@@ -93,7 +93,7 @@ public class NullCoalescingTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.BinaryOperatorNotDefined,
-                                new SingleLineTextRange(8, 28, 147, 10),
+                                new SingleLineTextRange(8, 28, 162, 10),
                                 "??", "Dog", "Cat")),
                 getDiagnostics(ApiRoot.class, code));
     }
@@ -101,7 +101,7 @@ public class NullCoalescingTests extends ComparatorTest {
     @Test
     public void augmentedAssignmentTest1() {
         String code = """
-                string str = null;
+                let str: string = null;
                 str ??= "none";
                 stringStorage.add(str);
                 str ??= "x";
@@ -117,7 +117,7 @@ public class NullCoalescingTests extends ComparatorTest {
     @Test
     public void augmentedAssignmentTest2() {
         String code = """
-                string str = null;
+                let str: string = null;
                 str ??= throw new Java::java.lang.RuntimeException();
                 """;
 

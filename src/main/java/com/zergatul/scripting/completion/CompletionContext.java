@@ -269,21 +269,6 @@ public class CompletionContext {
                     // meaning it can also be unit node
                     return statement.isOpen();
                 }
-                case CUSTOM_TYPE, DECLARED_CLASS_TYPE, ALIASED_TYPE, LET_TYPE, INVALID_TYPE -> {
-                    SearchEntry parent = current.parent;
-                    if (parent.node.getNodeType() != BoundNodeType.VARIABLE_DECLARATION) {
-                        return false;
-                    }
-
-                    SearchEntry grandParent = parent.parent;
-                    if (grandParent.node.getNodeType() != BoundNodeType.STATEMENTS_LIST) {
-                        return false;
-                    }
-
-                    BoundStatementsListNode statements = (BoundStatementsListNode) grandParent.node;
-                    BoundVariableDeclarationNode declaration = (BoundVariableDeclarationNode) parent.node;
-                    return statements.statements.getFirst() == declaration;
-                }
                 default -> {
                     return false;
                 }
@@ -411,10 +396,15 @@ public class CompletionContext {
 
         return switch (entry.node.getNodeType()) {
 
+            case FUNCTION_DECLARATION -> {
+                BoundFunctionDeclarationNode function = (BoundFunctionDeclarationNode) entry.node;
+                yield function.syntaxNode.equal != null && function.syntaxNode.equal.getRange().isBefore(line, column);
+            }
+
             case CLASS_METHOD -> {
                 BoundClassMethodNode methodNode = (BoundClassMethodNode) entry.node;
-                if (methodNode.syntaxNode.arrow != null) {
-                    yield methodNode.syntaxNode.arrow.getRange().isBefore(line, column);
+                if (methodNode.syntaxNode.equal != null) {
+                    yield methodNode.syntaxNode.equal.getRange().isBefore(line, column);
                 } else {
                     yield false;
                 }
@@ -422,8 +412,8 @@ public class CompletionContext {
 
             case CLASS_UNARY_OPERATION -> {
                 BoundClassUnaryOperationNode operationNode = (BoundClassUnaryOperationNode) entry.node;
-                if (operationNode.syntaxNode.arrow != null) {
-                    yield operationNode.syntaxNode.arrow.getRange().isBefore(line, column);
+                if (operationNode.syntaxNode.equal != null) {
+                    yield operationNode.syntaxNode.equal.getRange().isBefore(line, column);
                 } else {
                     yield false;
                 }
@@ -431,8 +421,8 @@ public class CompletionContext {
 
             case CLASS_BINARY_OPERATION -> {
                 BoundClassBinaryOperationNode operationNode = (BoundClassBinaryOperationNode) entry.node;
-                if (operationNode.syntaxNode.arrow != null) {
-                    yield operationNode.syntaxNode.arrow.getRange().isBefore(line, column);
+                if (operationNode.syntaxNode.equal != null) {
+                    yield operationNode.syntaxNode.equal.getRange().isBefore(line, column);
                 } else {
                     yield false;
                 }
@@ -440,8 +430,8 @@ public class CompletionContext {
 
             case EXTENSION_METHOD -> {
                 BoundExtensionMethodNode methodNode = (BoundExtensionMethodNode) entry.node;
-                if (methodNode.syntaxNode.arrow != null) {
-                    yield methodNode.syntaxNode.arrow.getRange().isBefore(line, column);
+                if (methodNode.syntaxNode.equal != null) {
+                    yield methodNode.syntaxNode.equal.getRange().isBefore(line, column);
                 } else {
                     yield false;
                 }
@@ -449,8 +439,8 @@ public class CompletionContext {
 
             case EXTENSION_UNARY_OPERATION -> {
                 BoundExtensionUnaryOperationNode operationNode = (BoundExtensionUnaryOperationNode) entry.node;
-                if (operationNode.syntaxNode.arrow != null) {
-                    yield operationNode.syntaxNode.arrow.getRange().isBefore(line, column);
+                if (operationNode.syntaxNode.equal != null) {
+                    yield operationNode.syntaxNode.equal.getRange().isBefore(line, column);
                 } else {
                     yield false;
                 }
@@ -458,8 +448,8 @@ public class CompletionContext {
 
             case EXTENSION_BINARY_OPERATION -> {
                 BoundExtensionBinaryOperationNode operationNode = (BoundExtensionBinaryOperationNode) entry.node;
-                if (operationNode.syntaxNode.arrow != null) {
-                    yield operationNode.syntaxNode.arrow.getRange().isBefore(line, column);
+                if (operationNode.syntaxNode.equal != null) {
+                    yield operationNode.syntaxNode.equal.getRange().isBefore(line, column);
                 } else {
                     yield false;
                 }
@@ -522,7 +512,8 @@ public class CompletionContext {
                         BoundVariableDeclarationNode declarationNode = (BoundVariableDeclarationNode) entry.parent.node;
                         yield declarationNode.name != entry.node;
                     }
-                    case PARAMETER -> false;
+                    case PARAMETER, CLASS_FIELD, FUNCTION_DECLARATION, CLASS_METHOD, EXTENSION_METHOD -> false;
+                    case STATIC_VARIABLE -> ((BoundStaticVariableNode) entry.parent.node).name != entry.node;
                     default -> true;
                 };
             }
@@ -547,30 +538,45 @@ public class CompletionContext {
         return switch (entry.node.getNodeType()) {
             case EXTENSION_DECLARATION -> {
                 BoundExtensionNode extension = (BoundExtensionNode) entry.node;
-                if (TextRange.isBetween(line, column, extension.syntaxNode.openParen, extension.syntaxNode.closeParen)) {
-                    yield true;
-                }
-                yield TextRange.isBetween(line, column, extension.syntaxNode.openBrace, extension.syntaxNode.closeBrace);
+                yield TextRange.isBetween2(line, column, extension.syntaxNode.openParen, extension.syntaxNode.closeParen);
             }
 
             case STATIC_VARIABLE -> {
                 BoundStaticVariableNode variable = (BoundStaticVariableNode) entry.node;
-                if (variable.type.isMissing()) {
-                    yield variable.syntaxNode.keyword.getRange().isBefore(line, column);
-                } else {
-                    yield false;
-                }
+                yield atAnnotation(variable.syntaxNode.colon, variable.type);
             }
 
-            case FUNCTION_DECLARATION -> {
-                BoundFunctionDeclarationNode functionNode = (BoundFunctionDeclarationNode) entry.node;
-                if (functionNode.syntaxNode.modifiers.getRange().isBefore(line, column)) {
-                    if (functionNode.returnType.isMissing() || functionNode.returnType.getRange().getEnd().isAfter(line, column)) {
-                        yield true;
-                    }
-                }
-                yield false;
+            case VARIABLE_DECLARATION -> {
+                BoundVariableDeclarationNode variable = (BoundVariableDeclarationNode) entry.node;
+                yield atAnnotation(variable.syntaxNode.colon, variable.type);
             }
+
+            case FOREACH_LOOP_STATEMENT -> {
+                BoundForEachLoopStatementNode loop = (BoundForEachLoopStatementNode) entry.node;
+                yield atAnnotation(loop.syntaxNode.colon, loop.typeNode) || canStatement();
+            }
+
+            case PARAMETER -> {
+                BoundParameterNode parameter = (BoundParameterNode) entry.node;
+                yield parameter.syntaxNode != null && atAnnotation(parameter.syntaxNode.colon, parameter.getTypeNode());
+            }
+
+            case CLASS_FIELD -> {
+                BoundClassFieldNode field = (BoundClassFieldNode) entry.node;
+                yield atAnnotation(field.syntaxNode.colon, field.typeNode);
+            }
+
+            case CLASS_BINARY_OPERATION, CLASS_UNARY_OPERATION -> {
+                BoundClassOperatorOverloadNode operation = (BoundClassOperatorOverloadNode) entry.node;
+                yield atAnnotation(operation.syntaxNode.colon, operation.returnTypeNode);
+            }
+
+            case EXTENSION_BINARY_OPERATION, EXTENSION_UNARY_OPERATION -> {
+                BoundExtensionOperatorOverloadNode operation = (BoundExtensionOperatorOverloadNode) entry.node;
+                yield atAnnotation(operation.syntaxNode.colon, operation.returnTypeNode);
+            }
+
+            case FUNCTION_DECLARATION, CLASS_METHOD, EXTENSION_METHOD -> canVoid();
 
             case META_CAST_EXPRESSION -> {
                 BoundMetaCastExpressionNode meta = (BoundMetaCastExpressionNode) entry.node;
@@ -582,36 +588,9 @@ public class CompletionContext {
                 yield TextRange.isBetween(line, column, meta.syntaxNode.openParen, meta.syntaxNode.closeParen);
             }
 
-            case PARAMETER_LIST -> {
-                BoundParameterListNode parameters = (BoundParameterListNode) entry.node;
-                if (TextRange.isBetween(line, column, parameters.syntaxNode.openParen, parameters.syntaxNode.closeParen)) {
-                    if (parameters.parameters.isEmpty()) {
-                        yield true;
-                    }
-
-                    if (TextRange.isBetween(line, column, parameters.syntaxNode.openParen, parameters.parameters.getFirst())) {
-                        yield true;
-                    }
-
-                    for (int i = 1; i < parameters.parameters.size(); i++) {
-                        if (TextRange.isBetween(line, column, parameters.parameters.get(i - 1), parameters.parameters.get(i))) {
-                            yield true;
-                        }
-                    }
-
-                    if (TextRange.isBetween(line, column, parameters.parameters.getFirst(), parameters.syntaxNode.closeParen)) {
-                        yield true;
-                    }
-                }
-
-                yield false;
-            }
-
-            case CLASS_DECLARATION -> canClassMember();
-
             case TYPE_ALIAS -> {
-                BoundTypeAliasNode typeAliasNode = (BoundTypeAliasNode) entry.node;
-                yield TextRange.isBetween(line, column, typeAliasNode.syntaxNode.equal, typeAliasNode.syntaxNode.semicolon);
+                BoundTypeAliasNode alias = (BoundTypeAliasNode) entry.node;
+                yield TextRange.isBetween2(line, column, alias.syntaxNode.equal, alias.syntaxNode.semicolon);
             }
 
             case PARENTHESIZED_TYPE -> {
@@ -626,7 +605,7 @@ public class CompletionContext {
                                 TextRange.isBetween2(line, column, function.syntaxNode.openParen, function.syntaxNode.closeParen));
             }
 
-            case INVALID_TYPE, PREDEFINED_TYPE, CUSTOM_TYPE, DECLARED_CLASS_TYPE -> {
+            case INVALID_TYPE, PREDEFINED_TYPE, CUSTOM_TYPE, DECLARED_CLASS_TYPE, ALIASED_TYPE, VOID_TYPE -> {
                 yield entry.parent.node.isNot(BoundNodeType.CLASS_DECLARATION);
             }
 
@@ -647,44 +626,28 @@ public class CompletionContext {
         };
     }
 
-    private boolean canVoidInternal() {
-        if (canUnitMember()) {
-            return true;
-        }
+    private boolean atAnnotation(Token colon, BoundTypeNode type) {
+        return colon != null && !colon.isMissing() && TextRange.isBetween2(line, column, colon, type);
+    }
 
+    private boolean canVoidInternal() {
         if (entry == null) {
             return false;
         }
 
-        return switch (entry.node.getNodeType()) {
-
-            case FUNCTION_DECLARATION -> {
-                BoundFunctionDeclarationNode functionNode = (BoundFunctionDeclarationNode) entry.node;
-                if (functionNode.syntaxNode.modifiers.getRange().isBefore(line, column)) {
-                    if (functionNode.returnType.isMissing() || functionNode.returnType.getRange().getEnd().isAfter(line, column)) {
-                        yield true;
-                    }
-                }
-                yield false;
-            }
-
-            case CLASS_DECLARATION -> canClassMember();
-
-            case FUNCTION_TYPE -> {
-                BoundFunctionTypeNode function = (BoundFunctionTypeNode) entry.node;
-                yield TextRange.isBetween2(line, column, function.syntaxNode.arrow, function.returnTypeNode);
-            }
-
-            case CUSTOM_TYPE, PREDEFINED_TYPE, VOID_TYPE -> entry.parent.node instanceof BoundFunctionTypeNode function &&
-                    function.returnTypeNode == entry.node;
-
-            case EXTENSION_DECLARATION -> {
-                BoundExtensionNode extension = (BoundExtensionNode) entry.node;
-                yield TextRange.isBetween(line, column, extension.syntaxNode.openBrace, extension.syntaxNode.closeBrace);
-            }
-
+        SearchEntry context = entry.node instanceof BoundTypeNode && !(entry.node instanceof BoundFunctionTypeNode) ?
+                entry.parent : entry;
+        return switch (context.node) {
+            case BoundFunctionDeclarationNode function -> atReturnType(function.syntaxNode.colon, function.returnType);
+            case BoundClassMethodNode method -> atReturnType(method.syntaxNode.colon, method.typeNode);
+            case BoundExtensionMethodNode method -> atReturnType(method.syntaxNode.colon, method.typeNode);
+            case BoundFunctionTypeNode function -> atReturnType(function.syntaxNode.arrow, function.returnTypeNode);
             default -> false;
         };
+    }
+
+    private boolean atReturnType(Token separator, BoundTypeNode type) {
+        return type == entry.node || atAnnotation(separator, type);
     }
 
     private static CompletionContext getAtLastContext(BoundCompilationUnitNode unit, int line, int column) {

@@ -71,7 +71,7 @@ public class MetaCastExpressionTests {
         String code = """
                 typealias Object = Java::java.lang.Object;
                 
-                Object getInt() => 10;
+                function getInt(): Object = 10;
                 
                 intStorage.add(#cast(getInt(), int));
                 """;

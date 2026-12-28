@@ -2,6 +2,7 @@ package com.zergatul.scripting.type;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public interface Invocable {
 
@@ -29,6 +30,12 @@ public interface Invocable {
 
     default List<SType> getParameterTypes() {
         return getParameters().stream().map(MethodParameter::type).toList();
+    }
+
+    default String formatParameters() {
+        return getParameters().stream()
+                .map(parameter -> parameter.name() + ": " + parameter.type())
+                .collect(Collectors.joining(", ", "(", ")"));
     }
 
     String toDiagnosticsString();

@@ -50,7 +50,7 @@ public class HoverInfoFactory implements HoverFactory<HoverInfo> {
 
     @Override
     public HoverInfo getRefParameterHover(LocalRefParameter parameter) {
-        return new HoverInfo("(parameter) ref " + typeFormatter.format(parameter.getType()) + " " + parameter.getName());
+        return new HoverInfo("(parameter) " + parameter.getName() + ": ref " + typeFormatter.format(parameter.getType()));
     }
 
     @Override
@@ -72,9 +72,8 @@ public class HoverInfoFactory implements HoverFactory<HoverInfo> {
     public HoverInfo getFunctionHover(Function function) {
         SStaticFunction type = function.getFunctionType();
         return new HoverInfo(
-                typeFormatter.format(type.getReturnType()) + " " +
                 function.getName() +
-                methodSignatureFormatter.formatParameters(type.getParameters()));
+                methodSignatureFormatter.formatParameters(type.getParameters()) + ": " + typeFormatter.format(type.getReturnType()));
     }
 
     @Override
@@ -85,12 +84,12 @@ public class HoverInfoFactory implements HoverFactory<HoverInfo> {
 
     @Override
     public HoverInfo getThisHover(SType type) {
-        return new HoverInfo(typeFormatter.format(type) + " this");
+        return new HoverInfo("this: " + typeFormatter.format(type));
     }
 
     @Override
     public HoverInfo getBaseHover(SType type) {
-        return new HoverInfo(typeFormatter.format(type) + " base");
+        return new HoverInfo("base: " + typeFormatter.format(type));
     }
 
     @Override
@@ -104,17 +103,16 @@ public class HoverInfoFactory implements HoverFactory<HoverInfo> {
     @Override
     public HoverInfo getPropertyHover(SType owner, PropertyReference property) {
         return new HoverInfo(
-                "(property) " + typeFormatter.format(property.getType()) + " " + typeFormatter.format(owner) + "." + property.getName(),
+                "(property) " + typeFormatter.format(owner) + "." + property.getName() + ": " + typeFormatter.format(property.getType()),
                 documentationProvider.getPropertyDocumentation(property).orElse(null));
     }
 
     @Override
     public HoverInfo getBinaryOperationHover(BinaryOperation operation) {
         return new HoverInfo(
-                typeFormatter.format(operation.getResultType()) + " " +
-                operation.getOperator() + "(" +
-                typeFormatter.format(operation.getLeft()) + " left, " +
-                typeFormatter.format(operation.getRight()) + " right)");
+                "operator [" + operation.getOperator() + "](left: " +
+                typeFormatter.format(operation.getLeft()) + ", right: " +
+                typeFormatter.format(operation.getRight()) + "): " + typeFormatter.format(operation.getResultType()));
     }
 
     @Override
@@ -127,6 +125,6 @@ public class HoverInfoFactory implements HoverFactory<HoverInfo> {
     }
 
     private HoverInfo variable(String description, Variable variable) {
-        return new HoverInfo(description + " " + typeFormatter.format(variable.getType()) + " " + variable.getName());
+        return new HoverInfo(description + " " + variable.getName() + ": " + typeFormatter.format(variable.getType()));
     }
 }

@@ -30,10 +30,10 @@ public class NullTests extends ComparatorTest {
     @Test
     public void cannotAssignNullToValueTypesTest() {
         String code = """
-                boolean b = ⟦null⟧;
-                int i = ⟪null⟫;
-                char c = ⸨null⸩;
-                float f = ⟬null⟭;
+                let b: boolean = ⟦null⟧;
+                let i: int = ⟪null⟫;
+                let c: char = ⸨null⸩;
+                let f: float = ⟬null⟭;
                 """;
 
         comparator.assertDiagnostics(
@@ -59,8 +59,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void cannotReturnNullFromValueFunctionTest() {
         String code = """
-                int f() => ⟦null⟧;
-                boolean g() {
+                function f(): int = ⟦null⟧;
+                function g(): boolean {
                     return ⟪null⟫;
                 }
                 """;
@@ -80,8 +80,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void cannotPassNullToValueParameterTest() {
         String code = """
-                void takesInt(int x) {}
-                void takesBool(boolean b) {}
+                function takesInt(x: int): void {}
+                function takesBool(b: boolean): void {}
                 
                 takesInt⟦(null)⟧;
                 takesBool⟪(null)⟫;
@@ -94,20 +94,20 @@ public class NullTests extends ComparatorTest {
                         BinderErrors.FunctionInvalidArguments,
                         "takesInt",
                         "null",
-                        "Candidates:\nvoid takesInt(int x)"),
+                        "Candidates:\ntakesInt(x: int): void"),
                 new MarkedDiagnostic(
                         "⟪⟫",
                         BinderErrors.FunctionInvalidArguments,
                         "takesBool",
                         "null",
-                        "Candidates:\nvoid takesBool(boolean b)"));
+                        "Candidates:\ntakesBool(b: boolean): void"));
     }
 
     @Test
     public void canPassNullToReferenceParameterTest() {
         String code = """
-                void takesString(string s) => stringStorage.add(s);
-                void takesObject(Java::java.lang.Object o) {
+                function takesString(s: string): void = stringStorage.add(s);
+                function takesObject(o: Java::java.lang.Object): void {
                     boolStorage.add(o == null);
                 }
                 
@@ -127,7 +127,7 @@ public class NullTests extends ComparatorTest {
     @Test
     public void stringAsNullTest() {
         String code = """
-                string s = null;
+                let s: string = null;
                 stringStorage.add(s);
                 stringStorage.add(null);
                 """;
@@ -144,8 +144,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void conditionalExpressionTest() {
         String code = """
-                boolean b = true;
-                string s = b ? null : "123";
+                let b: boolean = true;
+                let s: string = b ? null : "123";
                 stringStorage.add(s);
                 b = false;
                 stringStorage.add(b ? null : "456");
@@ -166,18 +166,18 @@ public class NullTests extends ComparatorTest {
                 typealias JObject = Java::java.lang.Object;
                 typealias JString = Java::java.lang.String;
                 
-                JObject o = new JString("hi");
-                boolean cond = true;
+                let o: JObject = new JString("hi");
+                let cond: boolean = true;
                 
                 // both sides null
-                string s1 = cond ? null : null;
+                let s1: string = cond ? null : null;
                 
                 // null vs string
-                string s2 = cond ? "a" : null;
-                string s3 = cond ? null : "b";
+                let s2: string = cond ? "a" : null;
+                let s3: string = cond ? null : "b";
                 
                 // null vs Java::String
-                JString js = cond ? null : new JString("x");
+                let js: JString = cond ? null : new JString("x");
                 
                 stringStorage.add(s1);
                 stringStorage.add(s2);
@@ -202,7 +202,7 @@ public class NullTests extends ComparatorTest {
     @Test
     public void conditionalExpressionIncompatibleTypesWithNullTest() {
         String code = """
-                boolean b = true;
+                let b: boolean = true;
                 let x = ⟦b ? null : 42⟧;
                 """;
 
@@ -215,8 +215,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void nullCheckTest() {
         String code = """
-                string func1() => null;
-                string func2() => "00";
+                function func1(): string = null;
+                function func2(): string = "00";
                 
                 boolStorage.add(func1() == null);
                 boolStorage.add(func1() != null);
@@ -270,9 +270,9 @@ public class NullTests extends ComparatorTest {
     @Test
     public void nullEqualityWithReferencesTest() {
         String code = """
-                string a = null;
-                string b = null;
-                string c = "x";
+                let a: string = null;
+                let b: string = null;
+                let c: string = "x";
                 
                 boolStorage.add(a == null);
                 boolStorage.add(null == b);
@@ -294,8 +294,8 @@ public class NullTests extends ComparatorTest {
         String code = """
                 typealias JString = Java::java.lang.String;
                 
-                Java::java.lang.Object a = null;
-                Java::java.lang.Object b = new JString("hi");
+                let a: Java::java.lang.Object = null;
+                let b: Java::java.lang.Object = new JString("hi");
                 
                 boolStorage.add(a is string);   // null
                 boolStorage.add(a is JString);  // null
@@ -316,13 +316,13 @@ public class NullTests extends ComparatorTest {
         String code = """
                 typealias JString = Java::java.lang.String;
                 
-                Java::java.lang.Object a = null;
-                Java::java.lang.Object b = new JString("hi");
+                let a: Java::java.lang.Object = null;
+                let b: Java::java.lang.Object = new JString("hi");
                 
-                string s1 = a as string;
-                JString s2 = a as JString;
-                string s3 = b as string;
-                JString s4 = b as JString;
+                let s1: string = a as string;
+                let s2: JString = a as JString;
+                let s3: string = b as string;
+                let s4: JString = b as JString;
                 
                 stringStorage.add(s1);
                 stringStorage.add(s2);
@@ -341,8 +341,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void indexerOnNullThrowsTest() {
         String code = """
-                string s = null;
-                char c = s[0];
+                let s: string = null;
+                let c: char = s[0];
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -353,8 +353,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void lengthOnNullThrowsTest() {
         String code = """
-                string s = null;
-                int len = s.length;
+                let s: string = null;
+                let len: int = s.length;
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -365,12 +365,12 @@ public class NullTests extends ComparatorTest {
     @Test
     public void arraysWithNullsTest() {
         String code = """
-                string[] arr = new string[3];
+                let arr: string[] = new string[3];
                 arr[0] = null;
                 arr[1] = "x";
                 arr[2] = null;
                 
-                for (int i = 0; i < 3; i++) {
+                for (let i: int = 0; i < 3; i++) {
                     stringStorage.add(arr[i]);
                 }
                 """;

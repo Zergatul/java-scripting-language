@@ -28,7 +28,7 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void initialValueTest() {
         String code = """
-                int64 i;
+                let i: int64;
                 int64Storage.add(i);
                 """;
 
@@ -43,7 +43,7 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void initExpressionTest() {
         String code = """
-                int64 i = 9876543210L + 8765432190L;
+                let i: int64 = 9876543210L + 8765432190L;
                 int64Storage.add(i);
                 """;
 
@@ -58,8 +58,8 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void implicitConversionTest() {
         String code = """
-                int a = 123456;
-                int64 b = a;
+                let a: int = 123456;
+                let b: int64 = a;
                 int64Storage.add(b);
                 """;
 
@@ -117,14 +117,14 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void hexConstantTooLongTest() {
         String code = """
-                int64 x = 0x1FFFFFFFFFFFFFFFF;
+                let x: int64 = 0x1FFFFFFFFFFFFFFFF;
                 int64Storage.add(x);
                 """;
 
         comparator.assertEquals(List.of(
                 new DiagnosticMessage(
                     BinderErrors.IntegerConstantTooLarge,
-                    new SingleLineTextRange(1, 11, 10, 19))),
+                    new SingleLineTextRange(1, 16, 15, 19))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -339,7 +339,7 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void incrementTest() {
         String code = """
-                int64 x;
+                let x: int64;
                 x++;
                 int64Storage.add(x);
                 x++;
@@ -359,7 +359,7 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void decrementTest() {
         String code = """
-                int64 x;
+                let x: int64;
                 x--;
                 int64Storage.add(x);
                 x--;
@@ -394,7 +394,7 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void augmentedAssignmentTest() {
         String code = """
-                int64 x = 10;
+                let x: int64 = 10;
                 x += 5;
                 int64Storage.add(x);
                 
@@ -428,7 +428,7 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void toStringTest() {
         String code = """
-                int64 x = 500;
+                let x: int64 = 500;
                 stringStorage.add(x.toString());
                 stringStorage.add((400L).toString());
                 
@@ -446,7 +446,7 @@ public class Int64Tests extends ComparatorTest {
     @Test
     public void tryParseTest() {
         String code = """
-                long x;
+                let x: long;
                 boolStorage.add(long.tryParse("2010", ref x));
                 int64Storage.add(x);
                 

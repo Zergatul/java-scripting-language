@@ -18,7 +18,7 @@ public class FunctionTests {
     @Test
     public void parameterTest1() {
         assertSuggestions("""
-                void f(<cursor>) {}
+                function f(x: <cursor>): void {}
                 """,
                 context -> types);
     }
@@ -26,7 +26,7 @@ public class FunctionTests {
     @Test
     public void parameterTest2() {
         assertSuggestions("""
-                void f(i<cursor>) {}
+                function f(x: i<cursor>): void {}
                 """,
                 context -> types);
     }
@@ -34,7 +34,7 @@ public class FunctionTests {
     @Test
     public void parameterTest3() {
         assertSuggestions("""
-                void f(int<cursor> ) {}
+                function f(x: int<cursor> ): void {}
                 """,
                 context -> types);
     }
@@ -42,7 +42,7 @@ public class FunctionTests {
     @Test
     public void parameterTest4() {
         assertSuggestions("""
-                void f(int <cursor>) {}
+                function f(<cursor>): void {}
                 """,
                 context -> List.of());
     }
@@ -50,7 +50,7 @@ public class FunctionTests {
     @Test
     public void parameterTest5() {
         assertSuggestions("""
-                void f(int x<cursor>) {}
+                function f(x<cursor>): void {}
                 """,
                 context -> List.of());
     }
@@ -58,16 +58,33 @@ public class FunctionTests {
     @Test
     public void parameterTest6() {
         assertSuggestions("""
-                void f(int x,<cursor>) {}
+                function f(x: int, y: <cursor>): void {}
                 """,
                 context -> types);
     }
 
     @Test
+    public void nextParameterNameTest() {
+        assertSuggestions("function f(x: int, <cursor>): void {}", context -> List.of());
+    }
+
+    @Test
+    public void returnTypeTest() {
+        assertSuggestions("function f(): <cursor> {}",
+                context -> Lists.of(types, new KeywordSuggestion(TokenType.VOID)));
+    }
+
+    @Test
+    public void unfinishedReturnTypeTest() {
+        assertSuggestions("function f(): <cursor>",
+                context -> Lists.of(types, new KeywordSuggestion(TokenType.VOID)));
+    }
+
+    @Test
     public void simpleTest() {
         assertSuggestions("""
-                void func() {}
-                int x = 3;
+                function func(): void {}
+                let x: int = 3;
                 <cursor>
                 """,
                 context -> Lists.of(
@@ -82,15 +99,13 @@ public class FunctionTests {
         assertSuggestions("""
                 async <cursor>
                 """,
-                context -> Lists.of(
-                        types,
-                        new KeywordSuggestion(TokenType.VOID)));
+                context -> List.of(new KeywordSuggestion(TokenType.FUNCTION)));
     }
 
     @Test
     public void asyncFunctionTest2() {
         assertSuggestions("""
-                async void <cursor>
+                async function <cursor>
                 """,
                 context -> List.of());
     }
@@ -98,10 +113,10 @@ public class FunctionTests {
     @Test
     public void functionOverloadTest() {
         assertSuggestions("""
-                int max(int i1) => 0;
-                int max(int i1, int i2) => 0;
-                int max(int i1, int i2, int i3) => 0;
-                int max(int i1, int i2, int i3, int i4) => 0;
+                function max(i1: int): int = 0;
+                function max(i1: int, i2: int): int = 0;
+                function max(i1: int, i2: int, i3: int): int = 0;
+                function max(i1: int, i2: int, i3: int, i4: int): int = 0;
                 
                 intStorage.add(1);
                 <cursor>

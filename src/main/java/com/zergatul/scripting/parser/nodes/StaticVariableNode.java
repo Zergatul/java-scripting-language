@@ -12,27 +12,28 @@ import java.util.List;
 public class StaticVariableNode extends CompilationUnitMemberNode {
 
     public final Token keyword;
-    public final TypeNode type;
     public final NameExpressionNode name;
+    public final Token colon;
+    public final TypeNode type;
     public final @Nullable Token equal;
     public final @Nullable ExpressionNode expression;
     public final Token semicolon;
 
     public StaticVariableNode(
             Token keyword,
-            TypeNode type,
             NameExpressionNode name,
+            Token colon,
+            TypeNode type,
             @Nullable Token equal,
             @Nullable ExpressionNode expression,
             Token semicolon
     ) {
         super(ParserNodeType.STATIC_VARIABLE, TextRange.combine(keyword, semicolon));
-
         assert (equal != null) == (expression != null);
-
         this.keyword = keyword;
-        this.type = type;
         this.name = name;
+        this.colon = colon;
+        this.type = type;
         this.equal = equal;
         this.expression = expression;
         this.semicolon = semicolon;
@@ -45,8 +46,8 @@ public class StaticVariableNode extends CompilationUnitMemberNode {
 
     @Override
     public void acceptChildren(ParserTreeVisitor visitor) {
-        type.accept(visitor);
         name.accept(visitor);
+        type.accept(visitor);
         if (expression != null) {
             expression.accept(visitor);
         }
@@ -56,8 +57,9 @@ public class StaticVariableNode extends CompilationUnitMemberNode {
     public List<Locatable> getChildNodes() {
         List<Locatable> nodes = new ArrayList<>();
         nodes.add(keyword);
-        nodes.add(type);
         nodes.add(name);
+        nodes.add(colon);
+        nodes.add(type);
         if (equal != null) {
             nodes.add(equal);
         }

@@ -47,13 +47,13 @@ public class ClassLoaderTests {
 
     private static ReplacementBatch compileReplacements(int count) {
         List<References> references = new ArrayList<>();
-        Runnable current = compile(ApiRoot.class, "int value = 0;");
+        Runnable current = compile(ApiRoot.class, "let value: int = 0;");
 
         for (int i = 1; i < count; i++) {
             references.add(new References(
                     new WeakReference<>(current.getClass()),
                     new WeakReference<>(current.getClass().getClassLoader())));
-            current = compile(ApiRoot.class, "int value = " + i + ";");
+            current = compile(ApiRoot.class, "let value: int = " + i + ";");
         }
 
         return new ReplacementBatch(current, references);

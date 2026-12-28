@@ -25,34 +25,34 @@ public class ClassUnaryOperationTests extends ComparatorTest {
     public void basicTest() {
         String code = """
                 class Vec2 {
-                    float x;
-                    float y;
+                    x: float;
+                    y: float;
                 
-                    constructor(float x, float y) {
+                    constructor(x: float, y: float) {
                         this.x = x;
                         this.y = y;
                     }
                 
-                    override string toString() {
+                    override toString(): string {
                         return "(" + x + "; " + y + ")";
                     }
                 
-                    operator [+] Vec2(Vec2 vec) => vec;
+                    operator [+] (vec: Vec2): Vec2 = vec;
                 
-                    operator [+] Vec2(Vec2 left, Vec2 right) {
+                    operator [+] (left: Vec2, right: Vec2): Vec2 {
                         return new Vec2(left.x + right.x, left.y + right.y);
                     }
                 
-                    operator [-] Vec2(Vec2 vec) => new Vec2(-vec.x, -vec.y);
+                    operator [-] (vec: Vec2): Vec2 = new Vec2(-vec.x, -vec.y);
                 
-                    operator [-] Vec2(Vec2 left, Vec2 right) {
+                    operator [-] (left: Vec2, right: Vec2): Vec2 {
                         return new Vec2(left.x - right.x, left.y - right.y);
                     }
                 
-                    operator [!] Vec2(Vec2 vec) => new Vec2(vec.y, vec.x);
+                    operator [!] (vec: Vec2): Vec2 = new Vec2(vec.y, vec.x);
                 }
                 
-                void log(Vec2 v) => stringStorage.add(v.toString());
+                function log(v: Vec2): void = stringStorage.add(v.toString());
                 
                 let v = new Vec2(1, 2);
                 log(+v);
@@ -75,14 +75,14 @@ public class ClassUnaryOperationTests extends ComparatorTest {
     public void doubleOverloadTest() {
         String code = """
                 class MyClass {
-                    operator [!] boolean(MyClass instance) => true;
-                    operator [!] int(MyClass instance) => 1;
+                    operator [!] (instance: MyClass): boolean = true;
+                    operator [!] (instance: MyClass): int = 1;
                 }
                 """;
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.UnaryOperationAlreadyDeclared, new SingleLineTextRange(3, 21, 88, 18))),
+                        new DiagnosticMessage(BinderErrors.UnaryOperationAlreadyDeclared, new SingleLineTextRange(3, 18, 87, 19))),
                 getDiagnostics(ApiRoot.class, code));
     }
 

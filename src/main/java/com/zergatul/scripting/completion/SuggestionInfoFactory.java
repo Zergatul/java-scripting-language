@@ -134,23 +134,9 @@ public class SuggestionInfoFactory implements SuggestionFactory<SuggestionInfo> 
 
     @Override
     public SuggestionInfo getFunctionSuggestion(Function function) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(typeFormatter.format(function.getFunctionType().getReturnType()));
-        sb.append(' ');
-        sb.append(function.getName());
-        sb.append('(');
-        for (int i = 0; i < function.getParameters().size(); i++) {
-            MethodParameter parameter = function.getParameters().get(i);
-            sb.append(typeFormatter.format(parameter.type()));
-            sb.append(' ');
-            sb.append(parameter.name());
-            if (i < function.getParameters().size() - 1) {
-                sb.append(", ");
-            }
-        }
-        sb.append(')');
-
-        return suggestion(function.getName(), sb.toString(), null, SuggestionKind.FUNCTION);
+        String signature = function.getName() + methodSignatureFormatter.formatParameters(function.getParameters()) +
+                ": " + typeFormatter.format(function.getFunctionType().getReturnType());
+        return suggestion(function.getName(), signature, null, SuggestionKind.FUNCTION);
     }
 
     @Override

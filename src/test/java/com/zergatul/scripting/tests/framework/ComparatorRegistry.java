@@ -102,10 +102,11 @@ public class ComparatorRegistry {
                         .extract("value", node -> node.value))
                 .register(ClassMethodNode.class, builder -> builder
                         .extract("modifiers", node -> node.modifiers)
-                        .extract("type", node -> node.type)
                         .extract("name", node -> node.name)
                         .extract("parameters", node -> node.parameters)
-                        .extract("arrow", node -> node.arrow)
+                        .extract("colon", node -> node.colon)
+                        .extract("type", node -> node.type)
+                        .extract("equal", node -> node.equal)
                         .extract("body", node -> node.body))
                 .register(ClassNode.class, builder -> builder
                         .extract("keyword", node -> node.keyword)
@@ -130,8 +131,11 @@ public class ComparatorRegistry {
                 .register(ForEachLoopStatementNode.class, builder -> builder
                         .extract("keyword", node -> node.keyword)
                         .extract("openParen", node -> node.openParen)
-                        .extract("typeNode", node -> node.typeNode)
+                        .extract("let", node -> node.let)
                         .extract("name", node -> node.name)
+                        .extract("colon", node -> node.colon)
+                        .extract("typeNode", node -> node.typeNode)
+                        .extract("in", node -> node.in)
                         .extract("iterable", node -> node.iterable)
                         .extract("closeParen", node -> node.closeParen)
                         .extract("body", node -> node.body))
@@ -147,10 +151,12 @@ public class ComparatorRegistry {
                         .extract("body", node -> node.body))
                 .register(FunctionNode.class, builder -> builder
                         .extract("modifiers", node -> node.modifiers)
-                        .extract("returnType", node -> node.returnType)
+                        .extract("keyword", node -> node.keyword)
                         .extract("name", node -> node.name)
                         .extract("parameters", node -> node.parameters)
-                        .extract("arrow", node -> node.arrow)
+                        .extract("colon", node -> node.colon)
+                        .extract("returnType", node -> node.returnType)
+                        .extract("equal", node -> node.equal)
                         .extract("body", node -> node.body))
                 .register(FunctionTypeNode.class, builder -> builder
                         .extract("openParen", node -> node.openParen)
@@ -229,8 +235,9 @@ public class ComparatorRegistry {
                         .extract("typeNode", node -> node.typeNode)
                         .extract("arguments", node -> node.arguments))
                 .register(ParameterNode.class, builder -> builder
-                        .extract("type", ParameterNode::getType)
-                        .extract("name", ParameterNode::getName))
+                        .extract("name", ParameterNode::getName)
+                        .extract("colon", node -> node.colon)
+                        .extract("type", ParameterNode::getType))
                 .register(ParameterListNode.class, builder -> builder
                         .extract("openParen", node -> node.openParen)
                         .extract("parameters", node -> node.parameters)
@@ -261,8 +268,11 @@ public class ComparatorRegistry {
                         .extract("token", node -> node.token)
                         .extract("operator", node -> node.operator))
                 .register(VariableDeclarationNode.class, builder -> builder
-                        .extract("type", node -> node.type)
+                        .extract("keyword", node -> node.keyword)
                         .extract("name", node -> node.name)
+                        .extract("colon", node -> node.colon)
+                        .extract("type", node -> node.type)
+                        .extract("equal", node -> node.equal)
                         .extract("expression", node -> node.expression)
                         .extract("semicolon", node -> node.semicolon))
                 .register(VoidTypeNode.class, builder -> builder

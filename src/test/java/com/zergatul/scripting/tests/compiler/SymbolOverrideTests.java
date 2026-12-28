@@ -53,11 +53,11 @@ public class SymbolOverrideTests extends ComparatorTest {
         String code = """
                 class ConfiguredClass {}
                 typealias ConfiguredAlias = int;
-                int ConfiguredFunction() => 30;
-                static int ConfiguredStatic = 40;
+                function ConfiguredFunction(): int = 30;
+                static ConfiguredStatic: int = 40;
 
-                ConfiguredClass object = new ConfiguredClass();
-                ConfiguredAlias value = 20;
+                let object: ConfiguredClass = new ConfiguredClass();
+                let value: ConfiguredAlias = 20;
                 intStorage.add(value);
                 intStorage.add(ConfiguredFunction());
                 intStorage.add(ConfiguredStatic);
@@ -77,7 +77,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void localSymbolOverridesConfiguredType() {
         String code = """
-                int ConfiguredLocal = 123;
+                let ConfiguredLocal: int = 123;
                 intStorage.add(ConfiguredLocal);
                 """;
 
@@ -138,7 +138,7 @@ public class SymbolOverrideTests extends ComparatorTest {
                                 "class and function",
                                 """
                                         class Item {}
-                                        void ⟪Item⟫() {}
+                                        function ⟪Item⟫(): void {}
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "Item"),
@@ -146,7 +146,7 @@ public class SymbolOverrideTests extends ComparatorTest {
                                 "type alias and function",
                                 """
                                         typealias Item = int;
-                                        void ⟪Item⟫() {}
+                                        function ⟪Item⟫(): void {}
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "Item"),
@@ -154,15 +154,15 @@ public class SymbolOverrideTests extends ComparatorTest {
                                 "class and static variable",
                                 """
                                         class Item {}
-                                        static int ⟪Item⟫;
+                                        static ⟪Item⟫: int;
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "Item"),
                         new DiagnosticCase(
                                 "function and static variable",
                                 """
-                                        void Item() {}
-                                        static int ⟪Item⟫;
+                                        function Item(): void {}
+                                        static ⟪Item⟫: int;
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "Item"))
@@ -176,11 +176,11 @@ public class SymbolOverrideTests extends ComparatorTest {
         String code = """
                 class ApiClass {}
                 typealias ApiAlias = int;
-                int ApiFunction() => 10;
-                static int ApiStatic = 20;
+                function ApiFunction(): int = 10;
+                static ApiStatic: int = 20;
 
-                ApiClass object = new ApiClass();
-                ApiAlias value = 30;
+                let object: ApiClass = new ApiClass();
+                let value: ApiAlias = 30;
                 intStorage.add(ApiFunction());
                 intStorage.add(ApiStatic);
                 intStorage.add(value);
@@ -195,8 +195,8 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void functionOverloadsRemainValid() {
         String code = """
-                int value(int x) => x;
-                int value(int x, int y) => x + y;
+                function value(x: int): int = x;
+                function value(x: int, y: int): int = x + y;
 
                 intStorage.add(value(10));
                 intStorage.add(value(20, 30));
@@ -212,8 +212,8 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void duplicateFunctionSignatureRemainsInvalid() {
         assertDiagnostic(
                 """
-                        int value(int x) => x;
-                        int ⟪value⟫(int y) => y;
+                        function value(x: int): int = x;
+                        function ⟪value⟫(y: int): int = y;
                         """,
                 BinderErrors.FunctionAlreadyDeclared);
     }
@@ -221,12 +221,12 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void localsCanShadowCompilationUnitSymbols() {
         String code = """
-                int functionValue() => 1;
-                static int staticValue = 2;
+                function functionValue(): int = 1;
+                static staticValue: int = 2;
 
-                int functionValue = 10;
-                int staticValue = 20;
-                int apiValue = 30;
+                let functionValue: int = 10;
+                let staticValue: int = 20;
+                let apiValue: int = 30;
 
                 intStorage.add(functionValue);
                 intStorage.add(staticValue);
@@ -242,7 +242,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void functionParameterCanShadowCompilationUnitSymbol() {
         String code = """
-                int get(int apiValue) => apiValue;
+                function get(apiValue: int): int = apiValue;
                 intStorage.add(get(123));
                 """;
 
@@ -271,7 +271,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void foreachVariableCanShadowCompilationUnitSymbol() {
         String code = """
-                foreach (int loopValue in [1, 2]) {
+                foreach (let loopValue: int in [1, 2]) {
                     intStorage.add(loopValue);
                 }
                 intStorage.add(loopValue);
@@ -287,7 +287,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void declarationPatternCanShadowCompilationUnitSymbol() {
         String code = """
                 typealias Object = Java::java.lang.Object;
-                Object object = "abc";
+                let object: Object = "abc";
                 if (object is string patternValue) {
                     intStorage.add(patternValue.length);
                 }
@@ -324,17 +324,17 @@ public class SymbolOverrideTests extends ComparatorTest {
                         new DiagnosticCase(
                                 "local in the same scope",
                                 """
-                                        int value;
-                                        int ⟪value⟫;
+                                        let value: int;
+                                        let ⟪value⟫: int;
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "value"),
                         new DiagnosticCase(
                                 "local in a nested scope",
                                 """
-                                        int value;
+                                        let value: int;
                                         {
-                                            int ⟪value⟫;
+                                            let ⟪value⟫: int;
                                         }
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
@@ -342,8 +342,8 @@ public class SymbolOverrideTests extends ComparatorTest {
                         new DiagnosticCase(
                                 "foreach variable",
                                 """
-                                        int value;
-                                        foreach (int ⟪value⟫ in [1]) {}
+                                        let value: int;
+                                        foreach (let ⟪value⟫: int in [1]) {}
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "value"),
@@ -351,8 +351,8 @@ public class SymbolOverrideTests extends ComparatorTest {
                                 "declaration-pattern variable",
                                 """
                                         typealias Object = Java::java.lang.Object;
-                                        int value;
-                                        Object object = "abc";
+                                        let value: int;
+                                        let object: Object = "abc";
                                         if (object is string ⟪value⟫) {}
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
@@ -360,7 +360,7 @@ public class SymbolOverrideTests extends ComparatorTest {
                         new DiagnosticCase(
                                 "catch variable",
                                 """
-                                        int value;
+                                        let value: int;
                                         try {} catch (⟪value⟫) {}
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
@@ -374,14 +374,14 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void siblingScopesCanReuseLocalName() {
         String code = """
                 {
-                    int value = 10;
+                    let value: int = 10;
                     intStorage.add(value);
                 }
                 {
-                    int value = 20;
+                    let value: int = 20;
                     intStorage.add(value);
                 }
-                int value = 30;
+                let value: int = 30;
                 intStorage.add(value);
                 """;
 
@@ -394,7 +394,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void lambdaParameterCanShadowEnclosingFunctionLocal() {
         String code = """
-                int value = 10;
+                let value: int = 10;
                 run.onInteger(value => intStorage.add(value));
                 run.triggerInteger(20);
                 intStorage.add(value);
@@ -420,11 +420,11 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void classMethodOverloadsRemainValid() {
         String code = """
                 class Calculator {
-                    int get(int value) => value;
-                    int get(int x, int y) => x + y;
+                    get(value: int): int = value;
+                    get(x: int, y: int): int = x + y;
                 }
 
-                Calculator calculator = new Calculator();
+                let calculator: Calculator = new Calculator();
                 intStorage.add(calculator.get(10));
                 intStorage.add(calculator.get(20, 30));
                 """;
@@ -439,13 +439,13 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void virtualMethodOverrideRemainsValid() {
         String code = """
                 class Base {
-                    virtual int get() => 10;
+                    virtual get(): int = 10;
                 }
                 class Child : Base {
-                    override int get() => base.get() + 20;
+                    override get(): int = base.get() + 20;
                 }
 
-                Base value = new Child();
+                let value: Base = new Child();
                 intStorage.add(value.get());
                 """;
 
@@ -460,10 +460,10 @@ public class SymbolOverrideTests extends ComparatorTest {
         assertDiagnostic(
                 """
                         class Base {
-                            virtual int get() => 10;
+                            virtual get(): int = 10;
                         }
                         class Child : Base {
-                            int ⟪get⟫() => 20;
+                            ⟪get⟫(): int = 20;
                         }
                         """,
                 BinderErrors.OverrideMissing);
@@ -474,10 +474,10 @@ public class SymbolOverrideTests extends ComparatorTest {
         assertDiagnostic(
                 """
                         class Base {
-                            int value;
+                            value: int;
                         }
                         class Child : Base {
-                            int ⟪value⟫;
+                            ⟪value⟫: int;
                         }
                         """,
                 BinderErrors.BaseClassAlreadyHasMember);
@@ -488,10 +488,10 @@ public class SymbolOverrideTests extends ComparatorTest {
         assertDiagnostic(
                 """
                         class Item {
-                            int get(int value) => value;
+                            get(value: int): int = value;
                         }
                         extension(Item) {
-                            int ⟪get⟫(int value) => value + 1;
+                            ⟪get⟫(value: int): int = value + 1;
                         }
                         """,
                 BinderErrors.MethodAlreadyDeclared);
@@ -501,13 +501,13 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void extensionMethodCanOverloadInstanceMethod() {
         String code = """
                 class Item {
-                    int get(int value) => value;
+                    get(value: int): int = value;
                 }
                 extension(Item) {
-                    int get(string value) => value.length;
+                    get(value: string): int = value.length;
                 }
 
-                Item item = new Item();
+                let item: Item = new Item();
                 intStorage.add(item.get(10));
                 intStorage.add(item.get("abc"));
                 """;
@@ -521,7 +521,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void functionNameSameAsFunctionInterfaceMethodTest() {
         String code = """
-                void run() {
+                function run(): void {
                     [0][1] = 2;
                 }
                 run();

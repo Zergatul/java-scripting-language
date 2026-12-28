@@ -23,7 +23,7 @@ public class AwaitTests {
     @Test
     public void staticFieldTest() {
         assertAsyncSuggestions("""
-                static int x = <cursor>
+                static x: int = <cursor>
                 """,
                 context -> Lists.of(
                         expressions,
@@ -34,7 +34,7 @@ public class AwaitTests {
     @Test
     public void statementListTest() {
         assertAsyncSuggestions("""
-                int a;
+                let a: int;
                 a = <cursor>
                 """,
                 context -> Lists.of(
@@ -80,7 +80,7 @@ public class AwaitTests {
     public void methodTest1() {
         assertAsyncSuggestions("""
                 class MyClass {
-                    void method() {<cursor>}
+                    method(): void {<cursor>}
                 }
                 """,
                 context -> Lists.of(
@@ -97,7 +97,7 @@ public class AwaitTests {
     public void methodTest2() {
         assertSuggestions("""
                 class MyClass {
-                    async void method() {<cursor>}
+                    async method(): void {<cursor>}
                 }
                 """,
                 context -> Lists.of(
@@ -114,7 +114,7 @@ public class AwaitTests {
     @Test
     public void functionTest1() {
         assertAsyncSuggestions("""
-                void func() {<cursor>}
+                function func(): void {<cursor>}
                 """,
                 context -> Lists.of(
                         statements,
@@ -125,7 +125,7 @@ public class AwaitTests {
     @Test
     public void functionTest2() {
         assertSuggestions("""
-                async void func() {<cursor>}
+                async function func(): void {<cursor>}
                 """,
                 context -> Lists.of(
                         statements,
@@ -137,7 +137,7 @@ public class AwaitTests {
     @Test
     public void lambdaTest() {
         assertAsyncSuggestions("""
-                () => void func = () => {<cursor>};
+                let func: () => void = () => {<cursor>};
                 """,
                 context -> Lists.of(
                         statements,

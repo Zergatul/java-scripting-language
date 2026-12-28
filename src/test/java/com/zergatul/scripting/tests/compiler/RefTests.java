@@ -9,7 +9,7 @@ public class RefTests extends ComparatorTest {
     @Test
     public void invalidRefVariableTest() {
         String code = """
-                long[] a = new long[45];
+                let a: long[] = new long[45];
                 long.tryParse("123", ⟦ref a⟧);
                 """;
 
@@ -22,13 +22,13 @@ public class RefTests extends ComparatorTest {
     @Test
     public void refTypeMismatchTest() {
         String code = """
-                float32 f;
+                let f: float32;
                 float.tryParse⟦("123", ref f)⟧;
                 """;
 
         String candidates = """
                 Candidates:
-                boolean tryParse(string str, ref float result)
+                tryParse(str: string, result: ref float): boolean
                 """;
 
         comparator.assertDiagnostics(

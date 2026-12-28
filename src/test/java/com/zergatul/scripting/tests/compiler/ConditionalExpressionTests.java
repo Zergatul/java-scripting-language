@@ -21,8 +21,8 @@ public class ConditionalExpressionTests {
     @Test
     public void simpleTest() {
         String code = """
-                int x = 123;
-                int y = 234;
+                let x: int = 123;
+                let y: int = 234;
                 intStorage.add(x < y ? 100 : 200);
                 """;
 
@@ -35,11 +35,11 @@ public class ConditionalExpressionTests {
     @Test
     public void rightAssociativityTest() {
         String code = """
-                boolean a() { intStorage.add(1); return true; }
-                boolean b() { intStorage.add(2); return true; }
-                boolean c() { intStorage.add(3); return false; }
-                boolean d() { intStorage.add(4); return false; }
-                boolean e() { intStorage.add(5); return true; }
+                function a(): boolean { intStorage.add(1); return true; }
+                function b(): boolean { intStorage.add(2); return true; }
+                function c(): boolean { intStorage.add(3); return false; }
+                function d(): boolean { intStorage.add(4); return false; }
+                function e(): boolean { intStorage.add(5); return true; }
                 
                 boolStorage.add((a() ? b() : c()) ? d() : e());
                 intStorage.add(0);

@@ -21,7 +21,7 @@ public class ObjectMemberTests {
     @Test
     public void beforeDotTest() {
         assertSuggestions("""
-                int x = 123;
+                let x: int = 123;
                 x<cursor>.
                 x.toString();
                 """,
@@ -34,7 +34,7 @@ public class ObjectMemberTests {
     @Test
     public void intVariableNoSymbolsTest() {
         assertSuggestions("""
-                int x = 123;
+                let x: int = 123;
                 x.<cursor>
                 x.toString();
                 """,
@@ -48,7 +48,7 @@ public class ObjectMemberTests {
     @Test
     public void intVariableWithSymbolsTest() {
         assertSuggestions("""
-                int x = 123;
+                let x: int = 123;
                 x.<cursor>a
                 x.toString();
                 """,
@@ -62,7 +62,7 @@ public class ObjectMemberTests {
     @Test
     public void intVariableValidMethodTest() {
         assertSuggestions("""
-                int x = 123;
+                let x: int = 123;
                 x.toString<cursor>();
                 """,
                 context -> List.of(
@@ -75,7 +75,7 @@ public class ObjectMemberTests {
     @Test
     public void staticReferenceNoSymbolsTest() {
         assertSuggestions("""
-                int x = 123;
+                let x: int = 123;
                 int.<cursor>
                 x.toString();
                 """,
@@ -88,8 +88,8 @@ public class ObjectMemberTests {
     @Test
     public void staticReferenceWithSymbolsTest() {
         assertSuggestions("""
-                int x = 123;
-                int y = 456;
+                let x: int = 123;
+                let y: int = 456;
                 int.abc<cursor>
                 x.toString();
                 """,
@@ -216,13 +216,13 @@ public class ObjectMemberTests {
     public void annotatedBaseClassTest() {
         assertSuggestions("""
                 class Child : Java::com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi {
-                    void test() { base.<cursor> }
+                    test(): void { base.<cursor> }
                 }
                 """,
                 context -> List.of(MethodSuggestion.getInstance(SomeApi.class, "doSomething")));
         assertSuggestions("""
                 class Child : Java::com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi {
-                    override string toString() => "child";
+                    override toString(): string = "child";
                 }
                 new Child().<cursor>
                 """,
@@ -234,7 +234,7 @@ public class ObjectMemberTests {
     @Test
     public void interfaceObjectMethodsTest() {
         assertSuggestions("""
-                Java::java.lang.Runnable task = () => {};
+                let task: Java::java.lang.Runnable = () => {};
                 task.<cursor>
                 """,
                 context -> Lists.of(objectMethods, MethodSuggestion.getInstance(Runnable.class, "run")));
@@ -244,7 +244,7 @@ public class ObjectMemberTests {
     public void builtInObjectMethodsHiddenTest() {
         assertSuggestions("let array = [1, 2]; array.<cursor>",
                 context -> List.of(PropertySuggestion.getInstance(int[].class, "length")));
-        assertSuggestions("int => int f = x => x; f.<cursor>", context -> List.of());
+        assertSuggestions("let f: int => int = x => x; f.<cursor>", context -> List.of());
     }
 
     private void assertSuggestions(String code, Function<TestCompletionContext, List<Suggestion>> expectedFactory) {

@@ -38,7 +38,7 @@ public class StackFrameTests {
                 class A {}
                 
                 if (true) {
-                    long x = 1;
+                    let x: long = 1;
                 } else {
                     let y = "";
                 }
@@ -54,9 +54,9 @@ public class StackFrameTests {
                 class A {}
                 
                 if (true) {
-                    int64 x = 1;
+                    let x: int64 = 1;
                 } else {
-                    int32 y = 2;
+                    let y: int32 = 2;
                 }
                 """;
 
@@ -68,9 +68,9 @@ public class StackFrameTests {
     public void currentClassAndForwardSubclassFrameMergeTest() {
         String code = """
                 class Base {
-                    public virtual int value() => 10;
-                    public Base choose(boolean flag) {
-                        Base result = this;
+                    public virtual value(): int = 10;
+                    public choose(flag: boolean): Base {
+                        let result: Base = this;
                         if (flag) {
                             result = new Child();
                         }
@@ -78,7 +78,7 @@ public class StackFrameTests {
                     }
                 }
                 class Child : Base {
-                    public override int value() => 20;
+                    public override value(): int = 20;
                 }
 
                 let instance = new Base();
@@ -95,17 +95,17 @@ public class StackFrameTests {
     public void siblingClassesFrameMergeTest() {
         String code = """
                 class Base {
-                    public virtual int value() => 0;
+                    public virtual value(): int = 0;
                 }
                 class First : Base {
-                    public override int value() => 1;
+                    public override value(): int = 1;
                 }
                 class Second : Base {
-                    public override int value() => 2;
+                    public override value(): int = 2;
                 }
 
-                Base choose(boolean flag) {
-                    Base result = new First();
+                function choose(flag: boolean): Base {
+                    let result: Base = new First();
                     if (flag) {
                         result = new Second();
                     }
@@ -128,7 +128,7 @@ public class StackFrameTests {
                 class First : Base {}
                 class Second : Base {}
 
-                void test(boolean flag) {
+                function test(flag: boolean): void {
                     if (flag) {
                         let first = new First[1];
                         intStorage.add(first.length);
@@ -153,8 +153,8 @@ public class StackFrameTests {
                 class First : Java::java.util.ArrayList {}
                 class Second : Java::java.util.LinkedList {}
 
-                void test(boolean flag) {
-                    Java::java.util.AbstractList result = new First();
+                function test(flag: boolean): void {
+                    let result: Java::java.util.AbstractList = new First();
                     if (flag) {
                         result = new Second();
                     }
@@ -175,12 +175,12 @@ public class StackFrameTests {
     public void inheritedJavaInterfaceFrameMergeTest() {
         String code = """
                 class Base : Java::java.lang.Runnable {
-                    public override void run() => intStorage.add(1);
+                    public override run(): void = intStorage.add(1);
                 }
                 class Child : Base {}
 
-                void test(boolean flag, Java::java.lang.Runnable input) {
-                    Java::java.lang.Runnable result = input;
+                function test(flag: boolean, input: Java::java.lang.Runnable): void {
+                    let result: Java::java.lang.Runnable = input;
                     if (flag) {
                         result = new Child();
                     }
@@ -199,9 +199,9 @@ public class StackFrameTests {
     @Test
     public void capturedLambdasFrameMergeTest() {
         String code = """
-                void test(boolean flag) {
+                function test(flag: boolean): void {
                     let value = 10;
-                    () => int result = () => value + 1;
+                    let result: () => int = () => value + 1;
                     if (flag) {
                         result = () => value + 2;
                     }

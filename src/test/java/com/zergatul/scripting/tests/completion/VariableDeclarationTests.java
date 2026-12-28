@@ -15,9 +15,14 @@ import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.
 public class VariableDeclarationTests {
 
     @Test
+    public void localTypeTest() {
+        assertSuggestions("let x: <cursor>;", context -> types);
+    }
+
+    @Test
     public void unfinishedInitExpressionTest1() {
         assertSuggestions("""
-                int x = a<cursor>
+                let x: int = a<cursor>
                 """,
                 context -> Lists.of(
                         expressions,
@@ -27,8 +32,8 @@ public class VariableDeclarationTests {
     @Test
     public void unfinishedInitExpressionTest2() {
         assertSuggestions("""
-                int a = 0;
-                int b = a<cursor>
+                let a: int = 0;
+                let b: int = a<cursor>
                 """,
                 context -> Lists.of(
                         expressions,
@@ -39,8 +44,8 @@ public class VariableDeclarationTests {
     @Test
     public void variablesTest() {
         assertSuggestions("""
-                int a = 0;
-                int b = 1;
+                let a: int = 0;
+                let b: int = 1;
                 a<cursor>
                 """,
                 context -> Lists.of(
@@ -53,7 +58,7 @@ public class VariableDeclarationTests {
     @Test
     public void singleWordStatementStartInvalidTypeTest() {
         assertSuggestions("""
-                int x = 1;
+                let x: int = 1;
                 f<cursor>
                 x = 2;
                 """,
@@ -66,13 +71,13 @@ public class VariableDeclarationTests {
     @Test
     public void nestedScopesTest() {
         assertSuggestions("""
-                int a = 0;
+                let a: int = 0;
                 while (true) {
-                    int b = 1;
+                    let b: int = 1;
                     while (true) {
-                        int c = 1;
+                        let c: int = 1;
                         while (true) {
-                            int d = 1;
+                            let d: int = 1;
                             <cursor>
                         }
                     }
@@ -90,8 +95,8 @@ public class VariableDeclarationTests {
     @Test
     public void nestedLambdaTest() {
         assertSuggestions("""
-                int a = 123;
-                int => int b = c => <cursor>
+                let a: int = 123;
+                let b: int => int = c => <cursor>
                 """,
                 context -> Lists.of(
                         expressions,

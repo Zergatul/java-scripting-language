@@ -32,43 +32,43 @@ public class ClassBinaryOperationTests extends ComparatorTest {
     public void basicTest() {
         String code = """
                 class Vec2 {
-                    float x;
-                    float y;
+                    x: float;
+                    y: float;
                 
-                    constructor(float x, float y) {
+                    constructor(x: float, y: float) {
                         this.x = x;
                         this.y = y;
                     }
                 
-                    override string toString() {
+                    override toString(): string {
                         return "(" + x + "; " + y + ")";
                     }
                 
-                    operator [+] Vec2(Vec2 left, Vec2 right) {
+                    operator [+] (left: Vec2, right: Vec2): Vec2 {
                         return new Vec2(left.x + right.x, left.y + right.y);
                     }
                 
-                    operator [-] Vec2(Vec2 left, Vec2 right) {
+                    operator [-] (left: Vec2, right: Vec2): Vec2 {
                         return new Vec2(left.x - right.x, left.y - right.y);
                     }
                 
-                    operator [*] Vec2(float factor, Vec2 vec) {
+                    operator [*] (factor: float, vec: Vec2): Vec2 {
                         return new Vec2(factor * vec.x, factor * vec.y);
                     }
                 
-                    operator [/] Vec2(Vec2 vec, float divisor) {
+                    operator [/] (vec: Vec2, divisor: float): Vec2 {
                         return new Vec2(vec.x / divisor, vec.y / divisor);
                     }
                 
-                    operator [%] Vec2(Vec2 vec, float divisor) {
+                    operator [%] (vec: Vec2, divisor: float): Vec2 {
                         return new Vec2(vec.x % divisor, vec.y % divisor);
                     }
                 
-                    operator [==] boolean(Vec2 left, Vec2 right) => left.x == right.x && left.y == right.y;
-                    operator [!=] boolean(Vec2 left, Vec2 right) => left.x != right.x || left.y != right.y;
+                    operator [==] (left: Vec2, right: Vec2): boolean = left.x == right.x && left.y == right.y;
+                    operator [!=] (left: Vec2, right: Vec2): boolean = left.x != right.x || left.y != right.y;
                 }
                 
-                void log(Vec2 v) => stringStorage.add(v.toString());
+                function log(v: Vec2): void = stringStorage.add(v.toString());
                 
                 let v1 = new Vec2(1, 2);
                 let v2 = new Vec2(3, 4);
@@ -105,21 +105,21 @@ public class ClassBinaryOperationTests extends ComparatorTest {
     public void canBeOverloadedTest() {
         String code = """
                 class MyClass {
-                    operator [&&] boolean(MyClass left, MyClass right) => true;
-                    operator [||] boolean(MyClass left, MyClass right) => true;
-                    operator [is] boolean(MyClass left, MyClass right) => true;
-                    operator [as] boolean(MyClass left, MyClass right) => true;
-                    operator [in] boolean(MyClass left, MyClass right) => true;
+                    operator [&&] (left: MyClass, right: MyClass): boolean = true;
+                    operator [||] (left: MyClass, right: MyClass): boolean = true;
+                    operator [is] (left: MyClass, right: MyClass): boolean = true;
+                    operator [as] (left: MyClass, right: MyClass): boolean = true;
+                    operator [in] (left: MyClass, right: MyClass): boolean = true;
                 }
                 """;
 
         comparator.assertEquals(
                 List.of(
                         new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(2, 15, 30, 2), BinaryOperator.BOOLEAN_AND),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(3, 15, 94, 2), BinaryOperator.BOOLEAN_OR),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(4, 15, 158, 2), BinaryOperator.IS),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(5, 15, 222, 2), BinaryOperator.AS),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(6, 15, 286, 2), BinaryOperator.IN)),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(3, 15, 97, 2), BinaryOperator.BOOLEAN_OR),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(4, 15, 164, 2), BinaryOperator.IS),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(5, 15, 231, 2), BinaryOperator.AS),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCannotBeOverloaded, new SingleLineTextRange(6, 15, 298, 2), BinaryOperator.IN)),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -127,14 +127,14 @@ public class ClassBinaryOperationTests extends ComparatorTest {
     public void doubleOverloadTest() {
         String code = """
                 class MyClass {
-                    operator [*] boolean(MyClass left, int right) => true;
-                    operator [*] boolean(MyClass left, int right) => false;
+                    operator [*] (left: MyClass, right: int): boolean = true;
+                    operator [*] (left: MyClass, right: int): boolean = false;
                 }
                 """;
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.BinaryOperationAlreadyDeclared, new SingleLineTextRange(3, 25, 99, 25))),
+                        new DiagnosticMessage(BinderErrors.BinaryOperationAlreadyDeclared, new SingleLineTextRange(3, 18, 95, 27))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -142,23 +142,23 @@ public class ClassBinaryOperationTests extends ComparatorTest {
     public void booleanOnlyOverloadTest() {
         String code = """
                 class MyClass {
-                    operator [==] MyClass(MyClass left, int right) => null;
-                    operator [!=] MyClass(MyClass left, int right) => null;
-                    operator [>] MyClass(MyClass left, int right) => null;
-                    operator [<] MyClass(MyClass left, int right) => null;
-                    operator [>=] MyClass(MyClass left, int right) => null;
-                    operator [<=] MyClass(MyClass left, int right) => null;
+                    operator [==] (left: MyClass, right: int): MyClass = null;
+                    operator [!=] (left: MyClass, right: int): MyClass = null;
+                    operator [>] (left: MyClass, right: int): MyClass = null;
+                    operator [<] (left: MyClass, right: int): MyClass = null;
+                    operator [>=] (left: MyClass, right: int): MyClass = null;
+                    operator [<=] (left: MyClass, right: int): MyClass = null;
                 }
                 """;
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(2, 19, 34, 7), BinaryOperator.EQUALS),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(3, 19, 94, 7), BinaryOperator.NOT_EQUALS),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(4, 18, 153, 7), BinaryOperator.GREATER),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(5, 18, 212, 7), BinaryOperator.LESS),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(6, 19, 272, 7), BinaryOperator.GREATER_EQUALS),
-                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(7, 19, 332, 7), BinaryOperator.LESS_EQUALS)),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(2, 48, 63, 7), BinaryOperator.EQUALS),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(3, 48, 126, 7), BinaryOperator.NOT_EQUALS),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(4, 47, 188, 7), BinaryOperator.GREATER),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(5, 47, 250, 7), BinaryOperator.LESS),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(6, 48, 313, 7), BinaryOperator.GREATER_EQUALS),
+                        new DiagnosticMessage(BinderErrors.BinaryOperatorCanReturnBooleanOnly, new SingleLineTextRange(7, 48, 376, 7), BinaryOperator.LESS_EQUALS)),
                 getDiagnostics(ApiRoot.class, code));
     }
 

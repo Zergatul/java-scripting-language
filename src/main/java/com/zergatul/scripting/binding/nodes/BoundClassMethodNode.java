@@ -66,14 +66,14 @@ public class BoundClassMethodNode extends BoundClassMemberNode {
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-        typeNode.accept(visitor);
         name.accept(visitor);
         parameters.accept(visitor);
+        typeNode.accept(visitor);
         body.accept(visitor);
     }
 
     @Override
     public List<BoundNode> getChildren() {
-        return List.of(typeNode, name, parameters, body);
+        return List.of(name, parameters, typeNode, body);
     }
 }

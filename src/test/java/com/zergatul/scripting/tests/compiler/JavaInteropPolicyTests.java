@@ -62,17 +62,17 @@ public class JavaInteropPolicyTests extends ComparatorTest {
     @Test
     public void javaTypeUsageNotAllowedTest() {
         String code = """
-                Java::java.lang.Object obj = new Java::java.lang.Object();
+                let obj: Java::java.lang.Object = new Java::java.lang.Object();
                 """;
 
         comparator.assertEquals(List.of(
                 new DiagnosticMessage(
                         BinderErrors.JavaTypeNotAllowed,
-                        new SingleLineTextRange(1, 1, 0, 22),
+                        new SingleLineTextRange(1, 10, 9, 22),
                         "error msg"),
                 new DiagnosticMessage(
                         BinderErrors.JavaTypeNotAllowed,
-                        new SingleLineTextRange(1, 34, 33, 22),
+                        new SingleLineTextRange(1, 39, 38, 22),
                         "error msg")),
                 getDiagnostics(code, new JavaInteropPolicy() {
                     @Override

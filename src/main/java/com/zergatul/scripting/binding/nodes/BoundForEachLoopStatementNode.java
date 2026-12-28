@@ -56,15 +56,15 @@ public class BoundForEachLoopStatementNode extends BoundStatementNode {
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-        typeNode.accept(visitor);
         name.accept(visitor);
+        typeNode.accept(visitor);
         iterable.accept(visitor);
         body.accept(visitor);
     }
 
     @Override
     public List<BoundNode> getChildren() {
-        return List.of(typeNode, name, iterable, body);
+        return List.of(name, typeNode, iterable, body);
     }
 
     public BoundForEachLoopStatementNode withBody(BoundStatementNode body) {

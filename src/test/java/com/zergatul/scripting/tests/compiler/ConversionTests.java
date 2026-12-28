@@ -26,13 +26,13 @@ public class ConversionTests extends ComparatorTest {
     @Test
     public void unknownArrayTest() {
         String code = """
-                string a = [b];
+                let a: string = [b];
                 """;
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.NameDoesNotExist, new SingleLineTextRange(1, 13, 12, 1), "b"),
-                        new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(1, 12, 11, 3), "<Unknown>[]", "string")),
+                        new DiagnosticMessage(BinderErrors.NameDoesNotExist, new SingleLineTextRange(1, 18, 17, 1), "b"),
+                        new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(1, 17, 16, 3), "<Unknown>[]", "string")),
                 getDiagnostics(ApiRoot.class, code));
     }
 

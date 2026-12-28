@@ -79,7 +79,7 @@ public class NestedTryStatementTests {
     public void nestedTryFinallyWithOuterLoopBreakTest() {
         String code = """
                 intStorage.add(1);
-                foreach (int x in [2, 3, 4]) {
+                foreach (let x: int in [2, 3, 4]) {
                     try {
                         try {
                             intStorage.add(x);
