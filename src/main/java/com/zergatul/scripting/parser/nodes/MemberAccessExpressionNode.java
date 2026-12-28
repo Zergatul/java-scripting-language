@@ -38,6 +38,10 @@ public class MemberAccessExpressionNode extends ExpressionNode {
     }
 
     public boolean isPrivate() {
-        return operator.is(TokenType.DOT_HASH);
+        return operator.is(TokenType.DOT_HASH) || operator.is(TokenType.COLON_COLON_HASH);
+    }
+
+    public boolean isStaticAccess() {
+        return operator.is(TokenType.COLON_COLON) || operator.is(TokenType.COLON_COLON_HASH);
     }
 }

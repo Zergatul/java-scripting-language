@@ -64,7 +64,7 @@ public class ExpressionTests extends ComparatorTest {
     public void staticReferenceAsExpressionTest2() {
         String code = """
                 void func(int x, int y) {}
-                func(int, Java<java.lang.Object>);
+                func(int, Java::java.lang.Object);
                 """;
 
         comparator.assertEquals(
@@ -76,7 +76,7 @@ public class ExpressionTests extends ComparatorTest {
                         new DiagnosticMessage(
                                 BinderErrors.TypeReferenceNotAllowed,
                                 new SingleLineTextRange(2, 11, 37, 22),
-                                "Java<java.lang.Object>")),
+                                "Java::java.lang.Object")),
                 getDiagnostics(ApiRoot.class, code));
     }
 

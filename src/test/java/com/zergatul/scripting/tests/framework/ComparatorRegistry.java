@@ -153,14 +153,19 @@ public class ComparatorRegistry {
                         .extract("arrow", node -> node.arrow)
                         .extract("body", node -> node.body))
                 .register(FunctionTypeNode.class, builder -> builder
-                        .extract("fn", node -> node.fn)
-                        .extract("openBracket", node -> node.openBracket)
                         .extract("openParen", node -> node.openParen)
-                        .extract("parameterTypes", node -> node.parameterTypes)
+                        .extract("parameters", node -> node.parameters)
                         .extract("closeParen", node -> node.closeParen)
                         .extract("arrow", node -> node.arrow)
-                        .extract("returnTypeNode", node -> node.returnTypeNode)
-                        .extract("closeBracket", node -> node.closeBracket))
+                        .extract("returnTypeNode", node -> node.returnTypeNode))
+                .register(FunctionTypeParameterNode.class, builder -> builder
+                        .extract("name", node -> node.name)
+                        .extract("colon", node -> node.colon)
+                        .extract("type", node -> node.type))
+                .register(ParenthesizedTypeNode.class, builder -> builder
+                        .extract("openParen", node -> node.openParen)
+                        .extract("inner", node -> node.inner)
+                        .extract("closeParen", node -> node.closeParen))
                 .register(IfStatementNode.class, builder -> builder
                         .extract("ifToken", node -> node.ifToken)
                         .extract("openParen", node -> node.openParen)
@@ -190,9 +195,8 @@ public class ComparatorRegistry {
                         .extract("value", node -> node.value))
                 .register(JavaTypeNode.class, builder -> builder
                         .extract("java", node -> node.java)
-                        .extract("openBracket", node -> node.openBracket)
-                        .extract("name", node -> node.name)
-                        .extract("closeBracket", node -> node.closeBracket))
+                        .extract("separator", node -> node.separator)
+                        .extract("name", node -> node.name))
                 .register(LambdaExpressionNode.class, builder -> builder
                         .extract("openParen", node -> node.openParen)
                         .extract("parameters", node -> node.parameters)

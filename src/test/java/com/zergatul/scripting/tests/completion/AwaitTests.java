@@ -137,7 +137,7 @@ public class AwaitTests {
     @Test
     public void lambdaTest() {
         assertAsyncSuggestions("""
-                fn<() => void> func = () => {<cursor>};
+                () => void func = () => {<cursor>};
                 """,
                 context -> Lists.of(
                         statements,

@@ -353,7 +353,7 @@ public class TryStatementAsyncTryCatchTests {
                 async int test() {
                     try {
                         await futures.create();
-                        throw new Java<java.lang.RuntimeException>();
+                        throw new Java::java.lang.RuntimeException();
                     } catch {
                         intStorage.add(2);
                         return 999;
@@ -387,7 +387,7 @@ public class TryStatementAsyncTryCatchTests {
                     await futures.create();
                     intStorage.add(2);
                     if (await futures.createBool()) {
-                         throw new Java<java.lang.RuntimeException>();
+                         throw new Java::java.lang.RuntimeException();
                     }
                     await futures.create();
                     intStorage.add(3);
@@ -438,7 +438,7 @@ public class TryStatementAsyncTryCatchTests {
     public void exceptionInAwaitArgumentsTest() {
         String code = """
                 async void risky(int x) => await futures.create();
-                int thrower() => throw new Java<java.lang.RuntimeException>();
+                int thrower() => throw new Java::java.lang.RuntimeException();
                 
                 try {
                     intStorage.add(1);
@@ -468,7 +468,7 @@ public class TryStatementAsyncTryCatchTests {
         String code = """
                 try {
                     await futures.create(); // 1. Suspend
-                    throw new Java<java.lang.RuntimeException>(); // 2. Throw
+                    throw new Java::java.lang.RuntimeException(); // 2. Throw
                 } catch {
                     intStorage.add(1);
                     await futures.create(); // 3. Suspend inside catch

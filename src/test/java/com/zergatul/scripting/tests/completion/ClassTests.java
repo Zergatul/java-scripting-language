@@ -237,7 +237,7 @@ public class ClassTests {
     @Test
     public void interfaceInheritanceTest() {
         assertSuggestions("""
-                typealias Runnable = Java<java.lang.Runnable>;
+                typealias Runnable = Java::java.lang.Runnable;
                 class ClassA {}
                 class ClassB : <cursor>
                 """,
@@ -249,7 +249,7 @@ public class ClassTests {
     @Test
     public void multipleInheritanceTest() {
         assertSuggestions("""
-                typealias Runnable = Java<java.lang.Runnable>;
+                typealias Runnable = Java::java.lang.Runnable;
                 class ClassA {}
                 class ClassB : ClassA, <cursor>
                 """,
@@ -556,7 +556,7 @@ public class ClassTests {
     @Test
     public void protectedMembersTest1() {
         assertSuggestions("""
-                class Class : Java<com.zergatul.scripting.tests.completion.ClassTests$TestClass> {
+                class Class : Java::com.zergatul.scripting.tests.completion.ClassTests$TestClass {
                     constructor() {
                         <cursor>
                     }
@@ -576,7 +576,7 @@ public class ClassTests {
     @Test
     public void protectedMembersTest2() {
         assertSuggestions("""
-                class Class : Java<com.zergatul.scripting.tests.completion.ClassTests$TestClass> {
+                class Class : Java::com.zergatul.scripting.tests.completion.ClassTests$TestClass {
                     constructor() {
                         base.<cursor>
                     }
@@ -590,7 +590,7 @@ public class ClassTests {
     @Test
     public void protectedMembersTest3() {
         assertSuggestions("""
-                class Class : Java<com.zergatul.scripting.tests.completion.ClassTests$TestClass> {
+                class Class : Java::com.zergatul.scripting.tests.completion.ClassTests$TestClass {
                     constructor() {
                         this.<cursor>
                     }
@@ -605,9 +605,9 @@ public class ClassTests {
     @Test
     public void protectedMembersOnCapturedThisInLambdaTest() {
         assertSuggestions("""
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
-                class Class : Java<com.zergatul.scripting.tests.completion.ClassTests$TestClass> {
+                class Class : Java::com.zergatul.scripting.tests.completion.ClassTests$TestClass {
                     void execute() {
                         let run = new Run();
                         let self = this;
@@ -625,7 +625,7 @@ public class ClassTests {
     @Test
     public void privateMembersOnCapturedThisInLambdaTest() {
         assertSuggestions("""
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private int field;

@@ -79,7 +79,7 @@ public class MetaExpressionTests extends ComparatorTest {
                 "int", "int",
                 "string", "string",
                 "TypeA", "TypeB", "TypeC",
-                "Java<com.zergatul.scripting.tests.compiler.MetaExpressionTests$Api>"));
+                "Java::com.zergatul.scripting.tests.compiler.MetaExpressionTests$Api"));
     }
 
     @Test

@@ -28,7 +28,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void basicTest() {
         String code = """
-                Java<java.lang.Object> o = api.getObject();
+                Java::java.lang.Object o = api.getObject();
                 intStorage.add(o.hashCode());
                 stringStorage.add(o.toString());
                 """;
@@ -41,19 +41,47 @@ public class JavaTypeTests extends ComparatorTest {
     }
 
     @Test
+    public void staticAccessOperatorsTest() {
+        compile(ApiRoot.class, """
+                typealias Math = Java::java.lang.Math;
+                typealias Java = int;
+
+                Java n;
+                boolStorage.add(int::tryParse("42", ref n));
+                intStorage.add(Math.abs(-n));
+                intStorage.add(Math::abs(-7));
+                intStorage.add(Java::java.lang.Math::abs(-10));
+                let fn = Java::java.lang.Math::toIntExact;
+                intStorage.add(fn(3L));
+                boolStorage.add(Java.tryParse("123", ref n));
+                intStorage.add(n);
+                """).run();
+
+        Assertions.assertEquals(List.of(true, true), ApiRoot.boolStorage.list);
+        Assertions.assertEquals(List.of(42, 7, 10, 3, 123), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void staticAccessOnInstanceTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                api⟦::⟧getObject();
+                """, "⟦⟧", BinderErrors.StaticAccessRequiresType);
+    }
+
+    @Test
     public void staticMembersTest() {
         String code = """
-                intStorage.add(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.getInt());
-                intStorage.add(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.field);
-                boolStorage.add(Java<java.util.Objects>.equals("qqq", "qqq"));
-                boolStorage.add(Java<java.util.Objects>.equals("qqq", "www"));
+                intStorage.add(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::getInt());
+                intStorage.add(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::field);
+                boolStorage.add(Java::java.util.Objects::equals("qqq", "qqq"));
+                boolStorage.add(Java::java.util.Objects::equals("qqq", "www"));
                 
-                Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.field = 100;
-                intStorage.add(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.field);
-                Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.field += 10;
-                intStorage.add(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.field);
-                Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.field++;
-                intStorage.add(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA>.field);
+                Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::field = 100;
+                intStorage.add(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::field);
+                Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::field += 10;
+                intStorage.add(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::field);
+                Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::field++;
+                intStorage.add(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$ClassA::field);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -66,7 +94,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void fieldAndOverloadedMethodsWithSameNameTest() {
         String code = """
-                let instance = new Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>();
+                let instance = new Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members();
                 instance.value = 10;
                 instance.value++;
                 intStorage.add(instance.value);
@@ -82,7 +110,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void staticAndPrivateMemberCallsTest() {
         String code = """
-                typealias Members = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>;
+                typealias Members = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members;
                 intStorage.add(Members.shared);
                 intStorage.add(Members.shared());
                 let instance = new Members();
@@ -98,7 +126,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void inheritedMemberCallsTest() {
         String code = """
-                class Derived : Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members> {
+                class Derived : Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members {
                     void test() {
                         value = 7;
                         intStorage.add(value());
@@ -117,7 +145,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void callableFieldAndMethodWithSameNameTest() {
         String code = """
-                let instance = new Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>();
+                let instance = new Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members();
                 stringStorage.add(instance.task());
                 stringStorage.add((instance.task)());
                 stringStorage.add(instance.callback());
@@ -131,7 +159,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void noOverloadDoesNotFallBackToCallableFieldTest() {
         String code = """
-                let instance = new Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$Members>();
+                let instance = new Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members();
                 instance.⟦process⟧(1);
                 """;
 
@@ -144,12 +172,12 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void enumTest() {
         String code = """
-                int func(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA> e) {
+                int func(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA e) {
                     return e.getValue();
                 }
                 
-                intStorage.add(func(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_1));
-                intStorage.add(func(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_2));
+                intStorage.add(func(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_1));
+                intStorage.add(func(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_2));
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -161,18 +189,18 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void compareTest() {
         String code = """
-                int func1(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA> e) {
-                    return e == Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_1 ? 1 : 2;
+                int func1(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA e) {
+                    return e == Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_1 ? 1 : 2;
                 }
                 
-                int func2(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA> e) {
-                    return e != Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_1 ? 3 : 4;
+                int func2(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA e) {
+                    return e != Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_1 ? 3 : 4;
                 }
                 
-                intStorage.add(func1(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_1));
-                intStorage.add(func1(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_2));
-                intStorage.add(func2(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_1));
-                intStorage.add(func2(Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA>.VAL_2));
+                intStorage.add(func1(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_1));
+                intStorage.add(func1(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_2));
+                intStorage.add(func2(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_1));
+                intStorage.add(func2(Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$EnumA::VAL_2));
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -184,7 +212,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void vectorTest() {
         String code = """
-                let vector = new Java<java.util.Vector>();
+                let vector = new Java::java.util.Vector();
                 vector.add(false);
                 vector.add(1);
                 vector.add(4000000000L);
@@ -207,7 +235,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void hashtableTest() {
         String code = """
-                let table = new Java<java.util.Hashtable>();
+                let table = new Java::java.util.Hashtable();
                 table.put(false, 100);
                 table.put(200, true);
                 table.put("qq", "ww");
@@ -226,7 +254,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void boxingTest() {
         String code = """
-                let vector = new Java<java.util.Vector>();
+                let vector = new Java::java.util.Vector();
                 for (let i = 0; i < 10; i++) {
                     vector.add(i);
                 }
@@ -251,7 +279,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void interfaceMethodTest() {
         String code = """
-                Java<java.util.List> list = new Java<java.util.Vector>();
+                Java::java.util.List list = new Java::java.util.Vector();
                 for (let i = 10; i < 16; i++) {
                     list.add(i.toString());
                 }
@@ -272,8 +300,8 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionReturnTypeTest() {
         String code = """
-                Java<java.util.Vector>[] func() {
-                    let list = new Java<java.util.Vector>();
+                Java::java.util.Vector[] func() {
+                    let list = new Java::java.util.Vector();
                     for (let i = 1; i <= 5; i++) {
                         list.add(i);
                     }
@@ -295,7 +323,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void baseClassFieldTest() {
         String code = """
-                let instance = new Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$InheritedClass1>();
+                let instance = new Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$InheritedClass1();
                 instance.enabled = true;
                 boolStorage.add(instance.enabled);
                 """;
@@ -309,8 +337,8 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void characterTest() {
         String code = """
-                typealias Character = Java<java.lang.Character>;
-                typealias String = Java<java.lang.String>;
+                typealias Character = Java::java.lang.Character;
+                typealias String = Java::java.lang.String;
                 
                 string test = "";
                 for (int i = 0; i < 6; i++) {
@@ -329,7 +357,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void staticInterfaceMethodTest() {
         String code = """
-                let instance = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$MyInterface>.getInstance();
+                let instance = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyInterface::getInstance();
                 stringStorage.add(instance.getName());
                 """;
 
@@ -342,7 +370,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceDirectInvocationTest() {
         String code = """
-                let instance = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable>.getInstance();
+                let instance = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable::getInstance();
                 stringStorage.add(instance());
                 """;
 
@@ -355,7 +383,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceInvalidArgumentsTest() {
         String code = """
-                let instance = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$IntCallable>.getInstance();
+                let instance = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$IntCallable::getInstance();
                 stringStorage.add(instance⟦("text")⟧);
                 """;
 
@@ -369,7 +397,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceLambdaConversionTest() {
         String code = """
-                typealias MyCallable = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable>;
+                typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
                 MyCallable callable = () => "lambda";
                 stringStorage.add(callable());
                 """;
@@ -383,7 +411,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceFunctionGroupConversionTest() {
         String code = """
-                typealias MyCallable = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable>;
+                typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
                 string getValue() => "function";
                 
                 MyCallable callable = getValue;
@@ -399,7 +427,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceMethodGroupConversionTest() {
         String code = """
-                typealias MyCallable = Java<com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable>;
+                typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
                 MyCallable callable = api.getString;
                 stringStorage.add(callable());
                 """;
@@ -413,26 +441,26 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void constructorInvalidArguments() {
         String code = """
-                typealias ArrayList = Java<java.util.ArrayList>;
+                typealias ArrayList = Java::java.util.ArrayList;
                 ⟦new ArrayList("hello", "world")⟧;
                 """;
 
         String candidates = """
                 Candidates:
-                constructor Java<java.util.ArrayList>()
-                constructor Java<java.util.ArrayList>(int arg0)
-                constructor Java<java.util.ArrayList>(Java<java.util.Collection> arg0)""";
+                constructor Java::java.util.ArrayList()
+                constructor Java::java.util.ArrayList(int arg0)
+                constructor Java::java.util.ArrayList(Java::java.util.Collection arg0)""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
                 BinderErrors.NoOverloadedConstructors,
-                "Java<java.util.ArrayList>", 2, candidates);
+                "Java::java.util.ArrayList", 2, candidates);
     }
 
     @Test
     public void defaultValueTest() {
         String code = """
-                typealias ArrayList = Java<java.util.ArrayList>;
+                typealias ArrayList = Java::java.util.ArrayList;
                 ArrayList list;
                 objectStorage.add(list);
                 """;

@@ -342,8 +342,8 @@ public class FunctionTests extends ComparatorTest {
                 int max(int i1, int i2) => i1 > i2 ? i1 : i2;
                 int max(int i1, int i2, int i3) => max(max(i1, i2), i3);
                 int max(int i1, int i2, int i3, int i4) => max(max(i1, i2), max(i3, i4));
-                void func1(int i1, int i2, fn<(int, int) => int> callback) => intStorage.add(callback(i1, i2));
-                void func2(int i1, int i2, int i3, fn<(int, int, int) => int> callback) => intStorage.add(callback(i1, i2, i3));
+                void func1(int i1, int i2, (int, int) => int callback) => intStorage.add(callback(i1, i2));
+                void func2(int i1, int i2, int i3, (int, int, int) => int callback) => intStorage.add(callback(i1, i2, i3));
                 
                 func1(10, 9, max);
                 func2(5, 6, 4, max);

@@ -46,7 +46,7 @@ public class NullCoalescingTests extends ComparatorTest {
     @Test
     public void throwTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 string getStr() => null;
                 
@@ -118,7 +118,7 @@ public class NullCoalescingTests extends ComparatorTest {
     public void augmentedAssignmentTest2() {
         String code = """
                 string str = null;
-                str ??= throw new Java<java.lang.RuntimeException>();
+                str ??= throw new Java::java.lang.RuntimeException();
                 """;
 
         Runnable program = compile(ApiRoot.class, code);

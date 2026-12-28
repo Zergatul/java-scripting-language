@@ -68,45 +68,39 @@ public class BasicTests extends ComparatorTest {
     @Test
     public void genericFunctionTest1() {
         String code = """
-                fn<int => int> func = (x) =>
+                int => int func = (x) =>
                 """;
         comparator.assertSemanticEquals(
                 List.of(
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(1, 1, 0, 2)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 3, 2, 1)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 4, 3, 3)),
-                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 8, 7, 2)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 11, 10, 3)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 14, 13, 1)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 16, 15, 4)),
-                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 21, 20, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 23, 22, 1)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 24, 23, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 25, 24, 1)),
-                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 27, 26, 2))),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 1, 0, 3)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 5, 4, 2)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 8, 7, 3)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 12, 11, 4)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 17, 16, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 19, 18, 1)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 20, 19, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 21, 20, 1)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 23, 22, 2))),
                 highlight(code));
     }
 
     @Test
     public void genericFunctionTest2() {
         String code = """
-                fn<int => int> func = (x) => x
+                int => int func = (x) => x
                 """;
         comparator.assertSemanticEquals(
                 List.of(
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(1, 1, 0, 2)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 3, 2, 1)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 4, 3, 3)),
-                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 8, 7, 2)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 11, 10, 3)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 14, 13, 1)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 16, 15, 4)),
-                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 21, 20, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 23, 22, 1)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 24, 23, 1)),
-                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 25, 24, 1)),
-                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 27, 26, 2)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 30, 29, 1))),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 1, 0, 3)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 5, 4, 2)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 8, 7, 3)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 12, 11, 4)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 17, 16, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 19, 18, 1)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 20, 19, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 21, 20, 1)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 23, 22, 2)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(1, 26, 25, 1))),
                 highlight(code));
     }
 

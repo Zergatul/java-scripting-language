@@ -150,11 +150,11 @@ public class StackFrameTests {
     @Test
     public void commonJavaSuperclassFrameMergeTest() {
         String code = """
-                class First : Java<java.util.ArrayList> {}
-                class Second : Java<java.util.LinkedList> {}
+                class First : Java::java.util.ArrayList {}
+                class Second : Java::java.util.LinkedList {}
 
                 void test(boolean flag) {
-                    Java<java.util.AbstractList> result = new First();
+                    Java::java.util.AbstractList result = new First();
                     if (flag) {
                         result = new Second();
                     }
@@ -174,13 +174,13 @@ public class StackFrameTests {
     @Test
     public void inheritedJavaInterfaceFrameMergeTest() {
         String code = """
-                class Base : Java<java.lang.Runnable> {
+                class Base : Java::java.lang.Runnable {
                     public override void run() => intStorage.add(1);
                 }
                 class Child : Base {}
 
-                void test(boolean flag, Java<java.lang.Runnable> input) {
-                    Java<java.lang.Runnable> result = input;
+                void test(boolean flag, Java::java.lang.Runnable input) {
+                    Java::java.lang.Runnable result = input;
                     if (flag) {
                         result = new Child();
                     }
@@ -201,7 +201,7 @@ public class StackFrameTests {
         String code = """
                 void test(boolean flag) {
                     let value = 10;
-                    fn<() => int> result = () => value + 1;
+                    () => int result = () => value + 1;
                     if (flag) {
                         result = () => value + 2;
                     }

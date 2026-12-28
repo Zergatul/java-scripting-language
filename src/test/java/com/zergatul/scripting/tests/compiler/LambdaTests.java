@@ -629,7 +629,7 @@ public class LambdaTests extends ComparatorTest {
     public void localVariableShadowTest() {
         String code = """
                 int x = 100;
-                fn<int => int> add = a => {
+                int => int add = a => {
                     int x = 7;
                     return a + x;
                 };
@@ -650,7 +650,7 @@ public class LambdaTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                void once(Java<java.lang.Runnable> runnable)""";
+                void once(Java::java.lang.Runnable runnable)""";
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
@@ -666,14 +666,14 @@ public class LambdaTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                void multiple(int count, Java<java.lang.Runnable> runnable)
+                void multiple(int count, Java::java.lang.Runnable runnable)
                 """;
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
                 BinderErrors.MethodInvalidArguments,
                 "multiple",
-                "string, fn<() => void>",
+                "string, () => void",
                 candidates.trim());
     }
 
@@ -685,14 +685,14 @@ public class LambdaTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                void multiple(int count, Java<java.lang.Runnable> runnable)
+                void multiple(int count, Java::java.lang.Runnable runnable)
                 """;
 
         comparator.assertDiagnostics(
                 ApiRoot.class, code, "⟦⟧",
                 BinderErrors.MethodInvalidArguments,
                 "multiple",
-                "int, fn<? => void>",
+                "int, ? => void",
                 candidates.trim());
     }
 

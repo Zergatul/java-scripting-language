@@ -73,12 +73,12 @@ The built-in `string` type is directly backed by `java.lang.String` on the JVM.
 
 For low-level interop you can still expose the raw Java type, e.g.:
 ```c#
-typealias JString = Java<java.lang.String>;
+typealias JString = Java::java.lang.String;
 ```
 
-Both `string` and `Java<java.lang.String>` share the same underlying Java class. All type checks and casts (`is` / `as`) are based on that underlying Java class, so they are compatible:
+Both `string` and `Java::java.lang.String` share the same underlying Java class. All type checks and casts (`is` / `as`) are based on that underlying Java class, so they are compatible:
 ```c#
-Java<java.lang.Object> obj = ...;
+Java::java.lang.Object obj = ...;
 
 if (obj is string) {
     // true if obj actually contains a java.lang.String
@@ -92,7 +92,7 @@ string s1 = obj as string;
 JString s2 = obj as JString;
 ```
 
-Use `string` for normal scripting and only use `Java<java.lang.String>` (or its alias) when you specifically need to call Java APIs that require an explicit `java.lang.String` type, or you are doing low-level reflection.
+Use `string` for normal scripting and only use `Java::java.lang.String` (or its alias) when you specifically need to call Java APIs that require an explicit `java.lang.String` type, or you are doing low-level reflection.
 
 ### Variables
 ```c#
@@ -261,7 +261,7 @@ class MyClass {
     }
 }
 
-void test(fn<int => void> func) {
+void test(int => void func) {
     func(10);
 }
 
@@ -270,11 +270,27 @@ test(my.method); // prints "100", captures "my" variable into closure
 ```
 
 #### Functional Types
-You can describe functional types like this: `fn<() => void>` / `fn<int => string>` / `fn<(int, int, int) => fn<int => int>>`
+Use `=>` between parameter types and the return type. A single unnamed parameter can omit parentheses.
+Parameter names are optional and do not affect type identity.
+
+```ts
+typealias Action = () => void;
+typealias Mapper = int => string;
+typealias NamedMapper = (value: int) => string;
+typealias Compare = (left: int, right: int) => boolean;
+```
+
+Arrows associate to the right and array brackets bind more tightly than arrows.
+```ts
+typealias Factory = int => int => string;  // returns a mapper
+typealias Apply = (int => string) => string;  // takes a mapper
+typealias Split = string => string[];  // returns an array
+typealias Mappers = (int => string)[];  // array of mappers
+```
 
 You can use them as function parameters:
 ```c#
-void run(fn<() => void> func, int times) {
+void run(() => void func, int times) {
     for (let i = 0; i < times; i++) {
         func();
     }
@@ -286,7 +302,7 @@ run(() => debug.write("a"), 3); // writes "a" to debug 3 times
 As local variables:
 ```c#
 int x = 3;
-fn<int => int> add3 = a => a + x;
+int => int add3 = a => a + x;
 
 debug.write(add3(5).toString()); // writes 8
 ```
@@ -297,8 +313,8 @@ void write(string value) {
     debug.write(value);
 }
 
-fn<string => void> f = write;
-f();
+string => void f = write;
+f("example");
 ```
 
 #### async/await
@@ -367,18 +383,18 @@ if (x is ItemStack stack) {
 }
 ```
 
-This works for basic types like `int`, `string`, for defined classes, and for Java interop types, like `Java<java.lang.Object>`.
+This works for basic types like `int`, `string`, for defined classes, and for Java interop types, like `Java::java.lang.Object`.
 
 `as`-expression features:
 - if expression result can't be cast to target type, it evaluates as default value:
   ```c#
   let x = 1 as float; // 1 is int, it can't be cast to float, x is set 0.0
-  let y = new Java<java.lang.Object>() as string; // y is set to null
+  let y = new Java::java.lang.Object() as string; // y is set to null
   ```
 - transparently handles value types and their boxed variants:
   ```c#
-  typealias Object = Java<java.lang.Object>;
-  typealias Integer = Java<java.lang.Integer>;
+  typealias Object = Java::java.lang.Object;
+  typealias Integer = Java::java.lang.Integer;
 
   Object getInt() => 10;
 
@@ -388,7 +404,7 @@ This works for basic types like `int`, `string`, for defined classes, and for Ja
 
 Use `#cast(<expr>, <type>)` expression for strong check cast. If expression can't be cast to type, `ClassCastException` is thrown.
 ```c#
-typealias Object = Java<java.lang.Object>;
+typealias Object = Java::java.lang.Object;
 Object getInt() => 10;
 let x = #cast(getInt(), int); // x is 10
 ```
@@ -396,7 +412,7 @@ let x = #cast(getInt(), int); // x is 10
 ### `is` operator and pattern matching
 `is` operator supports basic pattern matching (similar to C#):
 ```c#
-typealias Object = Java<java.lang.Object>;
+typealias Object = Java::java.lang.Object;
 // ...
 Object o = func();
 
@@ -463,11 +479,11 @@ Null-coalescing operator is supported:
 string s1 = null;
 string s2 = "hello";
 string s3 = s1 ?? s2; // s3 is "hello" here
-string s4 = s1 ?? throw new Java<java.lang.RuntimeException>();
+string s4 = s1 ?? throw new Java::java.lang.RuntimeException();
 ```
 
 ### Boxing
-Wrapper classes (Java terminology) or boxed classes (C# terminology) are described like this: `Boxed<int>` (however you can't use such syntax in the code, you have to use `Java<java.lang.Integer>` instead).
+Wrapper classes (Java terminology) or boxed classes (C# terminology) are described like this: `Boxed<int>` (however you can't use such syntax in the code, you have to use `Java::java.lang.Integer` instead).
 Normally you don't need to use them explicitly, but you may often see them as parameters or return types when working with Java interop. Language supports automatic boxing/unboxing.
 
 For example, API method may return `Future<Boxed<boolean>>`, because `Future` type corresponds to `CompletableFuture` under the hood, and it actually has `java.lang.Boolean` as type parameter. But you can write code like this:
@@ -550,11 +566,11 @@ Using `virtual`/`override` is required for polymorphism. Methods/fields shadowin
 
 You can also extend Java classes:
 ```c#
-class MyList : Java<java.util.Vector> {
+class MyList : Java::java.util.Vector {
     void add(int value) => base.add(value);
     int get2(int index) => base.get(index) as int;
 }
-class FakeList : Java<java.util.Vector> {
+class FakeList : Java::java.util.Vector {
     override int size() => 0;
 }
 ```
@@ -668,9 +684,22 @@ let parts = str / ' ';   // ["hello", "world"]
 ```
 
 ### Java Interop
-Generic type syntax is not supported.
+Use `Java::` followed by a fully qualified class name. Generic type syntax is not supported.
+Dots belong to the Java name, so use `::` to access static members directly on a Java type.
+Named types and aliases support both `.` and `::` for static access.
+```ts
+typealias Math = Java::java.lang.Math;
+
+let a = Java::java.lang.Math::abs(-10);
+let b = Math::abs(-10);
+let c = Math.abs(-10);
+```
+
+The prefix `Java::` always starts a Java type. For a script type named `Java`, use `Java.member`.
+Use a dot for instance members.
+
 ```c#
-let table = new Java<java.util.Hashtable>();
+let table = new Java::java.util.Hashtable();
 table.put(false, 100);
 table.put(200, true);
 table.put("qq", "ww");
@@ -680,7 +709,7 @@ debug.write(table.get(200).toString());   // true
 debug.write(table.get(false).toString()); // 100
 
 // if you need to cast Object to specific type
-let obj = table.get("qq"); // type: Java<java.lang.Object>
+let obj = table.get("qq"); // type: Java::java.lang.Object
 let str = obj as string;   // cast to string
 debug.write(str);
 ```
@@ -694,9 +723,9 @@ Built-in script types already hide inherited `Object` methods from completion.
 To write complex scripts you often have to access private members.
 Language supports unique syntax to simplify this process:
 ```ts
-typealias Minecraft = Java<net.minecraft.client.Minecraft>;
+typealias Minecraft = Java::net.minecraft.client.Minecraft;
 
-let mc = Minecraft.#instance; // accessing package-private static field
+let mc = Minecraft::#instance; // accessing package-private static field
 mc.#rightClickDelay = 0; // modifying private instance field
 mc.#handleKeybinds(); // calling private method
 ```
@@ -705,9 +734,10 @@ Any "private" modifier is considered private by this syntax: private, package-pr
 This syntax doesn't switch the language into dynamic type mode (like `dynamic` keyword in C#),
 every private access/call is validated during compilation.
 
-Auto-completion is supported: `obj.#<cursor>` should pull private-only members.
+Use `obj.#member` for private instance members and `Type::#member` for private static members.
+Named types also support `Type.#member`. Completion after either private access operator lists only private members.
 
-Accessing private members is only allowed on `Java<...>` types.
+Accessing private members is only allowed on `Java::...` types.
 
 Under the hood such calls are highly optimized by using `MethodHandle` objects.
 Above example compiles to something like this in Java code:
@@ -751,9 +781,9 @@ log(x2);
 
 The most useful case for it is Java interop:
 ```c#
-typealias Minecraft = Java<net.minecraft.client.Minecraft>;
-typealias LocalPlayer = Java<net.minecraft.client.player.LocalPlayer>;
-typealias ClientLevel = Java<net.minecraft.client.multiplayer.ClientLevel>;
+typealias Minecraft = Java::net.minecraft.client.Minecraft;
+typealias LocalPlayer = Java::net.minecraft.client.player.LocalPlayer;
+typealias ClientLevel = Java::net.minecraft.client.multiplayer.ClientLevel;
 
 LocalPlayer player = Minecraft.instance.player;
 ClientLevel level = Minecraft.instance.level;
@@ -790,7 +820,7 @@ try {
 
 To `throw` exception use `throw` statement:
 ```c#
-typealias RuntimeException = Java<java.lang.RuntimeException>;
+typealias RuntimeException = Java::java.lang.RuntimeException;
 
 throw new RuntimeException();
 ```
@@ -799,16 +829,16 @@ throw new RuntimeException();
 In few cases `throw` behaves like expression, and not like statement:
 ```c#
 // in lambda
-typealias RuntimeException = Java<java.lang.RuntimeException>;
+typealias RuntimeException = Java::java.lang.RuntimeException;
 
-void log(fn<() => int> func) => debug.log(func().toString());
+void log(() => int func) => debug.log(func().toString());
 
 log(() => throw new RuntimeException());
 ```
 
 ```c#
 // in conditional expression
-typealias RuntimeException = Java<java.lang.RuntimeException>;
+typealias RuntimeException = Java::java.lang.RuntimeException;
 
 boolean b = api.getSomething();
 int value = b ? 100 : throw new RuntimeException();
@@ -816,7 +846,7 @@ int value = b ? 100 : throw new RuntimeException();
 
 ```c#
 // in null-coalescing expression
-typealias RuntimeException = Java<java.lang.RuntimeException>;
+typealias RuntimeException = Java::java.lang.RuntimeException;
 
 string value = api.getStr() ?? throw new RuntimeException();
 value ??= throw new RuntimeException();

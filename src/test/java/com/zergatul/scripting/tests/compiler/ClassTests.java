@@ -162,7 +162,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateMembersOnCapturedThisInLambdaTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private int field;
@@ -193,7 +193,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateConstructorFromLambdaTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private int value;
@@ -226,7 +226,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateMembersFromNestedLambdaTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private int value;
@@ -260,7 +260,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateMembersFromDeferredGenericLambdaTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private int value;
@@ -927,9 +927,9 @@ public class ClassTests extends ComparatorTest {
                 int overload() => x + 2;
                 int overload(int y) => x + y;
                 int overload(int y, int z) => x * y + z;
-                fn<() => int> func1() => overload;
-                fn<int => int> func2() => overload;
-                fn<(int, int) => int> func3() => overload;
+                () => int func1() => overload;
+                int => int func2() => overload;
+                (int, int) => int func3() => overload;
             }
             
             let c = new Class(12);
@@ -956,7 +956,7 @@ public class ClassTests extends ComparatorTest {
     public void captureVariablesConstructorTest() {
         String code = """
             class Class {
-                fn<int => int> func;
+                int => int func;
                 constructor(int factor) {
                     int add = 8;
                     func = x => x * factor + add;
@@ -977,7 +977,7 @@ public class ClassTests extends ComparatorTest {
     public void captureVariablesMethodTest() {
         String code = """
             class Class {
-                fn<int => int> func;
+                int => int func;
                 void create(int factor) {
                     int add = 8;
                     func = x => x * factor + add;

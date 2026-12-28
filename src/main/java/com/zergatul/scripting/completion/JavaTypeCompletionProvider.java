@@ -8,7 +8,6 @@ import com.zergatul.scripting.compiler.CompilationParameters;
 import com.zergatul.scripting.compiler.JavaInteropPolicy;
 import com.zergatul.scripting.lexer.Token;
 import com.zergatul.scripting.lexer.TokenType;
-import com.zergatul.scripting.lexer.ValueToken;
 
 import java.util.List;
 
@@ -31,8 +30,8 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
         if (!TextRange.isBetween2(
                 context.line,
                 context.column,
-                javaType.syntaxNode.openBracket,
-                javaType.syntaxNode.closeBracket)) {
+                javaType.syntaxNode.separator.getRange(),
+                javaType.syntaxNode.name.getRange().getEnd())) {
             return List.of();
         }
 
@@ -41,7 +40,7 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
             return List.of();
         }
 
-        String prefix = getPrefix(javaType, context.line, context.column);
+        String prefix = getPrefix(output.code(), javaType, context.line, context.column);
         return provider.suggest(prefix).stream()
                 .map(factory::getJavaTypeSuggestion)
                 .toList();
@@ -61,7 +60,7 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
         return null;
     }
 
-    private static String getPrefix(BoundJavaTypeNode javaType, int line, int column) {
+    private static String getPrefix(String code, BoundJavaTypeNode javaType, int line, int column) {
         List<Token> tokens = javaType.syntaxNode.name.tokens;
         int lastDotIndex = -1;
         for (int i = 0; i < tokens.size(); i++) {
@@ -77,14 +76,7 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
 
         StringBuilder builder = new StringBuilder();
         for (int i = 0; i < lastDotIndex; i++) {
-            Token token = tokens.get(i);
-            if (token instanceof ValueToken valueToken) {
-                builder.append(valueToken.value);
-            } else if (token.is(TokenType.DOT)) {
-                builder.append('.');
-            } else if (token.is(TokenType.DOLLAR)) {
-                builder.append('$');
-            }
+            builder.append(tokens.get(i).getRawValue(code));
         }
         return builder.toString();
     }

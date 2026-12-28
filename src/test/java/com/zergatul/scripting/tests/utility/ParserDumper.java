@@ -66,6 +66,8 @@ public class ParserDumper extends Dumper {
             case LAMBDA_EXPRESSION -> dump((LambdaExpressionNode) node);
             case IS_EXPRESSION -> dump((IsExpressionNode) node);
             case STATIC_REFERENCE -> dump((StaticReferenceNode) node);
+            case FUNCTION_TYPE_PARAMETER -> dump((FunctionTypeParameterNode) node);
+            case PARENTHESIZED_TYPE -> dump((ParenthesizedTypeNode) node);
             case FUNCTION_TYPE -> dump((FunctionTypeNode) node);
             default -> throw new InternalException(node.getClass().getName());
         }
@@ -621,11 +623,9 @@ public class ParserDumper extends Dumper {
         incIndent();
         dump(node.java);
         commaBreak();
-        dump(node.openBracket);
+        dump(node.separator);
         commaBreak();
         dump(node.name);
-        commaBreak();
-        dump(node.closeBracket);
         sb.append(")");
         decIndent();
     }
@@ -681,21 +681,41 @@ public class ParserDumper extends Dumper {
     private void dump(FunctionTypeNode node) {
         fullLine("new FunctionTypeNode(");
         incIndent();
-        dump(node.fn);
-        commaBreak();
-        dump(node.openBracket);
-        commaBreak();
         dump(node.openParen);
         commaBreak();
-        dumpList(TypeNode.class, node.parameterTypes);
+        dumpList(FunctionTypeParameterNode.class, node.parameters);
         commaBreak();
         dump(node.closeParen);
         commaBreak();
         dump(node.arrow);
         commaBreak();
         dump(node.returnTypeNode);
+        sb.append(")");
+        decIndent();
+    }
+
+    private void dump(FunctionTypeParameterNode node) {
+        fullLine("new FunctionTypeParameterNode(");
+        incIndent();
+        if (node.name != null) {
+            dump(node.name);
+            commaBreak();
+            dump(node.colon);
+            commaBreak();
+        }
+        dump(node.type);
+        sb.append(")");
+        decIndent();
+    }
+
+    private void dump(ParenthesizedTypeNode node) {
+        fullLine("new ParenthesizedTypeNode(");
+        incIndent();
+        dump(node.openParen);
         commaBreak();
-        dump(node.closeBracket);
+        dump(node.inner);
+        commaBreak();
+        dump(node.closeParen);
         sb.append(")");
         decIndent();
     }

@@ -32,9 +32,9 @@ public class ParametrizedTests {
     @Test
     public void parametersTest() {
         String code = """
-                let obj = new Java<com.zergatul.scripting.tests.compiler.ParametrizedTests$ParametrizedClass2>();
-                let instance1 = new Java<com.zergatul.scripting.tests.compiler.ParametrizedTests$InheritedClass>();
-                let instance2 = new Java<com.zergatul.scripting.tests.compiler.ParametrizedTests$SomeClass>();
+                let obj = new Java::com.zergatul.scripting.tests.compiler.ParametrizedTests$ParametrizedClass2();
+                let instance1 = new Java::com.zergatul.scripting.tests.compiler.ParametrizedTests$InheritedClass();
+                let instance2 = new Java::com.zergatul.scripting.tests.compiler.ParametrizedTests$SomeClass();
                 stringStorage.add(obj.doSomething(instance1, instance2));
                 """;
 

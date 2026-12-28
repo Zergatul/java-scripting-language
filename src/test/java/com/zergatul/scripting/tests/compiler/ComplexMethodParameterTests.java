@@ -31,7 +31,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                Java<java.lang.Object> modifyAttached(Java<com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType> type, Java<java.util.function.UnaryOperator> modifier)
+                Java::java.lang.Object modifyAttached(Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType type, Java::java.util.function.UnaryOperator modifier)
                 """;
 
         comparator.assertDiagnostics(
@@ -45,10 +45,10 @@ public class ComplexMethodParameterTests extends ComparatorTest {
     @Test
     public void unaryOperatorMethodSuccessTest() {
         String code = """
-                typealias Supplier = Java<java.util.function.Supplier>;
-                typealias UnaryOperator = Java<java.util.function.UnaryOperator>;
+                typealias Supplier = Java::java.util.function.Supplier;
+                typealias UnaryOperator = Java::java.util.function.UnaryOperator;
                 
-                class AttachmentImpl : Java<com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType> {
+                class AttachmentImpl : Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType {
                     override Supplier initializer() => () => "bo";
                 }
                 
@@ -72,7 +72,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                Java<java.lang.Comparable> getValueOrElse(Java<com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property> property, Java<java.lang.Comparable> defaultValue)
+                Java::java.lang.Comparable getValueOrElse(Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property property, Java::java.lang.Comparable defaultValue)
                 """;
 
         comparator.assertDiagnostics(
@@ -86,9 +86,9 @@ public class ComplexMethodParameterTests extends ComparatorTest {
     @Test
     public void recursiveComparableTypeParameterSuccessTest() {
         String code = """
-                typealias Comparable = Java<java.lang.Comparable>;
+                typealias Comparable = Java::java.lang.Comparable;
                 
-                class PropertyImpl : Java<com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property> {
+                class PropertyImpl : Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property {
                     Comparable value;
                     constructor(Comparable value) => this.value = value;
                     override Comparable get() => value;

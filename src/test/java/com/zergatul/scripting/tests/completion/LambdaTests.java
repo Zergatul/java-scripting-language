@@ -93,7 +93,7 @@ public class LambdaTests {
     public void singleWordStatementStartTest() {
         assertSuggestions("""
                 int x = 1;
-                fn<int => int> mapper = value => f<cursor>
+                int => int mapper = value => f<cursor>
                 x = 2;
                 """,
                 context -> Lists.of(
@@ -110,7 +110,7 @@ public class LambdaTests {
         // "value" will get bound properly
         assertSuggestions("""
                 int x = 1;
-                fn<int => int> mapper = value => <cursor>
+                int => int mapper = value => <cursor>
                 x = 2;
                 """,
                 context -> Lists.of(

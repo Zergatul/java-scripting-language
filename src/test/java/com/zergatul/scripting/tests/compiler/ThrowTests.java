@@ -25,7 +25,7 @@ public class ThrowTests {
     @Test
     public void basicTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 throw new RuntimeException();
                 """;
@@ -37,7 +37,7 @@ public class ThrowTests {
     @Test
     public void conditionalExpressionTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 boolean b = true;
                 intStorage.add(b ? 100 : throw new RuntimeException());
@@ -53,7 +53,7 @@ public class ThrowTests {
     @Test
     public void arrowFunctionTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 int func(int x1, int x2) => throw new RuntimeException();
                 
@@ -67,9 +67,9 @@ public class ThrowTests {
     @Test
     public void lambdaTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
-                void log(fn<() => int> func) => intStorage.add(func());
+                void log(() => int func) => intStorage.add(func());
                 
                 log(() => throw new RuntimeException());
                 """;
@@ -81,7 +81,7 @@ public class ThrowTests {
     @Test
     public void controlFlowTest1() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 int func() {
                     throw new RuntimeException();
@@ -97,7 +97,7 @@ public class ThrowTests {
     @Test
     public void controlFlowTest2() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 int func(boolean b) {
                     intStorage.add(b ? throw new RuntimeException("1") : throw new RuntimeException("2"));

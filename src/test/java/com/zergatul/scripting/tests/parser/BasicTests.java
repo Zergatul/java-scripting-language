@@ -6,6 +6,7 @@ import com.zergatul.scripting.SingleLineTextRange;
 import com.zergatul.scripting.lexer.*;
 import com.zergatul.scripting.parser.*;
 import com.zergatul.scripting.parser.nodes.*;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -514,9 +515,39 @@ public class BasicTests extends ParserTestBase {
     }
 
     @Test
+    public void groupedTypeSourceTest() {
+        String code = """
+                typealias Handler = ((key: Java::com.example.in.Key, value: int[]) => (int => string))[];
+                """;
+        ParserOutput result = parse(code);
+        comparator.assertEquals(List.of(), result.diagnostics());
+        Assertions.assertEquals(code, result.unit().asFullSource(code));
+    }
+
+    @Test
+    public void missingFunctionResultTest() {
+        ParserOutput result = parse("typealias F = int => ; int x = 1;");
+        comparator.assertEquals(List.of(
+                new DiagnosticMessage(ParserErrors.TypeExpected, new SingleLineTextRange(1, 22, 21, 1), ";")),
+                result.diagnostics());
+        Assertions.assertEquals(1, result.unit().statements.statements.size());
+    }
+
+    @Test
+    public void voidResultArrayTest() {
+        Assertions.assertFalse(parse("typealias F = () => void[];").diagnostics().isEmpty());
+        comparator.assertEquals(List.of(), parse("typealias F = (() => void)[];").diagnostics());
+    }
+
+    @Test
+    public void parenthesizedConstantPatternTest() {
+        comparator.assertEquals(List.of(), parse("let x = 1 is (1);").diagnostics());
+    }
+
+    @Test
     public void javaRawTypeTest() {
         ParserOutput result = parse("""
-                Java<com.example.ClassA> a;
+                Java::com.example.ClassA a;
                 """);
         comparator.assertEquals(List.of(), result.diagnostics());
         comparator.assertEquals(
@@ -526,16 +557,15 @@ public class BasicTests extends ParserTestBase {
                                 new VariableDeclarationNode(
                                         new JavaTypeNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "Java", new SingleLineTextRange(1, 1, 0, 4)),
-                                                new Token(TokenType.LESS, new SingleLineTextRange(1, 5, 4, 1)),
+                                                new Token(TokenType.COLON_COLON, new SingleLineTextRange(1, 5, 4, 2)),
                                                 new JavaQualifiedTypeNameNode(List.of(
-                                                        new ValueToken(TokenType.IDENTIFIER, "com", new SingleLineTextRange(1, 6, 5, 3)),
-                                                        new Token(TokenType.DOT, new SingleLineTextRange(1, 9, 8, 1)),
-                                                        new ValueToken(TokenType.IDENTIFIER, "example", new SingleLineTextRange(1, 10, 9, 7)),
-                                                        new Token(TokenType.DOT, new SingleLineTextRange(1, 17, 16, 1)),
-                                                        new ValueToken(TokenType.IDENTIFIER, "ClassA", new SingleLineTextRange(1, 18, 17, 6))),
-                                                        "com.example.ClassA"),
-                                                new Token(TokenType.GREATER, new SingleLineTextRange(1, 24, 23, 1))
-                                                        .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 25, 24, 1)))),
+                                                        new ValueToken(TokenType.IDENTIFIER, "com", new SingleLineTextRange(1, 7, 6, 3)),
+                                                        new Token(TokenType.DOT, new SingleLineTextRange(1, 10, 9, 1)),
+                                                        new ValueToken(TokenType.IDENTIFIER, "example", new SingleLineTextRange(1, 11, 10, 7)),
+                                                        new Token(TokenType.DOT, new SingleLineTextRange(1, 18, 17, 1)),
+                                                        new ValueToken(TokenType.IDENTIFIER, "ClassA", new SingleLineTextRange(1, 19, 18, 6))
+                                                                .withTrailingTrivia(new Trivia(TokenType.WHITESPACE, new SingleLineTextRange(1, 25, 24, 1)))),
+                                                        "com.example.ClassA")),
                                         new NameExpressionNode(
                                                 new ValueToken(TokenType.IDENTIFIER, "a", new SingleLineTextRange(1, 26, 25, 1))),
                                         null,

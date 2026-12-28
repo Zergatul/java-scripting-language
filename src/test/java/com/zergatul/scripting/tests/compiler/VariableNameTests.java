@@ -177,7 +177,7 @@ public class VariableNameTests {
     @Test
     public void lambdaTest() {
         Runnable program = compile("""
-                void process(fn<string => void> func) => func(api.getNull());
+                void process(string => void func) => func(api.getNull());
                 
                 process(sss => sss.substring(10));
                 """);

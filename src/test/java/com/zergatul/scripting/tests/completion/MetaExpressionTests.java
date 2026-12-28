@@ -2,6 +2,7 @@ package com.zergatul.scripting.tests.completion;
 
 import com.zergatul.scripting.lexer.TokenType;
 import com.zergatul.scripting.tests.completion.helpers.CompletionTestHelper;
+import com.zergatul.scripting.tests.completion.helpers.Lists;
 import com.zergatul.scripting.tests.completion.helpers.TestCompletionContext;
 import com.zergatul.scripting.tests.completion.suggestions.KeywordSuggestion;
 import com.zergatul.scripting.tests.completion.suggestions.Suggestion;
@@ -31,6 +32,17 @@ public class MetaExpressionTests {
                 let x = #type(<cursor>)
                 """,
                 context -> types);
+    }
+
+    @Test
+    public void functionTypeParameterTest() {
+        assertSuggestions("let x = #type((arg: <cursor>) => void);", context -> types);
+    }
+
+    @Test
+    public void functionTypeResultTest() {
+        assertSuggestions("let x = #type(int => <cursor>);",
+                context -> Lists.of(types, new KeywordSuggestion(TokenType.VOID)));
     }
 
     @Test

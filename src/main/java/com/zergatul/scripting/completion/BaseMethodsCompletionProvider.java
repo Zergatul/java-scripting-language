@@ -29,7 +29,7 @@ public class BaseMethodsCompletionProvider<T> extends AbstractCompletionProvider
 
         if (context.entry.node.is(BoundNodeType.PROPERTY_ACCESS_EXPRESSION)) {
             BoundPropertyAccessExpressionNode propertyAccessNode = (BoundPropertyAccessExpressionNode) context.entry.node;
-            if (propertyAccessNode.syntaxNode.callee.is(ParserNodeType.BASE_EXPRESSION)) {
+            if (!propertyAccessNode.syntaxNode.isStaticAccess() && propertyAccessNode.syntaxNode.callee.is(ParserNodeType.BASE_EXPRESSION)) {
                 if (propertyAccessNode.syntaxNode.operator.getRange().isBefore(context.line, context.column)) {
                     return getBaseClassMethodSuggestions(parameters, context);
                 }
@@ -42,7 +42,7 @@ public class BaseMethodsCompletionProvider<T> extends AbstractCompletionProvider
                     invalidExpressionNode.unboundNodes.size() == 1 &&
                     invalidExpressionNode.unboundNodes.getFirst() instanceof InvocationExpressionNode invocationNode &&
                     invocationNode.callee instanceof MemberAccessExpressionNode memberAccessNode &&
-                    memberAccessNode.callee.is(ParserNodeType.BASE_EXPRESSION);
+                    !memberAccessNode.isStaticAccess() && memberAccessNode.callee.is(ParserNodeType.BASE_EXPRESSION);
             if (isBaseMethodInvocation) {
                 InvocationExpressionNode invocationNode = (InvocationExpressionNode) invalidExpressionNode.unboundNodes.getFirst();
                 MemberAccessExpressionNode memberAccessNode = (MemberAccessExpressionNode) invocationNode.callee;

@@ -1491,7 +1491,8 @@ public class Binder {
     }
 
     private BoundExpressionNode bindInvocationExpression(InvocationExpressionNode invocation) {
-        if (invocation.callee instanceof MemberAccessExpressionNode memberAccessNode && memberAccessNode.callee.is(ParserNodeType.BASE_EXPRESSION)) {
+        if (invocation.callee instanceof MemberAccessExpressionNode memberAccessNode &&
+                !memberAccessNode.isStaticAccess() && memberAccessNode.callee.is(ParserNodeType.BASE_EXPRESSION)) {
             return bindBaseMethodCall(invocation);
         }
 
@@ -1840,13 +1841,15 @@ public class Binder {
         return new BoundArrayCreationExpressionNode(expression, typeNode, lengthExpression);
     }
 
-    private BoundArrayInitializerExpressionNode bindArrayInitializerExpression(ArrayInitializerExpressionNode expression) {
-        if (expression.typeNode.isNot(ParserNodeType.ARRAY_TYPE)) {
-            throw new InternalException();
+    private BoundExpressionNode bindArrayInitializerExpression(ArrayInitializerExpressionNode expression) {
+        BoundTypeNode typeNode = bindType(expression.typeNode);
+        if (!(typeNode.type instanceof SArrayType type)) {
+            if (typeNode.type != SUnknown.instance) {
+                addDiagnostic(BinderErrors.ArrayInitializerRequiresArrayType, expression.typeNode);
+            }
+            return new BoundInvalidExpressionNode(List.of(), List.of(expression), expression.getRange());
         }
 
-        BoundTypeNode typeNode = bindType(expression.typeNode);
-        SArrayType type = (SArrayType) typeNode.type;
         List<BoundExpressionNode> items = new ArrayList<>(expression.list.size());
         for (ExpressionNode e : expression.list.getNodes()) {
             items.add(convert(bindExpression(e), type.getElementsType()));
@@ -2085,7 +2088,9 @@ public class Binder {
 
     private BoundExpressionNode bindMemberAccessExpression(MemberAccessExpressionNode expression, boolean invocationContext) {
         BoundExpressionNode callee = bindExpressionOrStaticRef(expression.callee);
-        if (callee.type == SNull.instance) {
+        if (expression.isStaticAccess() && callee.type != SUnknown.instance && !(callee.type instanceof SStaticTypeReference)) {
+            addDiagnostic(BinderErrors.StaticAccessRequiresType, expression.operator);
+        } else if (callee.type == SNull.instance) {
             addDiagnostic(BinderErrors.CannotAccessNullMembers, expression.operator);
         } else if (callee.type != SUnknown.instance && !expression.name.value.isEmpty()) {
             BoundExpressionNode member = tryBindMemberAccess(expression, callee, invocationContext);
@@ -2679,10 +2684,15 @@ public class Binder {
                 }
             }
 
+            case PARENTHESIZED_TYPE -> {
+                ParenthesizedTypeNode group = (ParenthesizedTypeNode) type;
+                yield new BoundParenthesizedTypeNode(group, bindType(group.inner));
+            }
+
             case FUNCTION_TYPE -> {
                 FunctionTypeNode functionTypeNode = (FunctionTypeNode) type;
                 BoundTypeNode returnTypeNode = bindType(functionTypeNode.returnTypeNode);
-                List<BoundTypeNode> parameterTypeNodes = functionTypeNode.parameterTypes.getNodes().stream().map(this::bindType).toList();
+                List<BoundTypeNode> parameterTypeNodes = functionTypeNode.parameters.getNodes().stream().map(p -> bindType(p.type)).toList();
                 SGenericFunction functionType = context.getGenericFunction(returnTypeNode.type, parameterTypeNodes.stream().map(node -> node.type).toArray(SType[]::new));
                 yield new BoundFunctionTypeNode(
                         functionTypeNode,
@@ -2903,7 +2913,7 @@ public class Binder {
         return dependencies.iterator();
     }
 
-    private void collectAliasDependencies(TypeNode type, List<TypeAliasSymbol> dependencies) {
+    private void collectAliasDependencies(ParserNode type, List<TypeAliasSymbol> dependencies) {
         if (type instanceof CustomTypeNode custom) {
             SymbolRef symbol = getSymbol(custom.value);
             if (symbol != null && symbol.get() instanceof TypeAliasSymbol alias) {
@@ -2911,7 +2921,7 @@ public class Binder {
             }
         } else {
             for (Locatable child : type.getChildNodes()) {
-                if (child instanceof TypeNode nested) {
+                if (child instanceof ParserNode nested) {
                     collectAliasDependencies(nested, dependencies);
                 }
             }

@@ -17,6 +17,8 @@ public enum TokenType {
     DOLLAR,
     COMMA,
     COLON,
+    COLON_COLON,
+    COLON_COLON_HASH,
     SEMICOLON,
     EXCLAMATION,
     AMPERSAND,

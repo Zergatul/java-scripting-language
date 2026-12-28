@@ -27,12 +27,43 @@ public class GenericFunctionTests extends ComparatorTest {
     }
 
     @Test
+    public void groupedFunctionTypesTest() {
+        compile(ApiRoot.class, """
+                (int => int) => int apply = f => f(10);
+                (int => int)[] operations = new (int => int)[] { x => x + 1, x => x * 2 };
+                int => int[] pair = x => [x, x + 1];
+                intStorage.add(apply(operations[0]));
+                intStorage.add(operations[1](6));
+                intStorage.add(pair(12)[1]);
+                """).run();
+
+        Assertions.assertEquals(List.of(11, 12, 13), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void parameterNamesDoNotAffectFunctionIdentityTest() {
+        compile(ApiRoot.class, """
+                typealias Mapper = (value: Number) => Number;
+                typealias Number = (int);
+
+                Mapper increment = x => x + 1;
+                (n: int) => int named = increment;
+                int => int unnamed = named;
+                (int) => int grouped = unnamed;
+                (f: int => int, arg: int) => int apply = (f, x) => f(x);
+                intStorage.add(apply(grouped, 41));
+                """).run();
+
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void conversionFromFunctionTest() {
         String code = """
                 int f1() => 10;
                 int f2() => 20;
                 int f3() => 30;
-                fn<() => int> func(int p) {
+                () => int func(int p) {
                     if (p == 1) return f1;
                     if (p == 2) return f2;
                     return f3;
@@ -58,7 +89,7 @@ public class GenericFunctionTests extends ComparatorTest {
                 int f1() => 10;
                 int f2() => 20;
                 int f3() => 30;
-                int sqr(fn<() => int> func) {
+                int sqr(() => int func) {
                     return func() * func();
                 }
                 
@@ -79,7 +110,7 @@ public class GenericFunctionTests extends ComparatorTest {
                 void f1() => intStorage.add(1);
                 void f2() => intStorage.add(2);
                 void f3() => intStorage.add(3);
-                void run(fn<() => void> func) => func();
+                void run(() => void func) => func();
                 
                 run(f3);
                 run(f2);
@@ -96,7 +127,7 @@ public class GenericFunctionTests extends ComparatorTest {
     public void returnLambdaTest() {
         String code = """
                 int sum(int x1, int x2) => x1 + x2;
-                fn<int => int> add(int x) => y => sum(x, y);
+                int => int add(int x) => y => sum(x, y);
                 
                 let add1 = add(1);
                 let add5 = add(5);
@@ -118,7 +149,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void returnInnerLambdaTest1() {
         String code = """
-                fn<int => fn<int => int>> func(int a) =>
+                int => int => int func(int a) =>
                     x => y => (x + y) * a;
                 
                 intStorage.add(func(9)(8)(7));
@@ -133,7 +164,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void returnInnerLambdaTest2() {
         String code = """
-                fn<int => fn<int => fn<int => int>>> func(int a) =>
+                int => int => int => int func(int a) =>
                     x => y => z => (x * y + z) * a;
                 
                 intStorage.add(func(9)(8)(7)(6));
@@ -148,7 +179,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void variableDeclarationTest1() {
         String code = """
-                fn<(int, int, int) => int> func = (a, b, c) => a * b + c;
+                (int, int, int) => int func = (a, b, c) => a * b + c;
                 intStorage.add(func(7, 8, 9));
                 """;
 
@@ -210,7 +241,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void inferStaticAndBuiltInMethodsTest() {
         String code = """
-                let toInt = Java<java.lang.Math>.toIntExact;
+                let toInt = Java::java.lang.Math::toIntExact;
                 let contains = "abc".contains;
                 intStorage.add(toInt(123));
                 boolStorage.add(contains("ab"));
@@ -242,10 +273,10 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void inferInterfaceAndPrivateMethodsTest() {
         String code = """
-                typealias List = Java<java.util.List>;
-                List list = new Java<java.util.ArrayList>();
+                typealias List = Java::java.util.List;
+                List list = new Java::java.util.ArrayList();
                 let count = list.size;
-                let read = new Java<com.zergatul.scripting.tests.compiler.GenericFunctionTests$Data>().#read;
+                let read = new Java::com.zergatul.scripting.tests.compiler.GenericFunctionTests$Data().#read;
                 list.add("one");
                 intStorage.add(count());
                 intStorage.add(read());
@@ -279,27 +310,27 @@ public class GenericFunctionTests extends ComparatorTest {
                     int value;
                 }
                 let data = new Data();
-                fn<() => int> invalid = ⟦data.value⟧;
-                fn<() => int> func = () => 1;
+                () => int invalid = ⟦data.value⟧;
+                () => int func = () => 1;
                 string text = ⟪func⟫;
-                fn<int => int> other = ⟨func⟩;
+                int => int other = ⟨func⟩;
                 """;
 
         comparator.assertDiagnostics(
                 ApiRoot.class,
                 code,
-                new MarkedDiagnostic("⟦⟧", BinderErrors.CannotImplicitlyConvert, "int", "fn<() => int>"),
-                new MarkedDiagnostic("⟪⟫", BinderErrors.CannotImplicitlyConvert, "fn<() => int>", "string"),
-                new MarkedDiagnostic("⟨⟩", BinderErrors.CannotImplicitlyConvert, "fn<() => int>", "fn<int => int>"));
+                new MarkedDiagnostic("⟦⟧", BinderErrors.CannotImplicitlyConvert, "int", "() => int"),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.CannotImplicitlyConvert, "() => int", "string"),
+                new MarkedDiagnostic("⟨⟩", BinderErrors.CannotImplicitlyConvert, "() => int", "int => int"));
     }
 
     @Test
     public void functionReferenceConversionsTest() {
         String code = """
-                fn<() => int> func = null;
+                () => int func = null;
                 func = () => 42;
-                fn<() => int> copy = func;
-                Java<java.lang.Object> obj = copy;
+                () => int copy = func;
+                Java::java.lang.Object obj = copy;
                 boolStorage.add(obj != null);
                 intStorage.add(copy());
                 """;
@@ -319,7 +350,7 @@ public class GenericFunctionTests extends ComparatorTest {
                     void add(int x) { intStorage.add(this.delta + x); }
                 }
                 
-                fn<int => void> func = new MyClass(10).add;
+                int => void func = new MyClass(10).add;
                 func(1); func(3); func(5);
                 """;
 
@@ -340,9 +371,9 @@ public class GenericFunctionTests extends ComparatorTest {
                     void add(int x, int y, int z) { intStorage.add(this.delta + x + y * z); }
                 }
                 
-                fn<int => void> func1 = new MyClass(10).add;
-                fn<(int, int) => void> func2 = new MyClass(10).add;
-                fn<(int, int, int) => void> func3 = new MyClass(10).add;
+                int => void func1 = new MyClass(10).add;
+                (int, int) => void func2 = new MyClass(10).add;
+                (int, int, int) => void func3 = new MyClass(10).add;
                 
                 func1(8);
                 func2(9, 9);
@@ -364,12 +395,12 @@ public class GenericFunctionTests extends ComparatorTest {
                     void add(int x, int y) { intStorage.add(this.delta + x + y); }
                 }
                 
-                fn<int => void> func1 = new MyClass(10).add;
+                int => void func1 = new MyClass(10).add;
                 """;
 
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(7, 25, 176, 19),
-                        "<MethodGroup>", "fn<int => void>")),
+                new DiagnosticMessage(BinderErrors.CannotImplicitlyConvert, new SingleLineTextRange(7, 21, 172, 19),
+                        "<MethodGroup>", "int => void")),
                 getDiagnostics(ApiRoot.class, code));
     }
 
@@ -377,7 +408,7 @@ public class GenericFunctionTests extends ComparatorTest {
     public void classFieldTest() {
         String code = """
                 class MyClass {
-                    fn<int => int> func;
+                    int => int func;
                 }
                 
                 let c = new MyClass();
@@ -396,7 +427,7 @@ public class GenericFunctionTests extends ComparatorTest {
     public void localFunctionCaptureTest() {
         String code = """
                 int x = 3;
-                fn<int => int> add = a => a + x;
+                int => int add = a => a + x;
                 intStorage.add(add(5));
                 """;
 
@@ -409,15 +440,15 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void defaultValueTest() {
         String code = """
-                ⟪static fn<int => int> add;⟫
-                ⟦fn<int => boolean> sub;⟧
+                ⟪static int => int add;⟫
+                ⟦int => boolean sub;⟧
                 """;
 
         comparator.assertDiagnostics(
                 ApiRoot.class,
                 code,
-                new MarkedDiagnostic("⟪⟫", BinderErrors.NoDefaultValue, "fn<int => int>"),
-                new MarkedDiagnostic("⟦⟧", BinderErrors.NoDefaultValue, "fn<int => boolean>"));
+                new MarkedDiagnostic("⟪⟫", BinderErrors.NoDefaultValue, "int => int"),
+                new MarkedDiagnostic("⟦⟧", BinderErrors.NoDefaultValue, "int => boolean"));
     }
 
     public static class Data {

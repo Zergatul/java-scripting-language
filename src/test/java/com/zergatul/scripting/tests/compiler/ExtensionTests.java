@@ -206,7 +206,7 @@ public class ExtensionTests extends ComparatorTest {
     public void capturingVariableTest() {
         String code = """
                 extension(int) {
-                    fn<int => int> createMultiplier() {
+                    int => int createMultiplier() {
                         int self = this;
                         return x => x * self;
                     }
@@ -230,7 +230,7 @@ public class ExtensionTests extends ComparatorTest {
     public void capturingParameterTest() {
         String code = """
                 extension(int) {
-                    fn<int => int> createLinearFunction(int add) {
+                    int => int createLinearFunction(int add) {
                         int self = this;
                         return x => x * self + add;
                     }
@@ -251,7 +251,7 @@ public class ExtensionTests extends ComparatorTest {
     @Test
     public void javaTypeTest() {
         String code = """
-                extension(Java<java.util.Hashtable>) {
+                extension(Java::java.util.Hashtable) {
                     int getInt(string key) {
                         let value = this.get(key);
                         if (value is int) {
@@ -262,7 +262,7 @@ public class ExtensionTests extends ComparatorTest {
                     }
                 }
                 
-                let table = new Java<java.util.Hashtable>();
+                let table = new Java::java.util.Hashtable();
                 table.put("key1", 123);
                 table.put("key2", "");
                 intStorage.add(table.getInt("key1"));
@@ -279,7 +279,7 @@ public class ExtensionTests extends ComparatorTest {
     @Test
     public void classInheritanceTest() {
         String code = """
-                extension(Java<java.util.Dictionary>) {
+                extension(Java::java.util.Dictionary) {
                     int getInt(string key) {
                         let value = this.get(key);
                         if (value is int) {
@@ -290,7 +290,7 @@ public class ExtensionTests extends ComparatorTest {
                     }
                 }
                 
-                let table = new Java<java.util.Hashtable>();
+                let table = new Java::java.util.Hashtable();
                 table.put("key1", 123);
                 table.put("key2", "");
                 intStorage.add(table.getInt("key1"));
@@ -307,7 +307,7 @@ public class ExtensionTests extends ComparatorTest {
     @Test
     public void interfaceInheritanceTest() {
         String code = """
-                extension(Java<java.util.Map>) {
+                extension(Java::java.util.Map) {
                     int getInt(string key) {
                         let value = this.get(key);
                         if (value is int) {
@@ -318,7 +318,7 @@ public class ExtensionTests extends ComparatorTest {
                     }
                 }
                 
-                let table = new Java<java.util.Hashtable>();
+                let table = new Java::java.util.Hashtable();
                 table.put("key1", 123);
                 table.put("key2", "");
                 intStorage.add(table.getInt("key1"));

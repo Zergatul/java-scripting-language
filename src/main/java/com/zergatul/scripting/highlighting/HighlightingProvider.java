@@ -108,6 +108,7 @@ public class HighlightingProvider {
             case OBJECT_INVOCATION -> process((BoundObjectInvocationExpression) node);
             case PARAMETER -> process((BoundParameterNode) node);
             case PARAMETER_LIST -> process((BoundParameterListNode) node);
+            case PARENTHESIZED_TYPE -> process((BoundParenthesizedTypeNode) node);
             case PARENTHESIZED_EXPRESSION -> process((BoundParenthesizedExpressionNode) node);
             case PREDEFINED_TYPE -> process((BoundPredefinedTypeNode) node);
             case PROPERTY -> process((BoundPropertyNode) node);
@@ -491,18 +492,26 @@ public class HighlightingProvider {
     }
 
     private void process(BoundFunctionTypeNode node) {
-        process(node.syntaxNode.fn, SemanticTokenType.KEYWORD);
-        process(node.syntaxNode.openBracket, SemanticTokenType.BRACKET);
-        if (node.syntaxNode.openParen != null) {
-            process(node.syntaxNode.openParen);
+        FunctionTypeNode syntax = node.syntaxNode;
+        if (syntax.openParen != null) {
+            process(syntax.openParen);
         }
-        process(node.syntaxNode.parameterTypes, node.parameterTypeNodes);
-        if (node.syntaxNode.closeParen != null) {
-            process(node.syntaxNode.closeParen);
+        for (int i = 0; i < node.parameterTypeNodes.size(); i++) {
+            FunctionTypeParameterNode parameter = syntax.parameters.getNodeAt(i);
+            if (parameter.name != null) {
+                process(parameter.name);
+                process(parameter.colon);
+            }
+            process(node.parameterTypeNodes.get(i));
+            if (i < syntax.parameters.getCommas().size()) {
+                process(syntax.parameters.getCommaAfter(i));
+            }
         }
-        process(node.syntaxNode.arrow);
+        if (syntax.closeParen != null) {
+            process(syntax.closeParen);
+        }
+        process(syntax.arrow);
         process(node.returnTypeNode);
-        process(node.syntaxNode.closeBracket, SemanticTokenType.BRACKET);
     }
 
     private void process(BoundGeneratorContinueNode node) {
@@ -580,11 +589,10 @@ public class HighlightingProvider {
 
     private void process(BoundJavaTypeNode node) {
         process(node.syntaxNode.java, SemanticTokenType.TYPE);
-        process(node.syntaxNode.openBracket);
+        process(node.syntaxNode.separator);
         for (Token token : node.syntaxNode.name.tokens) {
             process(token, SemanticTokenType.TYPE);
         }
-        process(node.syntaxNode.closeBracket);
     }
 
     private void process(BoundLambdaExpressionNode node) {
@@ -691,6 +699,12 @@ public class HighlightingProvider {
     private void process(BoundParameterListNode node) {
         process(node.syntaxNode.openParen);
         process(node.syntaxNode.parameters, node.parameters);
+        process(node.syntaxNode.closeParen);
+    }
+
+    private void process(BoundParenthesizedTypeNode node) {
+        process(node.syntaxNode.openParen);
+        process(node.inner);
         process(node.syntaxNode.closeParen);
     }
 
@@ -919,7 +933,7 @@ public class HighlightingProvider {
                 case IDENTIFIER -> SemanticTokenType.IDENTIFIER;
                 case LEFT_PARENTHESES, LEFT_CURLY_BRACKET, LEFT_SQUARE_BRACKET, RIGHT_PARENTHESES, RIGHT_CURLY_BRACKET,
                      RIGHT_SQUARE_BRACKET -> SemanticTokenType.BRACKET;
-                case DOT, DOT_HASH, DOLLAR, COMMA, SEMICOLON, COLON -> SemanticTokenType.SEPARATOR;
+                case DOT, DOT_HASH, COLON_COLON, COLON_COLON_HASH, DOLLAR, COMMA, SEMICOLON, COLON -> SemanticTokenType.SEPARATOR;
                 case PLUS, PLUS_PLUS, PLUS_EQUAL, MINUS, MINUS_MINUS, MINUS_EQUAL, ASTERISK, ASTERISK_EQUAL, SLASH,
                      SLASH_EQUAL, PERCENT, PERCENT_EQUAL, AMPERSAND, AMPERSAND_AMPERSAND, AMPERSAND_EQUAL, PIPE,
                      PIPE_PIPE, PIPE_EQUAL, EQUAL, EQUAL_EQUAL, GREATER, GREATER_EQUAL, LESS, LESS_EQUAL, EXCLAMATION,

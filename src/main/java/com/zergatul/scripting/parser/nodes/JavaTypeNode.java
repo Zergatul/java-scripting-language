@@ -10,16 +10,14 @@ import java.util.List;
 public class JavaTypeNode extends TypeNode {
 
     public final Token java;
-    public final Token openBracket;
+    public final Token separator;
     public final JavaQualifiedTypeNameNode name;
-    public final Token closeBracket;
 
-    public JavaTypeNode(Token java, Token openBracket, JavaQualifiedTypeNameNode name, Token closeBracket) {
-        super(ParserNodeType.JAVA_TYPE, TextRange.combine(java, closeBracket));
+    public JavaTypeNode(Token java, Token separator, JavaQualifiedTypeNameNode name) {
+        super(ParserNodeType.JAVA_TYPE, TextRange.combine(java, name));
         this.java = java;
-        this.openBracket = openBracket;
+        this.separator = separator;
         this.name = name;
-        this.closeBracket = closeBracket;
     }
 
     @Override
@@ -34,6 +32,6 @@ public class JavaTypeNode extends TypeNode {
 
     @Override
     public List<Locatable> getChildNodes() {
-        return List.of(java, openBracket, name, closeBracket);
+        return List.of(java, separator, name);
     }
 }

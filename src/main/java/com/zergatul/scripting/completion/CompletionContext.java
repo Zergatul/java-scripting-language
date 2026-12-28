@@ -614,6 +614,18 @@ public class CompletionContext {
                 yield TextRange.isBetween(line, column, typeAliasNode.syntaxNode.equal, typeAliasNode.syntaxNode.semicolon);
             }
 
+            case PARENTHESIZED_TYPE -> {
+                BoundParenthesizedTypeNode group = (BoundParenthesizedTypeNode) entry.node;
+                yield TextRange.isBetween2(line, column, group.syntaxNode.openParen, group.syntaxNode.closeParen);
+            }
+
+            case FUNCTION_TYPE -> {
+                BoundFunctionTypeNode function = (BoundFunctionTypeNode) entry.node;
+                yield TextRange.isBetween2(line, column, function.syntaxNode.arrow, function.returnTypeNode) ||
+                        (function.syntaxNode.openParen != null && function.syntaxNode.closeParen != null &&
+                                TextRange.isBetween2(line, column, function.syntaxNode.openParen, function.syntaxNode.closeParen));
+            }
+
             case INVALID_TYPE, PREDEFINED_TYPE, CUSTOM_TYPE, DECLARED_CLASS_TYPE -> {
                 yield entry.parent.node.isNot(BoundNodeType.CLASS_DECLARATION);
             }
@@ -657,6 +669,14 @@ public class CompletionContext {
             }
 
             case CLASS_DECLARATION -> canClassMember();
+
+            case FUNCTION_TYPE -> {
+                BoundFunctionTypeNode function = (BoundFunctionTypeNode) entry.node;
+                yield TextRange.isBetween2(line, column, function.syntaxNode.arrow, function.returnTypeNode);
+            }
+
+            case CUSTOM_TYPE, PREDEFINED_TYPE, VOID_TYPE -> entry.parent.node instanceof BoundFunctionTypeNode function &&
+                    function.returnTypeNode == entry.node;
 
             case EXTENSION_DECLARATION -> {
                 BoundExtensionNode extension = (BoundExtensionNode) entry.node;

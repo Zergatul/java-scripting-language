@@ -47,13 +47,13 @@ public class DefinitionTests extends ComparatorTest {
     @Test
     public void lambdaParameterTest() {
         checkDefinition("""
-                int func(fn<int => int> mapper) {
+                int func(int => int mapper) {
                     return mapper(0);
                 }
                 func(x => x + 1);
                 """,
                 4, 11,
-                new SingleLineTextRange(4, 6, 63, 1));
+                new SingleLineTextRange(4, 6, 59, 1));
     }
 
     @Test

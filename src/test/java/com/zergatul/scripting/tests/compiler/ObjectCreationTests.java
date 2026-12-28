@@ -44,9 +44,9 @@ public class ObjectCreationTests {
     @Test
     public void basicTest2() {
         String code = """
-                let a = new Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeD>();
-                let b = new Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeE>();
-                let c = new Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeF>();
+                let a = new Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeD();
+                let b = new Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeE();
+                let c = new Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeF();
                 stringStorage.add(#typeof(a).name);
                 stringStorage.add(#typeof(b).name);
                 stringStorage.add(#typeof(c).name);
@@ -56,16 +56,16 @@ public class ObjectCreationTests {
         program.run();
 
         Assertions.assertIterableEquals(ApiRoot.stringStorage.list, List.of(
-                "Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeD>",
-                "Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeE>",
-                "Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeF>"));
+                "Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeD",
+                "Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeE",
+                "Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeF"));
     }
 
     @Test
     public void basicTest3() {
         String code = """
-                let instance = new Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeH>(
-                    new Java<com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeG>(123));
+                let instance = new Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeH(
+                    new Java::com.zergatul.scripting.tests.compiler.ObjectCreationTests$TypeG(123));
                 intStorage.add(instance.g.value);
                 """;
 

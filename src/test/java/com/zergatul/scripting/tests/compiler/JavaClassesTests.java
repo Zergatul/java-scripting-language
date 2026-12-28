@@ -64,7 +64,7 @@ public class JavaClassesTests extends ComparatorTest {
     @Test
     public void interfaceAndScriptObjectMethodsTest() {
         compile(ApiRoot.class, """
-                typealias Named = Java<com.zergatul.scripting.tests.compiler.JavaClassesTests$Named>;
+                typealias Named = Java::com.zergatul.scripting.tests.compiler.JavaClassesTests$Named;
                 class Item : Named {
                     int getHash() => hashCode();
                 }
@@ -82,7 +82,7 @@ public class JavaClassesTests extends ComparatorTest {
     public void builtInObjectMethodsTest() {
         compile(ApiRoot.class, """
                 let array = [1, 2];
-                fn<int => int> f = x => x;
+                int => int f = x => x;
                 boolStorage.add(array.equals(array));
                 boolStorage.add(f.equals(f));
                 stringStorage.add("text".toString());

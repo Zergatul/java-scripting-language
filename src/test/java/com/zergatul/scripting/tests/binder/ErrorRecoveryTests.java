@@ -52,7 +52,7 @@ public class ErrorRecoveryTests extends BinderTestBase {
                 new DiagnosticMessage(
                         BinderErrors.MemberDoesNotExist,
                         new SingleLineTextRange(2, 1, 9, 3),
-                        "Java<com.zergatul.scripting.tests.compiler.helpers.FutureHelper>",
+                        "Java::com.zergatul.scripting.tests.compiler.helpers.FutureHelper",
                         "run")),
                 result.diagnostics());
     }
@@ -200,7 +200,7 @@ public class ErrorRecoveryTests extends BinderTestBase {
     @Test
     public void equalsToUndefinedVariableTest() {
         BinderOutput result = bind("""
-                typealias JString = Java<java.lang.String>;
+                typealias JString = Java::java.lang.String;
                 JString var = "";
                 if (var == abc) {}
                 """);

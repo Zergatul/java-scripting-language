@@ -107,7 +107,7 @@ public class NullTests extends ComparatorTest {
     public void canPassNullToReferenceParameterTest() {
         String code = """
                 void takesString(string s) => stringStorage.add(s);
-                void takesObject(Java<java.lang.Object> o) {
+                void takesObject(Java::java.lang.Object o) {
                     boolStorage.add(o == null);
                 }
                 
@@ -163,8 +163,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void conditionalExpressionWithDifferentReferenceTypesTest() {
         String code = """
-                typealias JObject = Java<java.lang.Object>;
-                typealias JString = Java<java.lang.String>;
+                typealias JObject = Java::java.lang.Object;
+                typealias JString = Java::java.lang.String;
                 
                 JObject o = new JString("hi");
                 boolean cond = true;
@@ -176,7 +176,7 @@ public class NullTests extends ComparatorTest {
                 string s2 = cond ? "a" : null;
                 string s3 = cond ? null : "b";
                 
-                // null vs Java<String>
+                // null vs Java::String
                 JString js = cond ? null : new JString("x");
                 
                 stringStorage.add(s1);
@@ -292,10 +292,10 @@ public class NullTests extends ComparatorTest {
     @Test
     public void isOperatorWithNullAndAliasesTest() {
         String code = """
-                typealias JString = Java<java.lang.String>;
+                typealias JString = Java::java.lang.String;
                 
-                Java<java.lang.Object> a = null;
-                Java<java.lang.Object> b = new JString("hi");
+                Java::java.lang.Object a = null;
+                Java::java.lang.Object b = new JString("hi");
                 
                 boolStorage.add(a is string);   // null
                 boolStorage.add(a is JString);  // null
@@ -314,10 +314,10 @@ public class NullTests extends ComparatorTest {
     @Test
     public void asOperatorWithNullAndAliasesTest() {
         String code = """
-                typealias JString = Java<java.lang.String>;
+                typealias JString = Java::java.lang.String;
                 
-                Java<java.lang.Object> a = null;
-                Java<java.lang.Object> b = new JString("hi");
+                Java::java.lang.Object a = null;
+                Java::java.lang.Object b = new JString("hi");
                 
                 string s1 = a as string;
                 JString s2 = a as JString;

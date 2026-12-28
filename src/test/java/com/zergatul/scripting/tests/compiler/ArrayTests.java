@@ -28,6 +28,23 @@ public class ArrayTests extends ComparatorTest {
     }
 
     @Test
+    public void groupedArrayInitializerTest() {
+        compile(ApiRoot.class, """
+                let array = new (int[]) { 42 };
+                intStorage.add(array[0]);
+                """).run();
+
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void nonArrayInitializerTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                let array = new ⟦(int)⟧ { 42 };
+                """, "⟦⟧", BinderErrors.ArrayInitializerRequiresArrayType);
+    }
+
+    @Test
     public void initialValueTest() {
         String code = """
                 int[] array;

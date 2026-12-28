@@ -204,7 +204,7 @@ public class ObjectMemberTests {
     @Test
     public void inheritedAnnotationKeepsOverrideVisibleTest() {
         assertSuggestions("""
-                let api2 = new Java<com.zergatul.scripting.tests.completion.ObjectMemberTests$DerivedApi>();
+                let api2 = new Java::com.zergatul.scripting.tests.completion.ObjectMemberTests$DerivedApi();
                 api2.<cursor>
                 """,
                 context -> List.of(
@@ -215,13 +215,13 @@ public class ObjectMemberTests {
     @Test
     public void annotatedBaseClassTest() {
         assertSuggestions("""
-                class Child : Java<com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi> {
+                class Child : Java::com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi {
                     void test() { base.<cursor> }
                 }
                 """,
                 context -> List.of(MethodSuggestion.getInstance(SomeApi.class, "doSomething")));
         assertSuggestions("""
-                class Child : Java<com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi> {
+                class Child : Java::com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi {
                     override string toString() => "child";
                 }
                 new Child().<cursor>
@@ -234,7 +234,7 @@ public class ObjectMemberTests {
     @Test
     public void interfaceObjectMethodsTest() {
         assertSuggestions("""
-                Java<java.lang.Runnable> task = () => {};
+                Java::java.lang.Runnable task = () => {};
                 task.<cursor>
                 """,
                 context -> Lists.of(objectMethods, MethodSuggestion.getInstance(Runnable.class, "run")));
@@ -244,7 +244,7 @@ public class ObjectMemberTests {
     public void builtInObjectMethodsHiddenTest() {
         assertSuggestions("let array = [1, 2]; array.<cursor>",
                 context -> List.of(PropertySuggestion.getInstance(int[].class, "length")));
-        assertSuggestions("fn<int => int> f = x => x; f.<cursor>", context -> List.of());
+        assertSuggestions("int => int f = x => x; f.<cursor>", context -> List.of());
     }
 
     private void assertSuggestions(String code, Function<TestCompletionContext, List<Suggestion>> expectedFactory) {

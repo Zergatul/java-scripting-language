@@ -325,7 +325,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void javaTypeInheritTest() {
         String code = """
-                class MyList : Java<java.util.Vector> {
+                class MyList : Java::java.util.Vector {
                     void add(int value) => base.add(value);
                     int get2(int index) => base.get(index) as int;
                 }
@@ -348,7 +348,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodOverrideTest() throws Exception {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedOverrideBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedOverrideBase {
                     protected override int transform(int value) => value + 1;
                 }
 
@@ -565,7 +565,7 @@ public class ClassInheritanceTests extends ComparatorTest {
                 class Base {
                     protected virtual void run() {}
                 }
-                class ⟦Child⟧ : Base, Java<java.lang.Runnable> {}
+                class ⟦Child⟧ : Base, Java::java.lang.Runnable {}
                 """;
 
         comparator.assertDiagnostics(
@@ -579,7 +579,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodBaseCallTest1() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
                     constructor() {
                         base.add(123);
                     }
@@ -597,7 +597,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodBaseCallTest2() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
                     constructor() {
                         this.add(123);
                     }
@@ -615,7 +615,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodBaseCallTest3() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
                     constructor() {
                         add(123);
                     }
@@ -633,9 +633,9 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodOnCapturedThisInLambdaTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
                     void execute() {
                         let run = new Run();
                         let self = this;
@@ -659,7 +659,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedScriptMembersOnSubclassReceiverInLambdaTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Base {
                     protected int value;
@@ -694,7 +694,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedScriptMemberOnBaseReceiverInLambdaTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Base {
                     protected int value;
@@ -718,7 +718,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodFromJdkModuleTest() {
         String code = """
-                class Class : Java<java.util.Vector> {
+                class Class : Java::java.util.Vector {
                     constructor() {
                         base.add(1);
                         base.add(2);
@@ -739,7 +739,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodOnSubclassReceiverTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
                     void call(Class other) {
                         other.add(321);
                     }
@@ -757,8 +757,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodOnBaseReceiverTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase> {
-                    void call(Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase> other) {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
+                    void call(Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase other) {
                         other.⟦add⟧(321);
                     }
                 }
@@ -776,7 +776,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaFieldDirectAccessTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase {
                     constructor() {
                         value = 10;
                         this.value += 5;
@@ -797,7 +797,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaFieldOnSubclassReceiverTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase {
                     void call(Class other) {
                         other.value = 321;
                         intStorage.add(other.value);
@@ -816,8 +816,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaFieldOnBaseReceiverTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase> {
-                    void call(Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase> other) {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase {
+                    void call(Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase other) {
                         intStorage.add(other.⟦value⟧);
                     }
                 }
@@ -835,7 +835,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaFieldFromJdkModuleTest() {
         String code = """
-                class Class : Java<java.io.ByteArrayInputStream> {
+                class Class : Java::java.io.ByteArrayInputStream {
                     constructor() : base(new int8[0]) {
                         this.pos = 7;
                         intStorage.add(this.pos);
@@ -854,7 +854,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedStaticJavaFieldDirectAccessTest() {
         String code = """
-                typealias Base = Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase>;
+                typealias Base = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase;
 
                 class Class : Base {
                     constructor() {
@@ -877,23 +877,23 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void cannotInstantiateAbstractClassTest() {
         String code = """
-                let list = ⟦new Java<java.util.AbstractList>()⟧;
+                let list = ⟦new Java::java.util.AbstractList()⟧;
                 """;
 
         comparator.assertDiagnostics(ApiRoot.class, code,
                 new MarkedDiagnostic("⟦⟧", BinderErrors.CannotInstantiateAbstractClass),
-                new MarkedDiagnostic("⟦⟧", BinderErrors.NoOverloadedConstructors, "Java<java.util.AbstractList>", 0, "No candidates"));
+                new MarkedDiagnostic("⟦⟧", BinderErrors.NoOverloadedConstructors, "Java::java.util.AbstractList", 0, "No candidates"));
     }
 
     @Test
     public void cannotInstantiateInterfaceTest() {
         String code = """
-                let list = ⟦new Java<java.util.List>()⟧;
+                let list = ⟦new Java::java.util.List()⟧;
                 """;
 
         comparator.assertDiagnostics(ApiRoot.class, code,
                 new MarkedDiagnostic("⟦⟧", BinderErrors.CannotInstantiateAbstractClass),
-                new MarkedDiagnostic("⟦⟧", BinderErrors.NoOverloadedConstructors, "Java<java.util.List>", 0, "No candidates"));
+                new MarkedDiagnostic("⟦⟧", BinderErrors.NoOverloadedConstructors, "Java::java.util.List", 0, "No candidates"));
     }
 
     @Test
@@ -923,7 +923,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void overrideJavaClassMethodTest() {
         String code = """
-                class MyList : Java<java.util.Vector> {
+                class MyList : Java::java.util.Vector {
                     override int size() => 12;
                 }
                 
@@ -953,7 +953,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void javaInterfaceImplementationMissingMethodTest() {
         String code = """
-                class ⟦Class⟧ : Java<java.lang.Runnable> {}
+                class ⟦Class⟧ : Java::java.lang.Runnable {}
                 """;
 
         comparator.assertDiagnostics(ApiRoot.class, code, "⟦⟧", BinderErrors.MissingInheritedMethodImplementation, "run");
@@ -962,14 +962,14 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void javaInterfaceImplementationTest() {
         String code = """
-                class Class : Java<java.lang.Runnable> {
+                class Class : Java::java.lang.Runnable {
                     override void run() {
                         intStorage.add(123);
                     }
                 }
                 
                 let instance = new Class();
-                Java<java.lang.Runnable> runnable = instance;
+                Java::java.lang.Runnable runnable = instance;
                 runnable.run();
                 objectStorage.add(instance);
                 """;
@@ -992,7 +992,7 @@ public class ClassInheritanceTests extends ComparatorTest {
         Assertions.assertEquals(SyntheticMethodContract.class, baseClass.getInterfaces()[0]);
 
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$SyntheticMethodBase> {}
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$SyntheticMethodBase {}
 
                 objectStorage.add(new Class());
                 """;
@@ -1018,8 +1018,8 @@ public class ClassInheritanceTests extends ComparatorTest {
 
         String code = """
                 class Class :
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$GenericValueBase>,
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$GenericValue> {}
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$GenericValueBase,
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$GenericValue {}
 
                 objectStorage.add(new Class());
                 """;
@@ -1035,7 +1035,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void javaDefaultInterfaceMethodDoesNotRequireImplementationTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$DefaultMethodInterface> {}
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$DefaultMethodInterface {}
 
                 objectStorage.add(new Class());
                 """;
@@ -1052,8 +1052,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void moreSpecificDefaultInterfaceMethodImplementsAbstractBaseContractTest() {
         String code = """
                 class Class :
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractInterfaceBase>,
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$MoreSpecificDefaultInterface> {}
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractInterfaceBase,
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$MoreSpecificDefaultInterface {}
 
                 objectStorage.add(new Class());
                 """;
@@ -1070,8 +1070,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void abstractClassMethodTakesPrecedenceOverDefaultInterfaceMethodTest() {
         String code = """
                 class ⟦Class⟧ :
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractMethodBase>,
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$MoreSpecificDefaultInterface> {}
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractMethodBase,
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$MoreSpecificDefaultInterface {}
                 """;
 
         comparator.assertDiagnostics(
@@ -1086,8 +1086,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void conflictingDefaultInterfaceMethodsRequireImplementationTest() {
         String code = """
                 class ⟦Class⟧ :
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$FirstDefaultMethodInterface>,
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$SecondDefaultMethodInterface> {}
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$FirstDefaultMethodInterface,
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$SecondDefaultMethodInterface {}
                 """;
 
         // we probably need another error for this
@@ -1105,8 +1105,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void unrelatedDefaultMethodDoesNotImplementAbstractInterfaceMethodTest() {
         String code = """
                 class ⟦Class⟧ :
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractMethodInterface>,
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$DefaultMethodInterface> {}
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractMethodInterface,
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$DefaultMethodInterface {}
                 """;
 
         comparator.assertDiagnostics(
@@ -1121,8 +1121,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     public void abstractSubinterfaceMethodSuppressesParentDefaultMethodTest() {
         String code = """
                 class ⟦Class⟧ :
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$DefaultMethodInterface>,
-                    Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractRedeclaringInterface> {}
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$DefaultMethodInterface,
+                    Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$AbstractRedeclaringInterface {}
                 """;
 
         comparator.assertDiagnostics(
@@ -1136,7 +1136,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void javaMultipleInterfaceImplementationTest() {
         String code = """
-                class Class : Java<java.lang.Runnable>, Java<java.lang.AutoCloseable> {
+                class Class : Java::java.lang.Runnable, Java::java.lang.AutoCloseable {
                     override void run() {
                         intStorage.add(1);
                     }
@@ -1163,7 +1163,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void javaClassAndInterfaceImplementationTest() {
         String code = """
-                class Class : Java<java.util.ArrayList>, Java<java.lang.Runnable> {
+                class Class : Java::java.util.ArrayList, Java::java.lang.Runnable {
                     override void run() {
                         intStorage.add(this.size());
                     }
@@ -1189,7 +1189,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void multipleJavaBaseClassesTest() {
         String code = """
-                class Class : Java<java.util.ArrayList>, ⟦Java<java.util.Vector>⟧ {}
+                class Class : Java::java.util.ArrayList, ⟦Java::java.util.Vector⟧ {}
                 """;
 
         comparator.assertDiagnostics(ApiRoot.class, code, "⟦⟧", BinderErrors.MultipleBaseClasses);
@@ -1259,7 +1259,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaConstructorExplicitBaseCallTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase {
                     constructor(string value) : base(value) {}
                 }
 
@@ -1276,7 +1276,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaConstructorImplicitBaseCallTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase {
                     constructor() {}
                 }
 
@@ -1293,7 +1293,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaConstructorSynthesizedBaseCallTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase> {}
+                class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase {}
 
                 let instance = new Class();
                 stringStorage.add(instance.getValue());
@@ -1308,7 +1308,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaConstructorObjectCreationTest() {
         String code = """
-                let instance = ⟦new Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase>("aa")⟧;
+                let instance = ⟦new Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase("aa")⟧;
                 """;
 
         comparator.assertDiagnostics(
@@ -1316,7 +1316,7 @@ public class ClassInheritanceTests extends ComparatorTest {
                 code,
                 "⟦⟧",
                 BinderErrors.NoOverloadedConstructors,
-                "Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase>",
+                "Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedConstructorBase",
                 1,
                 "No candidates");
     }
@@ -1481,7 +1481,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void inheritFuncTest() {
         String code = """
-                class ⟦Class⟧ : fn<int => int> {}
+                class ⟦Class⟧ : int => int {}
                 """;
 
         comparator.assertDiagnostics(ApiRoot.class, code, "⟦⟧", BinderErrors.BaseClassNoParameterlessConstructor);
@@ -1490,8 +1490,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void rootApiShadowsInheritedFieldConstructorArgumentTest() {
         String code = """
-                typealias Screen = Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Screen>;
-                typealias Button = Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button>;
+                typealias Screen = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Screen;
+                typealias Button = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button;
 
                 class MyScreen : Screen {
                     override void init() {
@@ -1508,9 +1508,9 @@ public class ClassInheritanceTests extends ComparatorTest {
         comparator.assertDiagnostics(
                 ScreenApiRoot.class, code, "⟦⟧",
                 BinderErrors.ConstructorInvalidArguments,
-                "Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button>",
-                "int, string, Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$FontApi>",
-                "Candidates:\nconstructor Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button>(int x, string label, Java<com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Font> font)");
+                "Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button",
+                "int, string, Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$FontApi",
+                "Candidates:\nconstructor Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button(int x, string label, Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Font font)");
 
         String corrected = code.replace("⟦", "").replace("⟧", "").replace(", font)", ", this.font)");
         ScreenApiRoot.objectStorage = new ObjectStorage();

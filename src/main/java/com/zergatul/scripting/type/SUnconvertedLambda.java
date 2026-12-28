@@ -27,7 +27,6 @@ public class SUnconvertedLambda extends SSyntheticType {
     @Override
     public String toString() {
         StringBuilder builder = new StringBuilder();
-        builder.append("fn<");
         if (parametersCount == 0) {
             builder.append("()");
         } else if (parametersCount == 1) {
@@ -48,7 +47,6 @@ public class SUnconvertedLambda extends SSyntheticType {
         } else {
             builder.append("?");
         }
-        builder.append(">");
         return builder.toString();
     }
 }

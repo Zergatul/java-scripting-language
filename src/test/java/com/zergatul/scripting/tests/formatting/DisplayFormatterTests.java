@@ -18,10 +18,25 @@ public class DisplayFormatterTests {
         Assertions.assertEquals("JavaType[]", typeFormatter.format(new SArrayType(javaType)));
         Assertions.assertEquals("Future<JavaType>", typeFormatter.format(new SFuture(javaType)));
         Assertions.assertEquals(
-                "fn<JavaType => JavaType>",
+                "JavaType => JavaType",
                 typeFormatter.format(new SStaticFunction(
                         javaType,
                         new MethodParameter[] { new MethodParameter("value", javaType) })));
+    }
+
+    @Test
+    public void functionPrecedenceTest() {
+        SType mapper = new SGenericFunction(SInt.instance, new SType[] { SInt.instance });
+        SType higherOrder = new SGenericFunction(mapper, new SType[] { mapper });
+        SType array = new SArrayType(mapper);
+        SType returnsArray = new SGenericFunction(new SArrayType(SInt.instance), new SType[] { SInt.instance });
+
+        Assertions.assertEquals("(int => int) => int => int", typeFormatter.format(higherOrder));
+        Assertions.assertEquals("(int => int)[]", typeFormatter.format(array));
+        Assertions.assertEquals("int => int[]", typeFormatter.format(returnsArray));
+        for (SType type : new SType[] { higherOrder, array, returnsArray }) {
+            Assertions.assertEquals(typeFormatter.format(type), type.toString());
+        }
     }
 
     @Test
@@ -51,15 +66,15 @@ public class DisplayFormatterTests {
     @Test
     public void functionalInterfaceTest() {
         Assertions.assertEquals(
-                "fn<() => void>",
+                "() => void",
                 typeFormatter.format(SType.fromJavaType(Runnable.class)));
 
         Assertions.assertEquals(
-                "fn<JavaInterface => JavaInterface>",
+                "JavaInterface => JavaInterface",
                 typeFormatter.format(SType.fromJavaType(JavaInterface.class)));
 
         Assertions.assertEquals(
-                "fn<() => fn<() => JavaInterfaceA>>",
+                "() => () => JavaInterfaceA",
                 typeFormatter.format(SType.fromJavaType(JavaInterfaceA.class)));
     }
 

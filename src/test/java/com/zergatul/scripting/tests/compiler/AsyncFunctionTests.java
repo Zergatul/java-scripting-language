@@ -497,7 +497,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void protectedJavaFieldFromAsyncClassMethodTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
                     async int getValue() => value;
                 }
 
@@ -514,7 +514,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodFromAsyncClassMethodTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
                     async int execute() => getProtectedValue();
                 }
 
@@ -531,7 +531,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void protectedJavaBaseMethodFromAsyncClassMethodTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
                     async int execute() => base.getProtectedValue();
                 }
 
@@ -548,7 +548,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void nonPublicMembersAfterAwaitFromAsyncClassMethodTest() {
         String code = """
-                class Class : Java<com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
                     private int ownValue;
 
                     constructor(int value) {
@@ -605,9 +605,9 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void privateAndProtectedMembersFromNestedLambdaAfterAwaitTest() {
         String code = """
-                typealias Run = Java<com.zergatul.scripting.tests.compiler.helpers.Run>;
+                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
-                class Class : Java<com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase> {
+                class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
                     private int ownValue;
 
                     async int execute() {
@@ -638,7 +638,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void privateMembersFromLambdaSurvivingAwaitTest() {
         String code = """
-                typealias Runnable = Java<java.lang.Runnable>;
+                typealias Runnable = Java::java.lang.Runnable;
 
                 class Class {
                     private int value;

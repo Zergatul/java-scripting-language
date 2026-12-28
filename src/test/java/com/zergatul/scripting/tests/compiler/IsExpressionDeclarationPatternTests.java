@@ -31,7 +31,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is string str) {
@@ -48,7 +48,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementTest2() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is not string str) {
@@ -66,7 +66,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementTest3() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (!(x is string str)) {
@@ -84,7 +84,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementTest4() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (!!(x is string str)) {
@@ -101,7 +101,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementAndTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object o1 = "hello";
                 Object o2 = 123;
@@ -121,7 +121,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementOrTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object o1 = "hello";
                 Object o2 = 123;
@@ -142,7 +142,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementScopeTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is string str) {
@@ -163,7 +163,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementScopeTest2() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is not string str) {
@@ -184,7 +184,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementAndScopeTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object o1 = "hello";
                 Object o2 = 123;
@@ -210,7 +210,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementOrScopeTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object o1 = "hello";
                 Object o2 = 123;
@@ -236,7 +236,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementVariableFallthroughTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is not string str) {
@@ -254,7 +254,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementVariableFallthroughTest2() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is string str) {
@@ -274,7 +274,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementVariableFallthroughScopeTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is string str) {
@@ -295,7 +295,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void ifStatementVariableFallthroughScopeTest2() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object x = "hello";
                 if (x is not string str) {
@@ -387,7 +387,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void redeclarationTest1() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 int str = 1;
                 Object x = "hello";
@@ -406,7 +406,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     @Test
     public void redeclarationTest2() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object o1 = "hello";
                 Object o2 = 1;

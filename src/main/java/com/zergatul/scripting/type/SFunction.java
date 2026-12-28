@@ -101,9 +101,9 @@ public abstract class SFunction extends SReferenceType {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("fn<");
         List<SType> parameters = getParameterTypes();
-        if (parameters.size() != 1) {
+        boolean parentheses = parameters.size() != 1 || parameters.getFirst() instanceof SFunction;
+        if (parentheses) {
             sb.append('(');
         }
         for (int i = 0; i < parameters.size(); i++) {
@@ -112,12 +112,11 @@ public abstract class SFunction extends SReferenceType {
                 sb.append(", ");
             }
         }
-        if (parameters.size() != 1) {
+        if (parentheses) {
             sb.append(')');
         }
         sb.append(" => ");
         sb.append(returnType);
-        sb.append('>');
         return sb.toString();
     }
 }

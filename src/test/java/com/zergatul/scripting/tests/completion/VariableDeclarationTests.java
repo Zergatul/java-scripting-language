@@ -91,7 +91,7 @@ public class VariableDeclarationTests {
     public void nestedLambdaTest() {
         assertSuggestions("""
                 int a = 123;
-                fn<int => int> b = c => <cursor>
+                int => int b = c => <cursor>
                 """,
                 context -> Lists.of(
                         expressions,

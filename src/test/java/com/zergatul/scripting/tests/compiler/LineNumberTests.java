@@ -229,7 +229,7 @@ public class LineNumberTests {
     @Test
     public void lambdaInStaticInitializerTest() {
         Runnable program = compile("""
-                static fn<int => void> fail = index => {
+                static int => void fail = index => {
                     let array = [1, 2, 3];
                     array[index]++;
                 };

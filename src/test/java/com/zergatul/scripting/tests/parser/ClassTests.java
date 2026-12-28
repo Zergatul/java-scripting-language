@@ -37,7 +37,7 @@ public class ClassTests extends ParserTestBase {
     @Test
     public void multipleBaseTypesTest() {
         ParserOutput result = parse("""
-                class Region : Base, Java<java.lang.Runnable>, Java<java.io.Closeable> {}
+                class Region : Base, Java::java.lang.Runnable, Java::java.io.Closeable {}
                 """);
 
         comparator.assertEquals(List.of(), result.diagnostics());

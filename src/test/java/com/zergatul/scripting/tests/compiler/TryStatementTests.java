@@ -625,7 +625,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void throwFromCatchWithFinallyTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 try {
                     int[] array = [];
@@ -647,7 +647,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void throwExceptionVariableWithFinallyTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 
                 try {
                     int[] array = [];
@@ -669,7 +669,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void throwFromFinallyOverridesExceptionFromTryTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
 
                 try {
                     intStorage.add(1);
@@ -712,7 +712,7 @@ public class TryStatementTests extends ComparatorTest {
     @Test
     public void finallyOverridesCatchThrowTest() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
 
                 try {
                     [1][2] = 0; // throws

@@ -532,10 +532,17 @@ public class Parser {
 
             // <type>
             // <identifier>.method();
-            return !current.is(TokenType.DOT) && !current.is(TokenType.DOT_HASH);
+            return !isMemberAccess(current);
         } finally {
             ahead.rollback();
         }
+    }
+
+    private boolean isMemberAccess(Token token) {
+        return switch (token.getTokenType()) {
+            case DOT, DOT_HASH, COLON_COLON, COLON_COLON_HASH -> true;
+            default -> false;
+        };
     }
 
     private boolean isPossibleFunction() {
@@ -1212,7 +1219,7 @@ public class Parser {
             //      int
             //      obj.method();
             // in this case we don't want to assume "obj" is our variable name
-            if (peek(1).isNot(TokenType.DOT)) {
+            if (!isMemberAccess(peek(1))) {
                 ValueToken identifier = (ValueToken) advance();
                 NameExpressionNode name = new NameExpressionNode(identifier);
                 switch (current.getTokenType()) {
@@ -1505,7 +1512,7 @@ public class Parser {
                     expression = new IndexExpressionNode(expression, openBracket, index, closeBracket);
                 }
 
-                case DOT, DOT_HASH -> {
+                case DOT, DOT_HASH, COLON_COLON, COLON_COLON_HASH -> {
                     Token operator = advance();
                     if (current.is(TokenType.IDENTIFIER)) {
                         ValueToken identifier = (ValueToken) current;
@@ -1566,7 +1573,7 @@ public class Parser {
     private ExpressionNode parseTermWithoutPostfix(int precedence) {
         ExpressionNode expression = switch (current.getTokenType()) {
             case IDENTIFIER -> {
-                if (((ValueToken) current).value.equals("Java")) {
+                if (isJavaTypeStart()) {
                     yield parseStaticReference();
                 }
                 yield isPossibleLambdaExpression() ? parseLambdaExpression() : new NameExpressionNode((ValueToken) advance());
@@ -1868,7 +1875,7 @@ public class Parser {
             return new NotPatternNode(value, parsePatternNode());
         }
 
-        if (isPossibleType()) {
+        if (isTypePatternStart()) {
             TypeNode typeNode = parseTypeNode();
             if (current.is(TokenType.IDENTIFIER)) {
                 // <type> <identifier>
@@ -1887,6 +1894,20 @@ public class Parser {
 
         addDiagnostic(ParserErrors.PatternExpected, current, current.getRawValue(code));
         return new ConstantPatternNode(new InvalidExpressionNode(createMissingTokenRangeBeforeCurrent()));
+    }
+
+    private boolean isTypePatternStart() {
+        if (current.isNot(TokenType.LEFT_PARENTHESES)) {
+            return isPossibleType();
+        }
+
+        // Parentheses can also start a constant expression.
+        LookAhead ahead = new LookAhead();
+        try {
+            return tryAdvanceType();
+        } finally {
+            ahead.rollback();
+        }
     }
 
     private boolean isPredefinedType() {
@@ -1947,358 +1968,112 @@ public class Parser {
             case FLOAT, FLOAT64 -> new PredefinedTypeNode(advance(), PredefinedType.FLOAT);
             case STRING -> new PredefinedTypeNode(advance(), PredefinedType.STRING);
             case CHAR -> new PredefinedTypeNode(advance(), PredefinedType.CHAR);
-            case IDENTIFIER -> {
-                ValueToken identifier = (ValueToken) current;
-                if (identifier.value.equals("Java")) {
-                    yield parseJavaType();
-                } else if (identifier.value.equals("fn")) {
-                    yield parseFunctionType();
-                } else {
-                    advance();
-                    yield new CustomTypeNode(identifier);
-                }
-            }
+            case IDENTIFIER -> isJavaTypeStart() ? parseJavaType() : new CustomTypeNode((ValueToken) advance());
+            case LEFT_PARENTHESES -> parseParenthesizedOrFunctionType();
             default -> {
                 addDiagnostic(ParserErrors.TypeExpected, current, current.getRawValue(code));
-                if (current.is(TokenType.RIGHT_PARENTHESES) || current.is(TokenType.END_OF_FILE)) {
-                    // TODO: add other token types
-                    yield new InvalidTypeNode(createMissingIdentifierAfterLast());
+                if (current.is(TokenType.RIGHT_PARENTHESES) || current.is(TokenType.COMMA) ||
+                        current.is(TokenType.SEMICOLON) || current.is(TokenType.END_OF_FILE)) {
+                    yield new InvalidTypeNode(createMissingIdentifierBeforeCurrent());
                 } else {
                     yield new InvalidTypeNode(advance());
                 }
             }
         };
 
-        while (true) {
-            if (current.is(TokenType.LEFT_SQUARE_BRACKET) && peek(1).is(TokenType.RIGHT_SQUARE_BRACKET)) {
-                Token openBracket = advance(TokenType.LEFT_SQUARE_BRACKET);
-                Token closeBracket = advance(TokenType.RIGHT_SQUARE_BRACKET);
-                type = new ArrayTypeNode(type, openBracket, closeBracket, TextRange.combine(type, closeBracket));
-            } else {
-                break;
-            }
+        // A parameter list followed by an arrow already consumed the entire result type.
+        if (type instanceof FunctionTypeNode) {
+            return type;
         }
 
+        while (current.is(TokenType.LEFT_SQUARE_BRACKET) && peek(1).is(TokenType.RIGHT_SQUARE_BRACKET)) {
+            Token openBracket = advance(TokenType.LEFT_SQUARE_BRACKET);
+            Token closeBracket = advance(TokenType.RIGHT_SQUARE_BRACKET);
+            type = new ArrayTypeNode(type, openBracket, closeBracket, TextRange.combine(type, closeBracket));
+        }
+
+        // Arrays bind tighter than arrows. Recursing on the result makes arrows right-associative.
+        if (current.is(TokenType.EQUAL_GREATER)) {
+            SeparatedList<FunctionTypeParameterNode> parameters = new SeparatedList<>();
+            parameters.add(new FunctionTypeParameterNode(type));
+            return new FunctionTypeNode(null, parameters, null, advance(), parseTypeOrVoidNode());
+        }
         return type;
+    }
+
+    private TypeNode parseParenthesizedOrFunctionType() {
+        Token open = advance(TokenType.LEFT_PARENTHESES);
+        SeparatedList<FunctionTypeParameterNode> parameters = parseSeparatedList(
+                this::parseFunctionTypeParameter,
+                this::isPossibleType,
+                () -> addDiagnostic(ParserErrors.TypeOrCloseParenthesesExpected, current, current.getRawValue(code)),
+                () -> addDiagnostic(ParserErrors.TypeExpected, current, current.getRawValue(code)),
+                () -> addDiagnostic(ParserErrors.CommaOrCloseParenthesesExpected, current, current.getRawValue(code)),
+                TokenType.RIGHT_PARENTHESES);
+        Token close = advance(TokenType.RIGHT_PARENTHESES);
+        if (current.isNot(TokenType.EQUAL_GREATER) && parameters.size() == 1 &&
+                parameters.getCommas().isEmpty() && parameters.getNodeAt(0).name == null) {
+            return new ParenthesizedTypeNode(open, parameters.getNodeAt(0).type, close);
+        }
+
+        Token arrow = advance(TokenType.EQUAL_GREATER);
+        TypeNode result = arrow.getRange().isEmpty() ?
+                new InvalidTypeNode(createMissingIdentifierAfterLast()) :
+                parseTypeOrVoidNode();
+        return new FunctionTypeNode(open, parameters, close, arrow, result);
+    }
+
+    private FunctionTypeParameterNode parseFunctionTypeParameter() {
+        if (current.is(TokenType.IDENTIFIER) && peek(1).is(TokenType.COLON)) {
+            return new FunctionTypeParameterNode((ValueToken) advance(), advance(), parseTypeNode());
+        }
+        return new FunctionTypeParameterNode(parseTypeNode());
+    }
+
+    private boolean isJavaTypeStart() {
+        return current.is("Java") && peek(1).is(TokenType.COLON_COLON);
     }
 
     private JavaTypeNode parseJavaType() {
         Token java = advance(TokenType.IDENTIFIER);
-        Token openBracket = advance(TokenType.LESS);
-        Token closeBracket = null;
-
-        JavaQualifiedTypeNameNode qualifiedTypeName;
-        if (!openBracket.getRange().isEmpty()) {
-            qualifiedTypeName = parseQualifiedTypeName();
-            closeBracket = advance(TokenType.GREATER);
-        } else {
-            qualifiedTypeName = new JavaQualifiedTypeNameNode(List.of(createMissingIdentifierAfterLast()), "");
-        }
-
-        if (closeBracket == null) {
-            closeBracket = createMissingTokenBeforeCurrent(TokenType.GREATER);
-        }
-
-        return new JavaTypeNode(java, openBracket, qualifiedTypeName, closeBracket);
-    }
-
-    private JavaQualifiedTypeNameNode parseQualifiedTypeName() {
-        final int STATE_START = 1;
-        final int STATE_IDENTIFIER_READ = 2;
-        final int STATE_SEPARATOR_READ = 3;
-        final int STATE_END = 10;
-
-        StringBuilder sb = new StringBuilder();
-        List<Token> tokens = new ArrayList<>();
-
-        int state = STATE_START;
-        while (state != STATE_END) {
-            switch (state) {
-                case STATE_START, STATE_SEPARATOR_READ -> {
-                    if (current.is(TokenType.IDENTIFIER)) {
-                        ValueToken token = (ValueToken) advance();
-                        sb.append(token.value);
-                        tokens.add(token);
-                        state = STATE_IDENTIFIER_READ;
-                    } else {
-                        addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-                        state = STATE_END;
-                    }
-                }
-                case STATE_IDENTIFIER_READ -> {
-                    if (current.is(TokenType.GREATER)) {
-                        state = STATE_END;
-                    } else if (current.is(TokenType.DOT)) {
-                        sb.append('.');
-                        tokens.add(advance());
-                        state = STATE_SEPARATOR_READ;
-                    } else if (current.is(TokenType.DOLLAR)) {
-                        sb.append('$');
-                        tokens.add(advance());
-                        state = STATE_SEPARATOR_READ;
-                    } else {
-                        // error will be added later
-                        state = STATE_END;
-                    }
-                }
+        Token separator = advance(TokenType.COLON_COLON);
+        List<Token> parts = new ArrayList<>();
+        StringBuilder name = new StringBuilder();
+        while (true) {
+            // A Java package component can also be a script keyword.
+            if (current.is(TokenType.END_OF_FILE) || !Lexer.isIdentifierStart(code.charAt(current.getRange().getPosition()))) {
+                addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
+                parts.add(createMissingIdentifierAfterLast());
+                break;
             }
+
+            name.append(current.getRawValue(code));
+            parts.add(advance());
+            if (current.isNot(TokenType.DOT) && current.isNot(TokenType.DOLLAR)) {
+                break;
+            }
+            name.append(current.getRawValue(code));
+            parts.add(advance());
         }
-
-        if (tokens.isEmpty()) {
-            tokens.add(createMissingIdentifierAfterLast());
-        }
-
-        return new JavaQualifiedTypeNameNode(tokens, sb.toString());
-    }
-
-    private FunctionTypeNode parseFunctionType() {
-        if (current.isNot(TokenType.IDENTIFIER)) {
-            throw new InternalException();
-        }
-
-        ValueToken fn = (ValueToken) advance(TokenType.IDENTIFIER);
-        if (!fn.value.equals("fn")) {
-            throw new InternalException();
-        }
-
-        Token openBracket = advance(TokenType.LESS);
-        if (openBracket.getRange().isEmpty()) {
-            TextRange missing = createMissingTokenRangeAfterLast();
-            return new FunctionTypeNode(
-                    fn,
-                    openBracket,
-                    null,
-                    SeparatedList.of(),
-                    null,
-                    new Token(TokenType.EQUAL_GREATER, missing),
-                    new InvalidTypeNode(createMissingIdentifier(missing)),
-                    new Token(TokenType.GREATER, missing));
-        }
-
-        Token openParen = null;
-        SeparatedList<TypeNode> parameters;
-        Token closeParen = null;
-
-        if (current.is(TokenType.LEFT_PARENTHESES)) {
-            openParen = advance(TokenType.LEFT_PARENTHESES);
-            parameters = parseSeparatedList(
-                    this::parseTypeNode,
-                    this::tryAdvanceType,
-                    () -> addDiagnostic(ParserErrors.TypeOrCloseParenthesesExpected, current, current.getRawValue(code)),
-                    () -> addDiagnostic(ParserErrors.TypeExpected, current, current.getRawValue(code)),
-                    () -> addDiagnostic(ParserErrors.CommaOrCloseParenthesesExpected, current, current.getRawValue(code)),
-                    TokenType.RIGHT_PARENTHESES);
-            closeParen = advance(TokenType.RIGHT_PARENTHESES);
-        } else {
-            parameters = new SeparatedList<>();
-            parameters.add(parseTypeNode());
-        }
-
-        Token arrow = advance(TokenType.EQUAL_GREATER);
-
-        if (arrow.getRange().isEmpty()) {
-            TextRange missing = createMissingTokenRangeAfterLast();
-            return new FunctionTypeNode(
-                    fn,
-                    openBracket,
-                    openParen,
-                    parameters,
-                    closeParen,
-                    arrow,
-                    new InvalidTypeNode(createMissingIdentifier(missing)),
-                    new Token(TokenType.GREATER, missing));
-        }
-
-        TypeNode returnTypeNode = parseTypeOrVoidNode();
-        if (returnTypeNode.getRange().isEmpty()) {
-            return new FunctionTypeNode(
-                    fn,
-                    openBracket,
-                    openParen,
-                    parameters,
-                    closeParen,
-                    arrow,
-                    returnTypeNode,
-                    createMissingTokenAfterLast(TokenType.GREATER));
-        }
-
-        Token closeBracket = advance(TokenType.GREATER);
-        return new FunctionTypeNode(
-                fn,
-                openBracket,
-                openParen,
-                parameters,
-                closeParen,
-                arrow,
-                returnTypeNode,
-                closeBracket);
+        return new JavaTypeNode(java, separator, new JavaQualifiedTypeNameNode(parts, name.toString()));
     }
 
     private boolean isPossibleType() {
-        LookAhead ahead = new LookAhead();
-        try {
-            return tryAdvanceType();
-        } finally {
-            ahead.rollback();
-        }
-    }
-
-    private boolean tryAdvanceTypeOrVoid() {
-        if (current.is(TokenType.VOID)) {
-            advance();
-            return true;
-        }
-
-        return tryAdvanceType();
+        return isPredefinedType() || current.is(TokenType.IDENTIFIER) || current.is(TokenType.LEFT_PARENTHESES);
     }
 
     private boolean tryAdvanceType() {
-        if (isPredefinedType()) {
-            advance();
-            advanceArrayMarkers();
-            return true;
-        } else if (current.is(TokenType.IDENTIFIER)) {
-            ValueToken identifier = (ValueToken) advance();
-            if (identifier.value.equals("Java")) {
-                if (current.is(TokenType.LESS)) {
-                    advance();
-                    advanceQualifiedTypeName();
-                    if (current.is(TokenType.GREATER)) {
-                        advance();
-                    }
-                }
-            }
-            if (identifier.value.equals("fn")) {
-                if (current.is(TokenType.LESS)) {
-                    advance();
-                    advanceFnType();
-                }
-            }
-            advanceArrayMarkers();
-            return true;
-        } else {
+        if (!isPossibleType()) {
             return false;
         }
-    }
-
-    private void advanceQualifiedTypeName() {
-        final int STATE_START = 1;
-        final int STATE_IDENTIFIER_READ = 2;
-        final int STATE_SEPARATOR_READ = 3;
-        final int STATE_END = 10;
-
-        int state = STATE_START;
-        while (state != STATE_END) {
-            switch (state) {
-                case STATE_START, STATE_SEPARATOR_READ -> {
-                    if (current.is(TokenType.IDENTIFIER)) {
-                        advance();
-                        state = STATE_IDENTIFIER_READ;
-                    } else {
-                        state = STATE_END;
-                    }
-                }
-                case STATE_IDENTIFIER_READ -> {
-                    if (current.is(TokenType.GREATER)) {
-                        state = STATE_END;
-                    } else if (current.is(TokenType.DOT)) {
-                        advance();
-                        state = STATE_SEPARATOR_READ;
-                    } else if (current.is(TokenType.DOLLAR)) {
-                        advance();
-                        state = STATE_SEPARATOR_READ;
-                    } else {
-                        state = STATE_END;
-                    }
-                }
-            }
-        }
-    }
-
-    private void advanceFnType() {
-        if (current.is(TokenType.LEFT_PARENTHESES)) {
-            // () => type
-            // (type1, type2) => type3
-            advance();
-
-            final int STATE_BEGIN = 1;
-            final int STATE_TYPE_READ = 2;
-            final int STATE_COMMA_READ = 3;
-            final int STATE_END = 4;
-
-            int state = STATE_BEGIN;
-            while (state != STATE_END) {
-                switch (state) {
-                    case STATE_BEGIN -> {
-                        if (current.is(TokenType.RIGHT_PARENTHESES)) {
-                            advance();
-                            state = STATE_END;
-                            break;
-                        }
-                        if (tryAdvanceType()) {
-                            state = STATE_TYPE_READ;
-                            break;
-                        }
-                        return;
-                    }
-                    case STATE_TYPE_READ -> {
-                        if (current.is(TokenType.RIGHT_PARENTHESES)) {
-                            advance();
-                            state = STATE_END;
-                            break;
-                        }
-                        if (current.is(TokenType.COMMA)) {
-                            advance();
-                            state = STATE_COMMA_READ;
-                            break;
-                        }
-                        return;
-                    }
-                    case STATE_COMMA_READ -> {
-                        if (tryAdvanceType()) {
-                            state = STATE_TYPE_READ;
-                            break;
-                        }
-                        return;
-                    }
-                }
-            }
-        } else {
-            // type1 => type2
-            if (!tryAdvanceType()) {
-                return;
-            }
-        }
-
-        if (current.isNot(TokenType.EQUAL_GREATER)) {
-            return;
-        }
-        advance();
-
-        if (!tryAdvanceTypeOrVoid()) {
-            return;
-        }
-
-        if (current.isNot(TokenType.GREATER)) {
-            return;
-        }
-        advance();
-    }
-
-    private void advanceArrayMarkers() {
-        while (true) {
-            if (current.is(TokenType.LEFT_SQUARE_BRACKET) && peek(1).is(TokenType.RIGHT_SQUARE_BRACKET)) {
-                advance();
-                advance();
-            } else {
-                break;
-            }
-        }
+        int before = diagnostics.size();
+        parseTypeNode();
+        return diagnostics.size() == before;
     }
 
     private <T extends ParserNode> SeparatedList<T> parseSeparatedList(
             Supplier<T> parseNode,
-            BooleanSupplier tryAdvanceNode,
+            BooleanSupplier canStartNode,
             Runnable onCannotAdvanceFirst,
             Runnable onCannotAdvanceNode,
             Runnable onCannotAdvanceComma,
@@ -2320,16 +2095,8 @@ public class Parser {
                         break;
                     }
 
-                    LookAhead ahead = new LookAhead();
-                    try {
-                        if (!tryAdvanceNode.getAsBoolean()) {
-                            state = STATE_END;
-                        }
-                    } finally {
-                        ahead.rollback();
-                    }
-
-                    if (state == STATE_END) {
+                    if (!canStartNode.getAsBoolean()) {
+                        state = STATE_END;
                         onCannotAdvanceFirst.run();
                     } else {
                         list.add(parseNode.get());
@@ -2350,16 +2117,8 @@ public class Parser {
                     state = STATE_END;
                 }
                 case STATE_READ_COMMA -> {
-                    LookAhead ahead = new LookAhead();
-                    try {
-                        if (!tryAdvanceNode.getAsBoolean()) {
-                            state = STATE_END;
-                        }
-                    } finally {
-                        ahead.rollback();
-                    }
-
-                    if (state == STATE_END) {
+                    if (!canStartNode.getAsBoolean()) {
+                        state = STATE_END;
                         onCannotAdvanceNode.run();
                     } else {
                         list.add(parseNode.get());
@@ -2491,17 +2250,20 @@ public class Parser {
         private final Token current;
         private final Token last;
         private final int position;
+        private final int diagnosticCount;
 
         public LookAhead() {
             current = Parser.this.current;
             last = Parser.this.last;
             position = Parser.this.tokens.position();
+            diagnosticCount = diagnostics.size();
         }
 
         public void rollback() {
             Parser.this.current = current;
             Parser.this.last = last;
             Parser.this.tokens.rollback(position);
+            diagnostics.subList(diagnosticCount, diagnostics.size()).clear();
         }
     }
 }

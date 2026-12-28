@@ -50,8 +50,8 @@ public class IsExpressionConstantPatternTest {
     @Test
     public void boolLiteralTest() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
-                typealias Boolean = Java<java.lang.Boolean>;
+                typealias Object = Java::java.lang.Object;
+                typealias Boolean = Java::java.lang.Boolean;
                 
                 let b1 = false;
                 boolStorage.add(b1 is false);
@@ -106,7 +106,7 @@ public class IsExpressionConstantPatternTest {
     @Test
     public void int32LiteralTest() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 int i1 = 100;
                 boolStorage.add(i1 is 100);
@@ -137,7 +137,7 @@ public class IsExpressionConstantPatternTest {
     @Test
     public void int64LiteralTest() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 long i1 = 100;
                 boolStorage.add(i1 is 100L);
@@ -168,7 +168,7 @@ public class IsExpressionConstantPatternTest {
     @Test
     public void float64LiteralTest() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 float f1 = 100;
                 boolStorage.add(f1 is 100.0);

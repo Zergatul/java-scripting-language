@@ -62,7 +62,7 @@ public class JavaInteropPolicyTests extends ComparatorTest {
     @Test
     public void javaTypeUsageNotAllowedTest() {
         String code = """
-                Java<java.lang.Object> obj = new Java<java.lang.Object>();
+                Java::java.lang.Object obj = new Java::java.lang.Object();
                 """;
 
         comparator.assertEquals(List.of(

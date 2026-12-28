@@ -56,8 +56,8 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void javaTypeTest() {
         String code = """
-                typealias Class1 = Java<com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1>;
-                typealias Class2 = Java<com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2>;
+                typealias Class1 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1;
+                typealias Class2 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2;
                 
                 let c1 = new Class1();
                 let c2 = new Class2();
@@ -73,8 +73,8 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void javaTypeStaticMemberTest() {
         String code = """
-                typealias Class1 = Java<com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1>;
-                typealias Class2 = Java<com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2>;
+                typealias Class1 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1;
+                typealias Class2 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2;
                 
                 stringStorage.add(Class1.FIELD_S);
                 stringStorage.add(Class1.staticMethod());
@@ -105,7 +105,7 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void forwardFunctionAliasesTest() {
         compile(ApiRoot.class, """
-                typealias Apply = fn<(fn<Value => Result>, Value[]) => Result>;
+                typealias Apply = (Value => Result, Value[]) => Result;
                 typealias Result = Text;
                 typealias Value = int;
                 typealias Text = string;
@@ -143,7 +143,7 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void recursiveFunctionAliasTest() {
         comparator.assertDiagnostics(ApiRoot.class, """
-                ⟦typealias Callback = fn<(Callback, Callback) => Callback>;⟧
+                ⟦typealias Callback = (Callback, Callback) => Callback;⟧
                 """, "⟦⟧", BinderErrors.TypeAliasLoop);
     }
 
@@ -151,7 +151,7 @@ public class TypeAliasTests extends ComparatorTest {
     public void mixedAliasCycleTest() {
         comparator.assertDiagnostics(ApiRoot.class, """
                 typealias Callbacks = Callback[];
-                typealias Callback = fn<(int) => Result>;
+                typealias Callback = (int) => Result;
                 ⟦typealias Result = Callbacks;⟧
                 """, "⟦⟧", BinderErrors.TypeAliasLoop);
     }
@@ -159,7 +159,7 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void missingNestedTypeTest() {
         comparator.assertDiagnostics(ApiRoot.class, """
-                typealias Callback = fn<(Items, Items) => Items>;
+                typealias Callback = (Items, Items) => Items;
                 typealias Items = ⟦Missing⟧[];
                 """, "⟦⟧", BinderErrors.TypeNotDefined, "Missing");
     }

@@ -286,7 +286,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void declarationPatternCanShadowCompilationUnitSymbol() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 Object object = "abc";
                 if (object is string patternValue) {
                     intStorage.add(patternValue.length);
@@ -303,7 +303,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void catchVariableCanShadowCompilationUnitSymbol() {
         String code = """
-                typealias RuntimeException = Java<java.lang.RuntimeException>;
+                typealias RuntimeException = Java::java.lang.RuntimeException;
                 try {
                     throw new RuntimeException();
                 } catch (catchValue) {
@@ -350,7 +350,7 @@ public class SymbolOverrideTests extends ComparatorTest {
                         new DiagnosticCase(
                                 "declaration-pattern variable",
                                 """
-                                        typealias Object = Java<java.lang.Object>;
+                                        typealias Object = Java::java.lang.Object;
                                         int value;
                                         Object object = "abc";
                                         if (object is string ⟪value⟫) {}

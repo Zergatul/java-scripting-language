@@ -5,6 +5,7 @@ import com.zergatul.scripting.binding.BinderTreeVisitor;
 import com.zergatul.scripting.parser.nodes.FunctionTypeNode;
 import com.zergatul.scripting.type.SGenericFunction;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class BoundFunctionTypeNode extends BoundTypeNode {
@@ -37,16 +38,19 @@ public class BoundFunctionTypeNode extends BoundTypeNode {
 
     @Override
     public void accept(BinderTreeVisitor visitor) {
-
+        visitor.explicitVisit(this);
     }
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {
-
+        parameterTypeNodes.forEach(p -> p.accept(visitor));
+        returnTypeNode.accept(visitor);
     }
 
     @Override
     public List<BoundNode> getChildren() {
-        return List.of(returnTypeNode);
+        List<BoundNode> nodes = new ArrayList<>(parameterTypeNodes);
+        nodes.add(returnTypeNode);
+        return nodes;
     }
 }

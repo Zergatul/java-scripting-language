@@ -21,21 +21,24 @@ public class TypeDisplayFormatter {
     }
 
     public String format(SType type) {
-        return format(type, new HashSet<>());
+        return format(type, new HashSet<>(), false);
     }
 
-    private String format(SType type, Set<Class<?>> expanding) {
+    private String format(SType type, Set<Class<?>> expanding, boolean groupFunction) {
         return switch (type) {
-            case SArrayType array -> format(array.getElementsType(), expanding) + "[]";
-            case SClassType classType -> formatClassType(classType, expanding);
-            case SFunction function -> formatFunction(function, expanding);
-            case SFuture future -> "Future<" + format(future.getUnderlying(), expanding) + ">";
+            case SArrayType array -> format(array.getElementsType(), expanding, true) + "[]";
+            case SClassType classType -> formatClassType(classType, expanding, groupFunction);
+            case SFunction function -> {
+                String signature = formatFunction(function, expanding);
+                yield groupFunction ? "(" + signature + ")" : signature;
+            }
+            case SFuture future -> "Future<" + format(future.getUnderlying(), expanding, false) + ">";
             case SSyntheticInterface syntheticInterface -> formatSyntheticInterface(syntheticInterface, expanding);
             default -> type.toString();
         };
     }
 
-    private String formatClassType(SClassType classType, Set<Class<?>> expanding) {
+    private String formatClassType(SClassType classType, Set<Class<?>> expanding, boolean groupFunction) {
         SFunction callable = classType.getCallableType();
         if (callable == null) {
             return formatClassName(classType);
@@ -47,7 +50,7 @@ public class TypeDisplayFormatter {
         }
 
         try {
-            return format(callable, expanding);
+            return format(callable, expanding, groupFunction);
         } finally {
             expanding.remove(clazz);
         }
@@ -58,13 +61,13 @@ public class TypeDisplayFormatter {
     }
 
     private String formatFunction(SFunction function, Set<Class<?>> expanding) {
-        StringBuilder builder = new StringBuilder("fn<");
+        StringBuilder builder = new StringBuilder();
         List<MethodParameter> parameters = function.getParameters();
         if (parameters.size() != 1) {
             builder.append('(');
         }
         for (int i = 0; i < parameters.size(); i++) {
-            builder.append(format(parameters.get(i).type(), expanding));
+            builder.append(format(parameters.get(i).type(), expanding, parameters.size() == 1));
             if (i < parameters.size() - 1) {
                 builder.append(", ");
             }
@@ -73,8 +76,7 @@ public class TypeDisplayFormatter {
             builder.append(')');
         }
         builder.append(" => ");
-        builder.append(format(function.getReturnType(), expanding));
-        builder.append('>');
+        builder.append(format(function.getReturnType(), expanding, false));
         return builder.toString();
     }
 
@@ -82,7 +84,7 @@ public class TypeDisplayFormatter {
         MethodDefinition definition = syntheticInterface.getDefinition();
         StringBuilder builder = new StringBuilder();
         builder.append("{ ");
-        builder.append(format(definition.returnType(), expanding));
+        builder.append(format(definition.returnType(), expanding, false));
         builder.append(" ");
         builder.append(definition.name());
         builder.append("(");

@@ -19,7 +19,7 @@ public class GenericFunctionTests {
     @Test
     public void parameterClosureTest() {
         assertSuggestions("""
-                fn<(int) => fn<(int) => int>> func = (x) => y => x + y<cursor>;
+                (int) => (int) => int func = (x) => y => x + y<cursor>;
                 """,
                 context -> Lists.of(
                         expressions,

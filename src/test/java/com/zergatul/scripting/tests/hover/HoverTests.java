@@ -165,13 +165,13 @@ public class HoverTests extends ComparatorTest {
                 let <cursor>check = "abc".contains;
                 """,
                 5,
-                List.of("(local variable) fn<string => boolean> check"));
+                List.of("(local variable) string => boolean check"));
     }
 
     @Test
     public void methodReferenceWithExplicitTypeTest() {
         assertHover("""
-                fn<int => string> slice = "abc".<cursor>substring;
+                int => string slice = "abc".<cursor>substring;
                 """,
                 9,
                 List.of("string string.substring(int beginIndex)"));
@@ -333,7 +333,7 @@ public class HoverTests extends ComparatorTest {
     @Test
     public void patternVariableTest() {
         assertHover("""
-                typealias ArrayList = Java<java.util.ArrayList>;
+                typealias ArrayList = Java::java.util.ArrayList;
                 if (new ArrayList().get(0) is string <cursor>str) {}
                 """,
                 3,

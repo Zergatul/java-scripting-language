@@ -74,7 +74,8 @@ public class SArrayType extends SReferenceType {
 
     @Override
     public String toString() {
-        return String.format("%s[]", underlying);
+        return underlying instanceof SFunction || underlying instanceof SUnconvertedLambda ?
+                "(" + underlying + ")[]" : underlying + "[]";
     }
 
     @Override

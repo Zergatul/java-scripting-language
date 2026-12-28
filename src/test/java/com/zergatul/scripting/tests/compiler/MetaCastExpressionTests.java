@@ -59,7 +59,7 @@ public class MetaCastExpressionTests {
     @Test
     public void referenceTypeInvalidCastTest() {
         String code = """
-                stringStorage.add(#cast(new Java<java.lang.Object>(), string));
+                stringStorage.add(#cast(new Java::java.lang.Object(), string));
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -69,7 +69,7 @@ public class MetaCastExpressionTests {
     @Test
     public void unboxingTest() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
+                typealias Object = Java::java.lang.Object;
                 
                 Object getInt() => 10;
                 
@@ -85,7 +85,7 @@ public class MetaCastExpressionTests {
     @Test
     public void boxingTest() {
         String code = """
-                typealias Integer = Java<java.lang.Integer>;
+                typealias Integer = Java::java.lang.Integer;
                 
                 intStorage.add(#cast(12, Integer).intValue());
                 """;

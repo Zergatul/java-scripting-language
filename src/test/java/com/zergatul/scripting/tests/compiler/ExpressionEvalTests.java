@@ -157,7 +157,7 @@ public class ExpressionEvalTests extends ComparatorTest {
                 fail(new DiagnosticMessage(
                         BinderErrors.BinaryOperatorNotDefined,
                         marked.getRange("⟪⟫"),
-                        "+", "Java<com.zergatul.scripting.tests.compiler.helpers.IntStorage>", "int")),
+                        "+", "Java::com.zergatul.scripting.tests.compiler.helpers.IntStorage", "int")),
                 evaluate(marked.getCode()));
     }
 

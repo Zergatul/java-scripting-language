@@ -94,7 +94,7 @@ public class TypeCastExpressionTests {
     @Test
     public void validCastReferenceTypeTest() {
         String code = """
-                Java<java.lang.Object> func() => "123";
+                Java::java.lang.Object func() => "123";
                 
                 stringStorage.add(func() as string);
                 """;
@@ -108,7 +108,7 @@ public class TypeCastExpressionTests {
     @Test
     public void nonValidCastReferenceTypeTest() {
         String code = """
-                Java<java.lang.Object> func() => new Java<java.lang.Object>();
+                Java::java.lang.Object func() => new Java::java.lang.Object();
                 
                 stringStorage.add(func() as string);
                 """;
@@ -145,8 +145,8 @@ public class TypeCastExpressionTests {
     @Test
     public void boxedCastTest() {
         String code = """
-                typealias Object = Java<java.lang.Object>;
-                typealias Integer = Java<java.lang.Integer>;
+                typealias Object = Java::java.lang.Object;
+                typealias Integer = Java::java.lang.Integer;
                 
                 Object getInt() => 10;
                 

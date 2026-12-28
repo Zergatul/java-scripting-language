@@ -102,8 +102,20 @@ public class Lexer {
                     advance();
                 }
                 case ':' -> {
-                    appendToken(TokenType.COLON);
-                    advance();
+                    if (next == ':') {
+                        trackBeginToken();
+                        advance();
+                        advance();
+                        if (current == '#') {
+                            advance();
+                            endToken(TokenType.COLON_COLON_HASH);
+                        } else {
+                            endToken(TokenType.COLON_COLON);
+                        }
+                    } else {
+                        appendToken(TokenType.COLON);
+                        advance();
+                    }
                 }
                 case ';' -> {
                     appendToken(TokenType.SEMICOLON);
@@ -784,7 +796,7 @@ public class Lexer {
         return ('0' <= ch && ch <= '9') || ('a' <= ch && ch <= 'f') || ('A' <= ch && ch <= 'F');
     }
 
-    private boolean isIdentifierStart(int ch) {
+    public static boolean isIdentifierStart(int ch) {
         return ('a' <= ch && ch <= 'z') || ('A' <= ch && ch <= 'Z') || ch == '_';
     }
 

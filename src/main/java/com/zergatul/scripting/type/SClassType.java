@@ -126,6 +126,6 @@ public class SClassType extends SReferenceType {
 
     @Override
     public String toString() {
-        return String.format("Java<%s>", clazz.getName());
+        return "Java::" + clazz.getName();
     }
 }

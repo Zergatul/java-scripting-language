@@ -3,7 +3,6 @@ package com.zergatul.scripting.parser.nodes;
 import com.zergatul.scripting.Locatable;
 import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.lexer.Token;
-import com.zergatul.scripting.lexer.ValueToken;
 import com.zergatul.scripting.parser.ParserTreeVisitor;
 import org.jspecify.annotations.Nullable;
 
@@ -12,57 +11,50 @@ import java.util.List;
 
 public class FunctionTypeNode extends TypeNode {
 
-    public final ValueToken fn;
-    public final Token openBracket;
     public final @Nullable Token openParen;
-    public final SeparatedList<TypeNode> parameterTypes;
+    public final SeparatedList<FunctionTypeParameterNode> parameters;
     public final @Nullable Token closeParen;
     public final Token arrow;
     public final TypeNode returnTypeNode;
-    public final Token closeBracket;
 
     public FunctionTypeNode(
-            ValueToken fn,
-            Token openBracket,
             @Nullable Token openParen,
-            SeparatedList<TypeNode> parameterTypes,
+            SeparatedList<FunctionTypeParameterNode> parameters,
             @Nullable Token closeParen,
             Token arrow,
-            TypeNode returnTypeNode,
-            Token closeBracket
+            TypeNode returnTypeNode
     ) {
-        super(ParserNodeType.FUNCTION_TYPE, TextRange.combine(fn, closeBracket));
-        this.fn = fn;
-        this.openBracket = openBracket;
+        super(ParserNodeType.FUNCTION_TYPE, TextRange.combine(openParen != null ? openParen : parameters.getNodeAt(0), returnTypeNode));
         this.openParen = openParen;
-        this.parameterTypes = parameterTypes;
+        this.parameters = parameters;
         this.closeParen = closeParen;
         this.arrow = arrow;
         this.returnTypeNode = returnTypeNode;
-        this.closeBracket = closeBracket;
     }
 
     @Override
-    public void accept(ParserTreeVisitor visitor) {}
+    public void accept(ParserTreeVisitor visitor) {
+        visitor.explicitVisit(this);
+    }
 
     @Override
-    public void acceptChildren(ParserTreeVisitor visitor) {}
+    public void acceptChildren(ParserTreeVisitor visitor) {
+        parameters.getNodes().forEach(p -> p.accept(visitor));
+        returnTypeNode.accept(visitor);
+    }
 
     @Override
     public List<Locatable> getChildNodes() {
         List<Locatable> nodes = new ArrayList<>();
-        nodes.add(fn);
-        nodes.add(openBracket);
         if (openParen != null) {
             nodes.add(openParen);
         }
-        nodes.addAll(parameterTypes.getChildNodes());
+        nodes.addAll(parameters.getChildNodes());
         if (closeParen != null) {
             nodes.add(closeParen);
         }
         nodes.add(arrow);
         nodes.add(returnTypeNode);
-        nodes.add(closeBracket);
         return nodes;
     }
 }

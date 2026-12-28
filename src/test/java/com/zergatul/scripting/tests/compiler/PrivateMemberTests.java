@@ -30,7 +30,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceFieldReadWriteTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
                 
                 let instance = new MyClass(0);
                 intStorage.add(instance.#value);
@@ -58,7 +58,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceFinalFieldReadTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(10);
                 intStorage.add(instance.#value);
@@ -73,7 +73,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void protectedFieldTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(0);
                 instance.#protectedValue = 20;
@@ -89,7 +89,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void packagePrivateFieldTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
 
                 let instance = new MyClass(0);
                 instance.#packagePrivateValue = 30;
@@ -107,7 +107,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceFinalFieldWriteTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(10);
                 intStorage.add(instance.#value);
@@ -120,7 +120,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticFieldReadWriteTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
                 
                 stringStorage.add(MyClass.#strValue);
                 MyClass.#strValue = "a";
@@ -146,7 +146,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticFinalFieldReadTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 stringStorage.add(MyClass.#strValue);
                 """;
@@ -160,7 +160,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticFinalFieldWriteTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 ⟦MyClass.#strValue⟧ = null;
                 """;
@@ -171,11 +171,11 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticMethodTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
                 
                 stringStorage.add(MyClass.#getStrValue());
-                MyClass.#setStrValue("hello");
-                stringStorage.add(MyClass.#getStrValue());
+                MyClass::#setStrValue("hello");
+                stringStorage.add(Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1::#getStrValue());
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
@@ -187,7 +187,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceMethodTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(10);
                 intStorage.add(instance.#getMutableValue());
@@ -204,7 +204,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void protectedMethodTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(0);
                 instance.#setProtectedValue(8);
@@ -220,7 +220,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void packagePrivateMethodTest() {
         String code = """
-                typealias MyClass = Java<com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2>;
+                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
 
                 let instance = new MyClass(0);
                 instance.#addPackagePrivateValue(17);
@@ -235,7 +235,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void accessDeniedPropertiesTest() {
         String code = """
-                typealias Hashtable = Java<java.util.Hashtable>;
+                typealias Hashtable = Java::java.util.Hashtable;
                 
                 let instance = new Hashtable();
                 instance.#count = 10;
@@ -258,8 +258,8 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void accessDeniedMethodsTest() {
         String code = """
-                typealias System = Java<java.lang.System>;
-                typealias Hashtable = Java<java.util.Hashtable>;
+                typealias System = Java::java.lang.System;
+                typealias Hashtable = Java::java.util.Hashtable;
                 
                 let instance = new Hashtable();
                 instance.#rehash();

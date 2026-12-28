@@ -29,42 +29,47 @@ public class JavaTypeTests {
 
     @Test
     public void packageTest() {
-        assertJavaTypeSuggestions("Java<<cursor>", "");
+        assertJavaTypeSuggestions("Java::<cursor>", "");
     }
 
     @Test
     public void partialRootPackageTest() {
-        assertJavaTypeSuggestions("Java<a<cursor>", "");
+        assertJavaTypeSuggestions("Java::a<cursor>", "");
     }
 
     @Test
     public void rootPackageTest() {
-        assertJavaTypeSuggestions("Java<java.<cursor>", "java");
+        assertJavaTypeSuggestions("Java::java.<cursor>", "java");
     }
 
     @Test
     public void nestedPackageTest() {
-        assertJavaTypeSuggestions("Java<java.lang.<cursor>", "java.lang");
+        assertJavaTypeSuggestions("Java::java.lang.<cursor>", "java.lang");
+    }
+
+    @Test
+    public void functionParameterTest() {
+        assertJavaTypeSuggestions("typealias Callback = (obj: Java::java.lang.<cursor>) => void;", "java.lang");
     }
 
     @Test
     public void partialClassNameTest() {
-        assertJavaTypeSuggestions("Java<java.lang.Str<cursor>", "java.lang");
+        assertJavaTypeSuggestions("Java::java.lang.Str<cursor>", "java.lang");
     }
 
     @Test
     public void cursorInMiddleOfNameTest() {
-        assertJavaTypeSuggestions("Java<java.la<cursor>ng.String>", "java");
+        assertJavaTypeSuggestions("Java::java.la<cursor>ng.String", "java");
     }
 
     @Test
     public void dollarIsNotSeparatorTest() {
-        assertJavaTypeSuggestions("Java<com.example.Outer$In<cursor>", "com.example");
+        assertJavaTypeSuggestions("Java::com.example.Outer$In<cursor>", "com.example");
     }
 
     @Test
     public void noProviderTest() {
-        assertSuggestions("Java<<cursor>", context -> List.of());
+        assertSuggestions("Java::<cursor>", context -> List.of());
     }
 
     @Test
@@ -75,7 +80,7 @@ public class JavaTypeTests {
                 .map(m -> (Suggestion) MethodSuggestion.getInstance(SType.fromJavaType(Hashtable.class), m))
                 .toList();
         assertSuggestions("""
-                let table = new Java<java.util.Hashtable>();
+                let table = new Java::java.util.Hashtable();
                 table.<cursor>
                 """,
                 context -> suggestions);
@@ -100,7 +105,7 @@ public class JavaTypeTests {
             suggestions.add(new MethodSuggestion(new NativeMethodReference(method)));
         }
         assertSuggestions("""
-                Java<java.lang.System>.<cursor>
+                Java::java.lang.System::<cursor>
                 """,
                 context -> suggestions);
     }
@@ -112,7 +117,7 @@ public class JavaTypeTests {
         suggestions.add(MethodSuggestion.getInstance(MyClass.class, "getField"));
         suggestions.add(MethodSuggestion.getInstance(MyClass.class, "setField"));
         assertSuggestions("""
-                let instance = new Java<com.zergatul.scripting.tests.completion.JavaTypeTests$MyClass>();
+                let instance = new Java::com.zergatul.scripting.tests.completion.JavaTypeTests$MyClass();
                 instance.#<cursor>
                 """,
                 context -> suggestions);
@@ -124,7 +129,7 @@ public class JavaTypeTests {
         suggestions.add(PropertySuggestion.getStatic(MyClass.class, "staticField"));
         suggestions.add(MethodSuggestion.getStatic(MyClass.class, "staticMethod"));
         assertSuggestions("""
-                Java<com.zergatul.scripting.tests.completion.JavaTypeTests$MyClass>.#<cursor>
+                Java::com.zergatul.scripting.tests.completion.JavaTypeTests$MyClass::#<cursor>
                 """,
                 context -> suggestions);
     }
