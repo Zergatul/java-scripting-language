@@ -557,6 +557,7 @@ public class BasicTests extends ParserTestBase {
     @Test
     public void oldDeclarationSyntaxTest() {
         for (String code : List.of(
+                "typealias Old = int;",
                 "int x = 1;",
                 "static int x;",
                 "void f() {}",
@@ -581,7 +582,7 @@ public class BasicTests extends ParserTestBase {
     @Test
     public void groupedTypeSourceTest() {
         String code = """
-                typealias Handler = ((key: Java::com.example.in.Key, value: int[]) => (int => string))[];
+                type Handler = ((key: Java::com.example.in.Key, value: int[]) => (int => string))[];
                 """;
         ParserOutput result = parse(code);
         comparator.assertEquals(List.of(), result.diagnostics());
@@ -590,17 +591,17 @@ public class BasicTests extends ParserTestBase {
 
     @Test
     public void missingFunctionResultTest() {
-        ParserOutput result = parse("typealias F = int => ; let x: int = 1;");
+        ParserOutput result = parse("type F = int => ; let x: int = 1;");
         comparator.assertEquals(List.of(
-                new DiagnosticMessage(ParserErrors.TypeExpected, new SingleLineTextRange(1, 22, 21, 1), ";")),
+                new DiagnosticMessage(ParserErrors.TypeExpected, new SingleLineTextRange(1, 17, 16, 1), ";")),
                 result.diagnostics());
         Assertions.assertEquals(1, result.unit().statements.statements.size());
     }
 
     @Test
     public void voidResultArrayTest() {
-        Assertions.assertFalse(parse("typealias F = () => void[];").diagnostics().isEmpty());
-        comparator.assertEquals(List.of(), parse("typealias F = (() => void)[];").diagnostics());
+        Assertions.assertFalse(parse("type F = () => void[];").diagnostics().isEmpty());
+        comparator.assertEquals(List.of(), parse("type F = (() => void)[];").diagnostics());
     }
 
     @Test

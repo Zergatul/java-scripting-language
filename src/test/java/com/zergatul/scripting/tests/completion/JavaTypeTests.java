@@ -49,7 +49,7 @@ public class JavaTypeTests {
 
     @Test
     public void functionParameterTest() {
-        assertJavaTypeSuggestions("typealias Callback = (obj: Java::java.lang.<cursor>) => void;", "java.lang");
+        assertJavaTypeSuggestions("type Callback = (obj: Java::java.lang.<cursor>) => void;", "java.lang");
     }
 
     @Test

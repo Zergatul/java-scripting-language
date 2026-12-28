@@ -46,7 +46,7 @@ public class NullCoalescingTests extends ComparatorTest {
     @Test
     public void throwTest() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 
                 function getStr(): string = null;
                 

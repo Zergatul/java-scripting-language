@@ -23,7 +23,7 @@ public class CommonSuggestions {
             new KeywordSuggestion(TokenType.FUNCTION),
             new KeywordSuggestion(TokenType.CLASS),
             new KeywordSuggestion(TokenType.EXTENSION),
-            new KeywordSuggestion(TokenType.TYPEALIAS));
+            new KeywordSuggestion(TokenType.TYPE));
 
     public static final List<Suggestion> types = List.of(
             new TypeSuggestion(SBoolean.instance),

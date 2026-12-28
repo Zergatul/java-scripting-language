@@ -163,8 +163,8 @@ public class NullTests extends ComparatorTest {
     @Test
     public void conditionalExpressionWithDifferentReferenceTypesTest() {
         String code = """
-                typealias JObject = Java::java.lang.Object;
-                typealias JString = Java::java.lang.String;
+                type JObject = Java::java.lang.Object;
+                type JString = Java::java.lang.String;
                 
                 let o: JObject = new JString("hi");
                 let cond: boolean = true;
@@ -292,7 +292,7 @@ public class NullTests extends ComparatorTest {
     @Test
     public void isOperatorWithNullAndAliasesTest() {
         String code = """
-                typealias JString = Java::java.lang.String;
+                type JString = Java::java.lang.String;
                 
                 let a: Java::java.lang.Object = null;
                 let b: Java::java.lang.Object = new JString("hi");
@@ -314,7 +314,7 @@ public class NullTests extends ComparatorTest {
     @Test
     public void asOperatorWithNullAndAliasesTest() {
         String code = """
-                typealias JString = Java::java.lang.String;
+                type JString = Java::java.lang.String;
                 
                 let a: Java::java.lang.Object = null;
                 let b: Java::java.lang.Object = new JString("hi");

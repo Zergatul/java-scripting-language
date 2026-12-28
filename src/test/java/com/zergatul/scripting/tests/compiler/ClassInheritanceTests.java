@@ -633,7 +633,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedJavaMethodOnCapturedThisInLambdaTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class : Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedMethodBase {
                     execute(): void {
@@ -659,7 +659,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedScriptMembersOnSubclassReceiverInLambdaTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Base {
                     protected value: int;
@@ -694,7 +694,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedScriptMemberOnBaseReceiverInLambdaTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Base {
                     protected value: int;
@@ -854,7 +854,7 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void protectedStaticJavaFieldDirectAccessTest() {
         String code = """
-                typealias Base = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase;
+                type Base = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$ProtectedFieldBase;
 
                 class Class : Base {
                     constructor() {
@@ -1490,8 +1490,8 @@ public class ClassInheritanceTests extends ComparatorTest {
     @Test
     public void rootApiShadowsInheritedFieldConstructorArgumentTest() {
         String code = """
-                typealias Screen = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Screen;
-                typealias Button = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button;
+                type Screen = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Screen;
+                type Button = Java::com.zergatul.scripting.tests.compiler.ClassInheritanceTests$Button;
 
                 class MyScreen : Screen {
                     override init(): void {

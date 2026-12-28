@@ -623,7 +623,6 @@ public class Lexer {
             case "public" -> TokenType.PUBLIC;
             case "protected" -> TokenType.PROTECTED;
             case "private" -> TokenType.PRIVATE;
-            case "typealias" -> TokenType.TYPEALIAS;
             case "null" -> TokenType.NULL;
             case "try" -> TokenType.TRY;
             case "catch" -> TokenType.CATCH;

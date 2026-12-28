@@ -240,7 +240,7 @@ public class ClassTests {
     @Test
     public void interfaceInheritanceTest() {
         assertSuggestions("""
-                typealias Runnable = Java::java.lang.Runnable;
+                type Runnable = Java::java.lang.Runnable;
                 class ClassA {}
                 class ClassB : <cursor>
                 """,
@@ -252,7 +252,7 @@ public class ClassTests {
     @Test
     public void multipleInheritanceTest() {
         assertSuggestions("""
-                typealias Runnable = Java::java.lang.Runnable;
+                type Runnable = Java::java.lang.Runnable;
                 class ClassA {}
                 class ClassB : ClassA, <cursor>
                 """,
@@ -608,7 +608,7 @@ public class ClassTests {
     @Test
     public void protectedMembersOnCapturedThisInLambdaTest() {
         assertSuggestions("""
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class : Java::com.zergatul.scripting.tests.completion.ClassTests$TestClass {
                     execute(): void {
@@ -628,7 +628,7 @@ public class ClassTests {
     @Test
     public void privateMembersOnCapturedThisInLambdaTest() {
         assertSuggestions("""
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private field: int;

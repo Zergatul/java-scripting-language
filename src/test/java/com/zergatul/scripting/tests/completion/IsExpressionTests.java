@@ -22,7 +22,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionVariableTest1() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let x: Object = "hello";
                 if (x is string str) {
@@ -40,7 +40,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionVariableTest2() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let x: Object = "hello";
                 if (x is not string str) {
@@ -57,7 +57,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionVariableTest3() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let x: Object = "hello";
                 if (x is string str) {
@@ -75,7 +75,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionVariableTest4() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let x: Object = "hello";
                 if (x is not string str) {
@@ -94,7 +94,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionAndConditionVariableTest() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let o1: Object = "hello";
                 let o2: Object = 1;
@@ -115,7 +115,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionOrConditionVariableTest() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let o1: Object = "hello";
                 let o2: Object = 1;
@@ -135,7 +135,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionFallthroughTest1() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let o1: Object = "hello";
                 let o2: Object = 1;
@@ -156,7 +156,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionFallthroughTest2() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let o1: Object = "hello";
                 let o2: Object = 1;
@@ -176,7 +176,7 @@ public class IsExpressionTests {
     @Test
     public void ifExpressionFallthroughTest3() {
         assertSuggestions("""
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 let o1: Object = "hello";
                 let o2: Object = 1;

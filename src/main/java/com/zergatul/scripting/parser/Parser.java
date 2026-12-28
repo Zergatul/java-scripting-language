@@ -43,7 +43,7 @@ public class Parser {
                 members.add(parseExtension());
             } else if (current.is(TokenType.CLASS)) {
                 members.add(parseClass());
-            } else if (current.is(TokenType.TYPEALIAS)) {
+            } else if (current.is(ContextualKeywords.TYPE) && peek(1).is(TokenType.IDENTIFIER)) {
                 members.add(parseTypeAlias());
             } else if (current.is(TokenType.FUNCTION) || current.is(TokenType.ASYNC) || isVisibilityModifier(current.getTokenType())) {
                 members.add(parseFunction());
@@ -815,19 +815,7 @@ public class Parser {
     }
 
     private TypeAliasNode parseTypeAlias() {
-        Token keyword = advance(TokenType.TYPEALIAS);
-
-        if (current.isNot(TokenType.IDENTIFIER)) {
-            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
-            TextRange range = createMissingTokenRangeBeforeCurrent();
-            return new TypeAliasNode(
-                    keyword,
-                    new ValueToken(TokenType.IDENTIFIER, "", range),
-                    new Token(TokenType.EQUAL, range),
-                    new InvalidTypeNode(new ValueToken(TokenType.IDENTIFIER, "", range)),
-                    new Token(TokenType.SEMICOLON, range));
-        }
-
+        Token keyword = advance(TokenType.IDENTIFIER);
         ValueToken identifier = (ValueToken) advance();
 
         if (current.isNot(TokenType.EQUAL)) {
@@ -1648,7 +1636,7 @@ public class Parser {
                 // Keep delimiters and the next declaration available to the enclosing parser.
                 yield switch (current.getTokenType()) {
                     case RIGHT_PARENTHESES, COMMA, SEMICOLON, END_OF_FILE, EQUAL, IN,
-                         LEFT_CURLY_BRACKET, RIGHT_CURLY_BRACKET, FUNCTION, STATIC, CLASS, TYPEALIAS, EXTENSION ->
+                         LEFT_CURLY_BRACKET, RIGHT_CURLY_BRACKET, FUNCTION, STATIC, CLASS, EXTENSION ->
                             new InvalidTypeNode(createMissingIdentifierBeforeCurrent());
                     default -> new InvalidTypeNode(advance());
                 };

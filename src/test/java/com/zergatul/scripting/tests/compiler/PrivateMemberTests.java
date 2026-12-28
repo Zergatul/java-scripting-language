@@ -30,7 +30,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceFieldReadWriteTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
                 
                 let instance = new MyClass(0);
                 intStorage.add(instance.#value);
@@ -58,7 +58,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceFinalFieldReadTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(10);
                 intStorage.add(instance.#value);
@@ -73,7 +73,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void protectedFieldTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(0);
                 instance.#protectedValue = 20;
@@ -89,7 +89,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void packagePrivateFieldTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
 
                 let instance = new MyClass(0);
                 instance.#packagePrivateValue = 30;
@@ -107,7 +107,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceFinalFieldWriteTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(10);
                 intStorage.add(instance.#value);
@@ -120,7 +120,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticFieldReadWriteTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
                 
                 stringStorage.add(MyClass.#strValue);
                 MyClass.#strValue = "a";
@@ -146,7 +146,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticFinalFieldReadTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 stringStorage.add(MyClass.#strValue);
                 """;
@@ -160,7 +160,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticFinalFieldWriteTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 ⟦MyClass.#strValue⟧ = null;
                 """;
@@ -171,7 +171,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void staticMethodTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass1;
                 
                 stringStorage.add(MyClass.#getStrValue());
                 MyClass::#setStrValue("hello");
@@ -187,7 +187,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void instanceMethodTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(10);
                 intStorage.add(instance.#getMutableValue());
@@ -204,7 +204,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void protectedMethodTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
                 
                 let instance = new MyClass(0);
                 instance.#setProtectedValue(8);
@@ -220,7 +220,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void packagePrivateMethodTest() {
         String code = """
-                typealias MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
+                type MyClass = Java::com.zergatul.scripting.tests.compiler.PrivateMemberTests$MyClass2;
 
                 let instance = new MyClass(0);
                 instance.#addPackagePrivateValue(17);
@@ -235,7 +235,7 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void accessDeniedPropertiesTest() {
         String code = """
-                typealias Hashtable = Java::java.util.Hashtable;
+                type Hashtable = Java::java.util.Hashtable;
                 
                 let instance = new Hashtable();
                 instance.#count = 10;
@@ -246,11 +246,11 @@ public class PrivateMemberTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.PrivateAccessDenied,
-                                new SingleLineTextRange(4, 11, 92, 5),
+                                new SingleLineTextRange(4, 11, 87, 5),
                                 "java.lang.IllegalAccessException: module java.base does not open java.util to " + getClass().getModule()),
                         new DiagnosticMessage(
                                 BinderErrors.PrivateAccessDenied,
-                                new SingleLineTextRange(5, 12, 115, 4),
+                                new SingleLineTextRange(5, 12, 110, 4),
                                 "java.lang.IllegalAccessException: module java.base does not open java.util to " + getClass().getModule())),
                 getDiagnostics(RefTests.ApiRoot.class, code));
     }
@@ -258,8 +258,8 @@ public class PrivateMemberTests extends ComparatorTest {
     @Test
     public void accessDeniedMethodsTest() {
         String code = """
-                typealias System = Java::java.lang.System;
-                typealias Hashtable = Java::java.util.Hashtable;
+                type System = Java::java.lang.System;
+                type Hashtable = Java::java.util.Hashtable;
                 
                 let instance = new Hashtable();
                 instance.#rehash();
@@ -270,11 +270,11 @@ public class PrivateMemberTests extends ComparatorTest {
                 List.of(
                         new DiagnosticMessage(
                                 BinderErrors.PrivateAccessDenied,
-                                new SingleLineTextRange(5, 11, 135, 6),
+                                new SingleLineTextRange(5, 11, 125, 6),
                                 "java.lang.IllegalAccessException: module java.base does not open java.util to " + getClass().getModule()),
                         new DiagnosticMessage(
                                 BinderErrors.PrivateAccessDenied,
-                                new SingleLineTextRange(6, 9, 153, 7),
+                                new SingleLineTextRange(6, 9, 143, 7),
                                 "java.lang.IllegalAccessException: module java.base does not open java.lang to " + getClass().getModule())),
                 getDiagnostics(RefTests.ApiRoot.class, code));
     }

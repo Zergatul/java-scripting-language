@@ -445,21 +445,21 @@ public class BasicTests extends ComparatorTest {
     @Test
     public void typeAliasTest() {
         String code = """
-                typealias Int = int;
+                type Int = int;
                 let x: Int;
                 """;
         comparator.assertSemanticEquals(
                 List.of(
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(1, 1, 0, 9)),
-                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(1, 11, 10, 3)),
-                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 15, 14, 1)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 17, 16, 3)),
-                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(1, 20, 19, 1)),
-                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(2, 1, 21, 3)),
-                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 5, 25, 1)),
-                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 6, 26, 1)),
-                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 8, 28, 3)),
-                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 11, 31, 1))),
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(1, 1, 0, 4)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(1, 6, 5, 3)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 10, 9, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 12, 11, 3)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(1, 15, 14, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(2, 1, 16, 3)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, new SingleLineTextRange(2, 5, 20, 1)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 6, 21, 1)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(2, 8, 23, 3)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(2, 11, 26, 1))),
                 highlight(code));
     }
 

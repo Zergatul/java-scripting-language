@@ -145,8 +145,8 @@ public class TypeCastExpressionTests {
     @Test
     public void boxedCastTest() {
         String code = """
-                typealias Object = Java::java.lang.Object;
-                typealias Integer = Java::java.lang.Integer;
+                type Object = Java::java.lang.Object;
+                type Integer = Java::java.lang.Integer;
                 
                 function getInt(): Object = 10;
                 

@@ -107,7 +107,7 @@ public enum TokenType {
     PUBLIC,
     PROTECTED,
     PRIVATE,
-    TYPEALIAS,
+    TYPE, // Contextual keyword for completion. The lexer emits IDENTIFIER.
     NULL,
     TRY,
     CATCH,

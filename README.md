@@ -73,7 +73,7 @@ The built-in `string` type is directly backed by `java.lang.String` on the JVM.
 
 For low-level interop you can still expose the raw Java type, e.g.:
 ```c#
-typealias JString = Java::java.lang.String;
+type JString = Java::java.lang.String;
 ```
 
 Both `string` and `Java::java.lang.String` share the same underlying Java class. All type checks and casts (`is` / `as`) are based on that underlying Java class, so they are compatible:
@@ -276,18 +276,18 @@ Use `=>` between parameter types and the return type. A single unnamed parameter
 Parameter names are optional and do not affect type identity.
 
 ```ts
-typealias Action = () => void;
-typealias Mapper = int => string;
-typealias NamedMapper = (value: int) => string;
-typealias Compare = (left: int, right: int) => boolean;
+type Action = () => void;
+type Mapper = int => string;
+type NamedMapper = (value: int) => string;
+type Compare = (left: int, right: int) => boolean;
 ```
 
 Arrows associate to the right and array brackets bind more tightly than arrows.
 ```ts
-typealias Factory = int => int => string;  // returns a mapper
-typealias Apply = (int => string) => string;  // takes a mapper
-typealias Split = string => string[];  // returns an array
-typealias Mappers = (int => string)[];  // array of mappers
+type Factory = int => int => string;  // returns a mapper
+type Apply = (int => string) => string;  // takes a mapper
+type Split = string => string[];  // returns an array
+type Mappers = (int => string)[];  // array of mappers
 ```
 
 You can use them as function parameters:
@@ -395,8 +395,8 @@ This works for basic types like `int`, `string`, for defined classes, and for Ja
   ```
 - transparently handles value types and their boxed variants:
   ```c#
-  typealias Object = Java::java.lang.Object;
-  typealias Integer = Java::java.lang.Integer;
+  type Object = Java::java.lang.Object;
+  type Integer = Java::java.lang.Integer;
 
   function getInt(): Object = 10;
 
@@ -406,7 +406,7 @@ This works for basic types like `int`, `string`, for defined classes, and for Ja
 
 Use `#cast(<expr>, <type>)` expression for strong check cast. If expression can't be cast to type, `ClassCastException` is thrown.
 ```c#
-typealias Object = Java::java.lang.Object;
+type Object = Java::java.lang.Object;
 function getInt(): Object = 10;
 let x = #cast(getInt(), int); // x is 10
 ```
@@ -414,7 +414,7 @@ let x = #cast(getInt(), int); // x is 10
 ### `is` operator and pattern matching
 `is` operator supports basic pattern matching (similar to C#):
 ```c#
-typealias Object = Java::java.lang.Object;
+type Object = Java::java.lang.Object;
 // ...
 let o: Object = func();
 
@@ -691,7 +691,7 @@ Use `Java::` followed by a fully qualified class name. Generic type syntax is no
 Dots belong to the Java name, so use `::` to access static members directly on a Java type.
 Named types and aliases support both `.` and `::` for static access.
 ```ts
-typealias Math = Java::java.lang.Math;
+type Math = Java::java.lang.Math;
 
 let a = Java::java.lang.Math::abs(-10);
 let b = Math::abs(-10);
@@ -726,7 +726,7 @@ Built-in script types already hide inherited `Object` methods from completion.
 To write complex scripts you often have to access private members.
 Language supports unique syntax to simplify this process:
 ```ts
-typealias Minecraft = Java::net.minecraft.client.Minecraft;
+type Minecraft = Java::net.minecraft.client.Minecraft;
 
 let mc = Minecraft::#instance; // accessing package-private static field
 mc.#rightClickDelay = 0; // modifying private instance field
@@ -770,10 +770,9 @@ class Script {
 ```
 
 ### Type Aliases
-Type aliases should be defined in the beginning of the script, before all script statements.
-Example:
+Declare aliases with `type Name = Type;` before script statements. The word `type` can still be used as a variable or member name.
 ```c#
-typealias str = string;
+type str = string;
 function log(s: str): void = debug.write(s);
 
 let x1: str = "s1";
@@ -784,9 +783,9 @@ log(x2);
 
 The most useful case for it is Java interop:
 ```c#
-typealias Minecraft = Java::net.minecraft.client.Minecraft;
-typealias LocalPlayer = Java::net.minecraft.client.player.LocalPlayer;
-typealias ClientLevel = Java::net.minecraft.client.multiplayer.ClientLevel;
+type Minecraft = Java::net.minecraft.client.Minecraft;
+type LocalPlayer = Java::net.minecraft.client.player.LocalPlayer;
+type ClientLevel = Java::net.minecraft.client.multiplayer.ClientLevel;
 
 let player: LocalPlayer = Minecraft.instance.player;
 let level: ClientLevel = Minecraft.instance.level;
@@ -823,7 +822,7 @@ try {
 
 To `throw` exception use `throw` statement:
 ```c#
-typealias RuntimeException = Java::java.lang.RuntimeException;
+type RuntimeException = Java::java.lang.RuntimeException;
 
 throw new RuntimeException();
 ```
@@ -832,7 +831,7 @@ throw new RuntimeException();
 In few cases `throw` behaves like expression, and not like statement:
 ```c#
 // in lambda
-typealias RuntimeException = Java::java.lang.RuntimeException;
+type RuntimeException = Java::java.lang.RuntimeException;
 
 function log(func: () => int): void = debug.log(func().toString());
 
@@ -841,7 +840,7 @@ log(() => throw new RuntimeException());
 
 ```c#
 // in conditional expression
-typealias RuntimeException = Java::java.lang.RuntimeException;
+type RuntimeException = Java::java.lang.RuntimeException;
 
 let b: boolean = api.getSomething();
 let value: int = b ? 100 : throw new RuntimeException();
@@ -849,7 +848,7 @@ let value: int = b ? 100 : throw new RuntimeException();
 
 ```c#
 // in null-coalescing expression
-typealias RuntimeException = Java::java.lang.RuntimeException;
+type RuntimeException = Java::java.lang.RuntimeException;
 
 let value: string = api.getStr() ?? throw new RuntimeException();
 value ??= throw new RuntimeException();

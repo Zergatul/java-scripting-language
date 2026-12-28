@@ -310,30 +310,30 @@ public class HoverTests extends ComparatorTest {
     @Test
     public void typeAliasTest1() {
         assertHover("""
-                typealias Int = int;
+                type Int = int;
                 let i: <cursor>Int = 123;
                 """,
                 3,
-                List.of("typealias Int = int"));
+                List.of("type Int = int"));
     }
 
     @Test
     public void typeAliasTest2() {
         assertHover("""
-                typealias Int1 = Int2;
-                typealias Int2 = Int3;
-                typealias Int3 = Int4;
-                typealias Int4 = int;
+                type Int1 = Int2;
+                type Int2 = Int3;
+                type Int3 = Int4;
+                type Int4 = int;
                 let i: <cursor>Int1 = 123;
                 """,
                 4,
-                List.of("typealias Int1 = int"));
+                List.of("type Int1 = int"));
     }
 
     @Test
     public void patternVariableTest() {
         assertHover("""
-                typealias ArrayList = Java::java.util.ArrayList;
+                type ArrayList = Java::java.util.ArrayList;
                 if (new ArrayList().get(0) is string <cursor>str) {}
                 """,
                 3,

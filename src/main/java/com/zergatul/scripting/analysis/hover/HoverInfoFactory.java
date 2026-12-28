@@ -35,7 +35,7 @@ public class HoverInfoFactory implements HoverFactory<HoverInfo> {
 
     @Override
     public HoverInfo getTypeAliasHover(SAliasType type) {
-        return new HoverInfo("typealias " + type + " = " + typeFormatter.format(type.getFinalType()));
+        return new HoverInfo("type " + type + " = " + typeFormatter.format(type.getFinalType()));
     }
 
     @Override

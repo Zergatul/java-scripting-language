@@ -45,8 +45,8 @@ public class ComplexMethodParameterTests extends ComparatorTest {
     @Test
     public void unaryOperatorMethodSuccessTest() {
         String code = """
-                typealias Supplier = Java::java.util.function.Supplier;
-                typealias UnaryOperator = Java::java.util.function.UnaryOperator;
+                type Supplier = Java::java.util.function.Supplier;
+                type UnaryOperator = Java::java.util.function.UnaryOperator;
                 
                 class AttachmentImpl : Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$AttachmentType {
                     override initializer(): Supplier = () => "bo";
@@ -86,7 +86,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
     @Test
     public void recursiveComparableTypeParameterSuccessTest() {
         String code = """
-                typealias Comparable = Java::java.lang.Comparable;
+                type Comparable = Java::java.lang.Comparable;
                 
                 class PropertyImpl : Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property {
                     value: Comparable;

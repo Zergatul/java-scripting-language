@@ -520,7 +520,7 @@ public class FunctionTests extends ComparatorTest {
     @Test
     public void typeAliasConflictTest() {
         String code = """
-                typealias func = int;
+                type func = int;
                 function ⟦func⟧(): void{}
                 """;
 

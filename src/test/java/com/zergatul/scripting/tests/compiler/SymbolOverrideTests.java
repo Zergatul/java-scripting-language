@@ -52,7 +52,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void compilationUnitSymbolsOverrideConfiguredTypes() {
         String code = """
                 class ConfiguredClass {}
-                typealias ConfiguredAlias = int;
+                type ConfiguredAlias = int;
                 function ConfiguredFunction(): int = 30;
                 static ConfiguredStatic: int = 40;
 
@@ -122,15 +122,15 @@ public class SymbolOverrideTests extends ComparatorTest {
                                 "class and type alias",
                                 """
                                         class Item {}
-                                        typealias ⟪Item⟫ = int;
+                                        type ⟪Item⟫ = int;
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "Item"),
                         new DiagnosticCase(
                                 "duplicate type aliases",
                                 """
-                                        typealias Item = int;
-                                        typealias ⟪Item⟫ = string;
+                                        type Item = int;
+                                        type ⟪Item⟫ = string;
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
                                 "Item"),
@@ -145,7 +145,7 @@ public class SymbolOverrideTests extends ComparatorTest {
                         new DiagnosticCase(
                                 "type alias and function",
                                 """
-                                        typealias Item = int;
+                                        type Item = int;
                                         function ⟪Item⟫(): void {}
                                         """,
                                 BinderErrors.SymbolAlreadyDeclared,
@@ -175,7 +175,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     public void compilationUnitSymbolsOverrideApiSymbols() {
         String code = """
                 class ApiClass {}
-                typealias ApiAlias = int;
+                type ApiAlias = int;
                 function ApiFunction(): int = 10;
                 static ApiStatic: int = 20;
 
@@ -286,7 +286,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void declarationPatternCanShadowCompilationUnitSymbol() {
         String code = """
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 let object: Object = "abc";
                 if (object is string patternValue) {
                     intStorage.add(patternValue.length);
@@ -303,7 +303,7 @@ public class SymbolOverrideTests extends ComparatorTest {
     @Test
     public void catchVariableCanShadowCompilationUnitSymbol() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 try {
                     throw new RuntimeException();
                 } catch (catchValue) {
@@ -350,7 +350,7 @@ public class SymbolOverrideTests extends ComparatorTest {
                         new DiagnosticCase(
                                 "declaration-pattern variable",
                                 """
-                                        typealias Object = Java::java.lang.Object;
+                                        type Object = Java::java.lang.Object;
                                         let value: int;
                                         let object: Object = "abc";
                                         if (object is string ⟪value⟫) {}

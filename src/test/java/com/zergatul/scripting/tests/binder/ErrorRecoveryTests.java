@@ -200,14 +200,14 @@ public class ErrorRecoveryTests extends BinderTestBase {
     @Test
     public void equalsToUndefinedVariableTest() {
         BinderOutput result = bind("""
-                typealias JString = Java::java.lang.String;
+                type JString = Java::java.lang.String;
                 let var: JString = "";
                 if (var == abc) {}
                 """);
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.NameDoesNotExist, new SingleLineTextRange(3, 12, 78, 3), "abc")),
+                        new DiagnosticMessage(BinderErrors.NameDoesNotExist, new SingleLineTextRange(3, 12, 73, 3), "abc")),
                 result.diagnostics());
     }
 

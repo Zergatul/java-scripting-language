@@ -24,9 +24,25 @@ public class TypeAliasTests extends ComparatorTest {
     }
 
     @Test
+    public void contextualTypeKeywordTest() {
+        compile(ApiRoot.class, """
+                type Number = int;
+                class Item { type: Number; }
+                function type(value: Number): Number = value * 2;
+                type(0);
+                let item = new Item();
+                item.type = type(21);
+                let type = item.type;
+                intStorage.add(type);
+                """).run();
+
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void variableTest() {
         String code = """
-                typealias Int = int;
+                type Int = int;
                 
                 let i: Int = 123;
                 intStorage.add(i);
@@ -41,7 +57,7 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void parameterTest() {
         String code = """
-                typealias str = string;
+                type str = string;
                 function double(s: str): str = s + s;
                 
                 stringStorage.add(double("x"));
@@ -56,8 +72,8 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void javaTypeTest() {
         String code = """
-                typealias Class1 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1;
-                typealias Class2 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2;
+                type Class1 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1;
+                type Class2 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2;
                 
                 let c1 = new Class1();
                 let c2 = new Class2();
@@ -73,8 +89,8 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void javaTypeStaticMemberTest() {
         String code = """
-                typealias Class1 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1;
-                typealias Class2 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2;
+                type Class1 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class1;
+                type Class2 = Java::com.zergatul.scripting.tests.compiler.TypeAliasTests$Class2;
                 
                 stringStorage.add(Class1.FIELD_S);
                 stringStorage.add(Class1.staticMethod());
@@ -89,10 +105,10 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void forwardArrayAliasTest() {
         compile(ApiRoot.class, """
-                typealias Matrix = Row[];
-                typealias Row = Element[];
-                typealias Element = Number;
-                typealias Number = int;
+                type Matrix = Row[];
+                type Row = Element[];
+                type Element = Number;
+                type Number = int;
 
                 let row: Row = [10, 20];
                 let matrix: Matrix = [row];
@@ -105,10 +121,10 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void forwardFunctionAliasesTest() {
         compile(ApiRoot.class, """
-                typealias Apply = (Value => Result, Value[]) => Result;
-                typealias Result = Text;
-                typealias Value = int;
-                typealias Text = string;
+                type Apply = (Value => Result, Value[]) => Result;
+                type Result = Text;
+                type Value = int;
+                type Text = string;
 
                 let apply: Apply = (mapper, values) => mapper(values[0]);
                 stringStorage.add(apply(x => x.toString(), [42]));
@@ -119,12 +135,12 @@ public class TypeAliasTests extends ComparatorTest {
 
     @Test
     public void longForwardChainTest() {
-        StringBuilder code = new StringBuilder("typealias Items = T0[];\n");
+        StringBuilder code = new StringBuilder("type Items = T0[];\n");
         for (int i = 0; i < 5000; i++) {
-            code.append("typealias T").append(i).append(" = T").append(i + 1).append(";\n");
+            code.append("type T").append(i).append(" = T").append(i + 1).append(";\n");
         }
         code.append("""
-                typealias T5000 = int;
+                type T5000 = int;
                 let items: Items = [42];
                 intStorage.add(items[0]);
                 """);
@@ -136,69 +152,69 @@ public class TypeAliasTests extends ComparatorTest {
     @Test
     public void recursiveArrayAliasTest() {
         comparator.assertDiagnostics(ApiRoot.class, """
-                ⟦typealias Items = Items[];⟧
+                ⟦type Items = Items[];⟧
                 """, "⟦⟧", BinderErrors.TypeAliasLoop);
     }
 
     @Test
     public void recursiveFunctionAliasTest() {
         comparator.assertDiagnostics(ApiRoot.class, """
-                ⟦typealias Callback = (Callback, Callback) => Callback;⟧
+                ⟦type Callback = (Callback, Callback) => Callback;⟧
                 """, "⟦⟧", BinderErrors.TypeAliasLoop);
     }
 
     @Test
     public void mixedAliasCycleTest() {
         comparator.assertDiagnostics(ApiRoot.class, """
-                typealias Callbacks = Callback[];
-                typealias Callback = (int) => Result;
-                ⟦typealias Result = Callbacks;⟧
+                type Callbacks = Callback[];
+                type Callback = (int) => Result;
+                ⟦type Result = Callbacks;⟧
                 """, "⟦⟧", BinderErrors.TypeAliasLoop);
     }
 
     @Test
     public void missingNestedTypeTest() {
         comparator.assertDiagnostics(ApiRoot.class, """
-                typealias Callback = (Items, Items) => Items;
-                typealias Items = ⟦Missing⟧[];
+                type Callback = (Items, Items) => Items;
+                type Items = ⟦Missing⟧[];
                 """, "⟦⟧", BinderErrors.TypeNotDefined, "Missing");
     }
 
     @Test
     public void selfReferenceTest() {
         String code = """
-                typealias MyType = MyType;
+                type MyType = MyType;
                 """;
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.TypeAliasLoop, new SingleLineTextRange(1, 1, 0, 26))),
+                        new DiagnosticMessage(BinderErrors.TypeAliasLoop, new SingleLineTextRange(1, 1, 0, 21))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void circularReferenceTest() {
         String code = """
-                typealias MyType1 = MyType2;
-                typealias MyType2 = MyType1;
+                type MyType1 = MyType2;
+                type MyType2 = MyType1;
                 """;
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.TypeAliasLoop, new SingleLineTextRange(2, 1, 29, 28))),
+                        new DiagnosticMessage(BinderErrors.TypeAliasLoop, new SingleLineTextRange(2, 1, 24, 23))),
                 getDiagnostics(ApiRoot.class, code));
     }
 
     @Test
     public void redeclarationTest() {
         String code = """
-                typealias MyType = int;
-                typealias MyType = string;
+                type MyType = int;
+                type MyType = string;
                 """;
 
         comparator.assertEquals(
                 List.of(
-                        new DiagnosticMessage(BinderErrors.SymbolAlreadyDeclared, new SingleLineTextRange(2, 11, 34, 6), "MyType")),
+                        new DiagnosticMessage(BinderErrors.SymbolAlreadyDeclared, new SingleLineTextRange(2, 6, 24, 6), "MyType")),
                 getDiagnostics(ApiRoot.class, code));
     }
 

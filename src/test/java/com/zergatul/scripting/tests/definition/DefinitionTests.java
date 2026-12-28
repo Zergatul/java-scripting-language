@@ -171,22 +171,22 @@ public class DefinitionTests extends ComparatorTest {
     @Test
     public void typeAliasTest1() {
         checkDefinition("""
-                typealias Int1 = Int2;
-                typealias Int2 = int;
+                type Int1 = Int2;
+                type Int2 = int;
                 let a: Int1;
                 """,
                 3, 9,
-                new SingleLineTextRange(1, 1, 0, 14));
+                new SingleLineTextRange(1, 1, 0, 9));
     }
 
     @Test
     public void typeAliasTest2() {
         checkDefinition("""
-                typealias Int1 = Int2;
-                typealias Int2 = int;
+                type Int1 = Int2;
+                type Int2 = int;
                 """,
-                1, 19,
-                new SingleLineTextRange(2, 1, 23, 14));
+                1, 14,
+                new SingleLineTextRange(2, 1, 18, 9));
     }
 
     private void checkDefinition(String code, int line, int column, TextRange expected) {

@@ -25,7 +25,7 @@ public class ThrowTests {
     @Test
     public void basicTest() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 
                 throw new RuntimeException();
                 """;
@@ -37,7 +37,7 @@ public class ThrowTests {
     @Test
     public void conditionalExpressionTest() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 
                 let b: boolean = true;
                 intStorage.add(b ? 100 : throw new RuntimeException());
@@ -53,7 +53,7 @@ public class ThrowTests {
     @Test
     public void arrowFunctionTest() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 
                 function func(x1: int, x2: int): int = throw new RuntimeException();
                 
@@ -67,7 +67,7 @@ public class ThrowTests {
     @Test
     public void lambdaTest() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 
                 function log(func: () => int): void = intStorage.add(func());
                 
@@ -81,7 +81,7 @@ public class ThrowTests {
     @Test
     public void controlFlowTest1() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 
                 function func(): int {
                     throw new RuntimeException();
@@ -97,7 +97,7 @@ public class ThrowTests {
     @Test
     public void controlFlowTest2() {
         String code = """
-                typealias RuntimeException = Java::java.lang.RuntimeException;
+                type RuntimeException = Java::java.lang.RuntimeException;
                 
                 function func(b: boolean): int {
                     intStorage.add(b ? throw new RuntimeException("1") : throw new RuntimeException("2"));

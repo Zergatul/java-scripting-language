@@ -64,7 +64,7 @@ public class JavaClassesTests extends ComparatorTest {
     @Test
     public void interfaceAndScriptObjectMethodsTest() {
         compile(ApiRoot.class, """
-                typealias Named = Java::com.zergatul.scripting.tests.compiler.JavaClassesTests$Named;
+                type Named = Java::com.zergatul.scripting.tests.compiler.JavaClassesTests$Named;
                 class Item : Named {
                     getHash(): int = hashCode();
                 }

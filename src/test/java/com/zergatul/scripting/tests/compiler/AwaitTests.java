@@ -1189,7 +1189,7 @@ public class AwaitTests extends ComparatorTest {
     @Test
     public void javaTypeFutureMethod() {
         String code = """
-                typealias TestClass = Java::com.zergatul.scripting.tests.compiler.AwaitTests$TestClass;
+                type TestClass = Java::com.zergatul.scripting.tests.compiler.AwaitTests$TestClass;
                 
                 let future1 = TestClass.externalMethod();
                 let result = await future1;

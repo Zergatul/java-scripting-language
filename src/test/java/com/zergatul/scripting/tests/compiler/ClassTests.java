@@ -162,7 +162,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateMembersOnCapturedThisInLambdaTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private field: int;
@@ -193,7 +193,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateConstructorFromLambdaTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private value: int;
@@ -226,7 +226,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateMembersFromNestedLambdaTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private value: int;
@@ -260,7 +260,7 @@ public class ClassTests extends ComparatorTest {
     @Test
     public void privateMembersFromDeferredGenericLambdaTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class {
                     private value: int;

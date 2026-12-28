@@ -65,8 +65,8 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void parameterNamesDoNotAffectFunctionIdentityTest() {
         compile(ApiRoot.class, """
-                typealias Mapper = (value: Number) => Number;
-                typealias Number = (int);
+                type Mapper = (value: Number) => Number;
+                type Number = (int);
 
                 let increment: Mapper = x => x + 1;
                 let named: (n: int) => int = increment;
@@ -295,7 +295,7 @@ public class GenericFunctionTests extends ComparatorTest {
     @Test
     public void inferInterfaceAndPrivateMethodsTest() {
         String code = """
-                typealias List = Java::java.util.List;
+                type List = Java::java.util.List;
                 let list: List = new Java::java.util.ArrayList();
                 let count = list.size;
                 let read = new Java::com.zergatul.scripting.tests.compiler.GenericFunctionTests$Data().#read;

@@ -69,7 +69,7 @@ public class MetaCastExpressionTests {
     @Test
     public void unboxingTest() {
         String code = """
-                typealias Object = Java::java.lang.Object;
+                type Object = Java::java.lang.Object;
                 
                 function getInt(): Object = 10;
                 
@@ -85,7 +85,7 @@ public class MetaCastExpressionTests {
     @Test
     public void boxingTest() {
         String code = """
-                typealias Integer = Java::java.lang.Integer;
+                type Integer = Java::java.lang.Integer;
                 
                 intStorage.add(#cast(12, Integer).intValue());
                 """;

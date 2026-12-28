@@ -605,7 +605,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void privateAndProtectedMembersFromNestedLambdaAfterAwaitTest() {
         String code = """
-                typealias Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
+                type Run = Java::com.zergatul.scripting.tests.compiler.helpers.Run;
 
                 class Class : Java::com.zergatul.scripting.tests.compiler.AsyncFunctionTests$ProtectedBase {
                     private ownValue: int;
@@ -638,7 +638,7 @@ public class AsyncFunctionTests extends ComparatorTest {
     @Test
     public void privateMembersFromLambdaSurvivingAwaitTest() {
         String code = """
-                typealias Runnable = Java::java.lang.Runnable;
+                type Runnable = Java::java.lang.Runnable;
 
                 class Class {
                     private value: int;

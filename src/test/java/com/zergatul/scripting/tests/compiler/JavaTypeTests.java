@@ -43,8 +43,8 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void staticAccessOperatorsTest() {
         compile(ApiRoot.class, """
-                typealias Math = Java::java.lang.Math;
-                typealias Java = int;
+                type Math = Java::java.lang.Math;
+                type Java = int;
 
                 let n: Java;
                 boolStorage.add(int::tryParse("42", ref n));
@@ -110,7 +110,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void staticAndPrivateMemberCallsTest() {
         String code = """
-                typealias Members = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members;
+                type Members = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$Members;
                 intStorage.add(Members.shared);
                 intStorage.add(Members.shared());
                 let instance = new Members();
@@ -337,8 +337,8 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void characterTest() {
         String code = """
-                typealias Character = Java::java.lang.Character;
-                typealias String = Java::java.lang.String;
+                type Character = Java::java.lang.Character;
+                type String = Java::java.lang.String;
                 
                 let test: string = "";
                 for (let i: int = 0; i < 6; i++) {
@@ -397,7 +397,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceLambdaConversionTest() {
         String code = """
-                typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
+                type MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
                 let callable: MyCallable = () => "lambda";
                 stringStorage.add(callable());
                 """;
@@ -411,7 +411,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceFunctionGroupConversionTest() {
         String code = """
-                typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
+                type MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
                 function getValue(): string = "function";
                 
                 let callable: MyCallable = getValue;
@@ -427,7 +427,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void functionalInterfaceMethodGroupConversionTest() {
         String code = """
-                typealias MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
+                type MyCallable = Java::com.zergatul.scripting.tests.compiler.JavaTypeTests$MyCallable;
                 let callable: MyCallable = api.getString;
                 stringStorage.add(callable());
                 """;
@@ -441,7 +441,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void constructorInvalidArguments() {
         String code = """
-                typealias ArrayList = Java::java.util.ArrayList;
+                type ArrayList = Java::java.util.ArrayList;
                 ⟦new ArrayList("hello", "world")⟧;
                 """;
 
@@ -460,7 +460,7 @@ public class JavaTypeTests extends ComparatorTest {
     @Test
     public void defaultValueTest() {
         String code = """
-                typealias ArrayList = Java::java.util.ArrayList;
+                type ArrayList = Java::java.util.ArrayList;
                 let list: ArrayList;
                 objectStorage.add(list);
                 """;
