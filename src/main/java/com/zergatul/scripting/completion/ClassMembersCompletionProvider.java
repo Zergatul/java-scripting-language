@@ -5,9 +5,7 @@ import com.zergatul.scripting.binding.BinderOutput;
 import com.zergatul.scripting.binding.nodes.BoundClassNode;
 import com.zergatul.scripting.binding.nodes.BoundNodeType;
 import com.zergatul.scripting.compiler.CompilationParameters;
-import com.zergatul.scripting.compiler.JavaInteropPolicy;
 import com.zergatul.scripting.symbols.ClassSymbol;
-import com.zergatul.scripting.type.NativeMethodReference;
 import com.zergatul.scripting.type.MemberLookup;
 
 import java.util.ArrayList;
@@ -47,18 +45,7 @@ public class ClassMembersCompletionProvider<T> extends AbstractCompletionProvide
                             .forEach(p -> suggestions.add(factory.getPropertySuggestion(p)));
                     MemberLookup.getMethods(symbol.getDeclaredType()).stream()
                             .filter(m -> !m.isStatic())
-                            .filter(m -> {
-                                if (m instanceof NativeMethodReference nativeRef) {
-                                    JavaInteropPolicy checker = parameters.getInteropPolicy();
-                                    if (checker != null) {
-                                        return checker.isMethodVisible(nativeRef.getUnderlying());
-                                    } else {
-                                        return true;
-                                    }
-                                } else {
-                                    return true;
-                                }
-                            })
+                            .filter(m -> suggestMethod(parameters, symbol.getDeclaredType(), m))
                             .forEach(m -> suggestions.add(factory.getMethodSuggestion(m)));
                     return suggestions;
                 }

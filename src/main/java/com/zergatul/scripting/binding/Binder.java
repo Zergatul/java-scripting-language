@@ -1639,6 +1639,7 @@ public class Binder {
                         (m.getVisibility() == Visibility.PROTECTED &&
                                 isProtectedMemberAccessible(m.getOwner(), context.getClassType(), false)))
                 .filter(m -> m.getName().equals(methodName))
+                .filter(m -> !(m instanceof NativeMethodReference ref) || context.isMethodVisible(ref.getUnderlying()))
                 .toList();
         if (candidates.isEmpty()) {
             addDiagnostic(
@@ -3059,7 +3060,7 @@ public class Binder {
     }
 
     private void collectInterfaceMethods(SType type, List<MethodReference> methods) {
-        MemberLookup.getMethods(type).stream()
+        MemberLookup.getMethodsWithoutObjectFallback(type).stream()
                 .filter(m -> !m.isStatic())
                 .filter(m -> m.getVisibility() != Visibility.PRIVATE)
                 .forEach(m -> addRequiredMethod(methods, m));

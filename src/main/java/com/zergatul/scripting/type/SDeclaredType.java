@@ -234,10 +234,8 @@ public class SDeclaredType extends SReferenceType {
             return implementation;
         }
 
-        if (baseType != null) {
-            return findClassImplementation(baseType, contract, visitedDeclaredTypes, visitedJavaTypes);
-        }
-        return Implementation.NONE;
+        // An interface may redeclare a method implemented by the implicit Object base.
+        return findClassImplementation(getBaseType(), contract, visitedDeclaredTypes, visitedJavaTypes);
     }
 
     private static Implementation findClassImplementation(

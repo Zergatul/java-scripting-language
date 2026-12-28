@@ -70,7 +70,6 @@ public class JavaTypeTests {
     @Test
     public void publicInstanceMembersTest() {
         List<Suggestion> suggestions = Arrays.stream(Hashtable.class.getMethods())
-                .filter(m -> m.getDeclaringClass() != Object.class)
                 .filter(m -> Modifier.isPublic(m.getModifiers()))
                 .filter(m -> !Modifier.isStatic(m.getModifiers()))
                 .map(m -> (Suggestion) MethodSuggestion.getInstance(SType.fromJavaType(Hashtable.class), m))

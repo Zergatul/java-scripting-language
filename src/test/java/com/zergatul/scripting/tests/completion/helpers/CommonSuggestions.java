@@ -4,13 +4,19 @@ import com.zergatul.scripting.lexer.TokenType;
 import com.zergatul.scripting.runtime.RuntimeType;
 import com.zergatul.scripting.tests.completion.suggestions.CustomTypeSuggestion;
 import com.zergatul.scripting.tests.completion.suggestions.KeywordSuggestion;
+import com.zergatul.scripting.tests.completion.suggestions.MethodSuggestion;
 import com.zergatul.scripting.tests.completion.suggestions.Suggestion;
 import com.zergatul.scripting.tests.completion.suggestions.TypeSuggestion;
 import com.zergatul.scripting.type.*;
 
+import java.util.Arrays;
 import java.util.List;
 
 public class CommonSuggestions {
+
+    public static final List<Suggestion> objectMethods = Arrays.stream(Object.class.getMethods())
+            .map(method -> (Suggestion) new MethodSuggestion(new NativeMethodReference(method)))
+            .toList();
 
     public static final List<Suggestion> unitMembers = List.of(
             new KeywordSuggestion(TokenType.STATIC),

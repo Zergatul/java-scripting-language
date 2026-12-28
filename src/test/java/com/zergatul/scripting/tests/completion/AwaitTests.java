@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.expressions;
+import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.objectMethods;
 import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.statements;
 
 public class AwaitTests {
@@ -51,6 +52,7 @@ public class AwaitTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new StaticConstantSuggestion(context, "intStorage"),
                         new ThisSuggestion(context, "MyClass"),
@@ -66,6 +68,7 @@ public class AwaitTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new StaticConstantSuggestion(context, "intStorage"),
                         new ThisSuggestion(context, "MyClass"),
@@ -81,6 +84,7 @@ public class AwaitTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new StaticConstantSuggestion(context, "intStorage"),
                         new ThisSuggestion(context, "MyClass"),
@@ -97,6 +101,7 @@ public class AwaitTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new KeywordSuggestion(TokenType.AWAIT),
                         new StaticConstantSuggestion(context, "intStorage"),

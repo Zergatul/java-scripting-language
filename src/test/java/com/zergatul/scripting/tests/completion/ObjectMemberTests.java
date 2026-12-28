@@ -1,5 +1,6 @@
 package com.zergatul.scripting.tests.completion;
 
+import com.zergatul.scripting.HideObjectMethods;
 import com.zergatul.scripting.tests.completion.helpers.CompletionTestHelper;
 import com.zergatul.scripting.tests.completion.helpers.Lists;
 import com.zergatul.scripting.tests.completion.helpers.TestCompletionContext;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.expressions;
+import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.objectMethods;
 
 public class ObjectMemberTests {
 
@@ -199,6 +201,52 @@ public class ObjectMemberTests {
                         MethodSuggestion.getInstance(SFloat.instance, "toStandardString")));
     }
 
+    @Test
+    public void inheritedAnnotationKeepsOverrideVisibleTest() {
+        assertSuggestions("""
+                let api2 = new Java<com.zergatul.scripting.tests.completion.ObjectMemberTests$DerivedApi>();
+                api2.<cursor>
+                """,
+                context -> List.of(
+                        MethodSuggestion.getInstance(SomeApi.class, "doSomething"),
+                        MethodSuggestion.getInstance(DerivedApi.class, "toString")));
+    }
+
+    @Test
+    public void annotatedBaseClassTest() {
+        assertSuggestions("""
+                class Child : Java<com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi> {
+                    void test() { base.<cursor> }
+                }
+                """,
+                context -> List.of(MethodSuggestion.getInstance(SomeApi.class, "doSomething")));
+        assertSuggestions("""
+                class Child : Java<com.zergatul.scripting.tests.completion.ObjectMemberTests$SomeApi> {
+                    override string toString() => "child";
+                }
+                new Child().<cursor>
+                """,
+                context -> List.of(
+                        MethodSuggestion.getInstance(SomeApi.class, "doSomething"),
+                        MethodSuggestion.getInstance(context, "Child", "toString")));
+    }
+
+    @Test
+    public void interfaceObjectMethodsTest() {
+        assertSuggestions("""
+                Java<java.lang.Runnable> task = () => {};
+                task.<cursor>
+                """,
+                context -> Lists.of(objectMethods, MethodSuggestion.getInstance(Runnable.class, "run")));
+    }
+
+    @Test
+    public void builtInObjectMethodsHiddenTest() {
+        assertSuggestions("let array = [1, 2]; array.<cursor>",
+                context -> List.of(PropertySuggestion.getInstance(int[].class, "length")));
+        assertSuggestions("fn<int => int> f = x => x; f.<cursor>", context -> List.of());
+    }
+
     private void assertSuggestions(String code, Function<TestCompletionContext, List<Suggestion>> expectedFactory) {
         CompletionTestHelper.assertSuggestions(ApiRoot.class, code, expectedFactory);
     }
@@ -207,6 +255,14 @@ public class ObjectMemberTests {
         public static SomeApi api;
     }
 
+    public static class DerivedApi extends SomeApi {
+        @Override
+        public String toString() {
+            return "derived";
+        }
+    }
+
+    @HideObjectMethods
     public static class SomeApi {
         public void doSomething() {}
     }

@@ -685,6 +685,11 @@ let str = obj as string;   // cast to string
 debug.write(str);
 ```
 
+Public methods inherited from `Object` are callable on reference types, including Java interfaces.
+To hide these methods from completion, annotate the Java API class with `@HideObjectMethods`.
+The annotation applies to subclasses and keeps explicit overrides visible.
+Built-in script types already hide inherited `Object` methods from completion.
+
 #### Accessing Private Members
 To write complex scripts you often have to access private members.
 Language supports unique syntax to simplify this process:

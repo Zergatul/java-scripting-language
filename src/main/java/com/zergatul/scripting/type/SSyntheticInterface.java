@@ -16,13 +16,13 @@ public class SSyntheticInterface extends SSyntheticType {
 
     @Override
     public boolean isCompatibleWith(SType other) {
-        return MemberLookup.getMethods(other).stream()
+        return MemberLookup.getMethodsWithoutObjectFallback(other).stream()
                 .filter(m -> !m.isStatic())
                 .anyMatch(definition::matches);
     }
 
     public MethodReference extractMethod(SType other) {
-        return MemberLookup.getMethods(other).stream()
+        return MemberLookup.getMethodsWithoutObjectFallback(other).stream()
                 .filter(m -> !m.isStatic())
                 .filter(definition::matches)
                 .findFirst()

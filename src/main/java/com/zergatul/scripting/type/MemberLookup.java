@@ -11,11 +11,34 @@ import java.util.Set;
 
 public final class MemberLookup {
 
+    private static final Map<MethodKey, MethodReference> OBJECT_METHODS = new LinkedHashMap<>();
+
+    static {
+        for (MethodReference method : SJavaObject.instance.getDeclaredMethods()) {
+            if (!method.isStatic() && method.getVisibility() == Visibility.PUBLIC) {
+                OBJECT_METHODS.put(new MethodKey(method), method);
+            }
+        }
+    }
+
     private MemberLookup() {}
 
     public static List<MethodReference> getMethods(SType type) {
+        return getMethods(type, true);
+    }
+
+    // Structural contracts (including implicit string conversion) require an actual declaration.
+    public static List<MethodReference> getMethodsWithoutObjectFallback(SType type) {
+        return getMethods(type, false);
+    }
+
+    private static List<MethodReference> getMethods(SType type, boolean includeObject) {
         Map<MethodKey, MethodReference> methods = new LinkedHashMap<>();
         collectMethods(type, true, methods, new HashSet<>());
+        // Interfaces have no Object base. Add these last so a more specific declaration always wins.
+        if (includeObject && type instanceof SReferenceType && type != SJavaObject.instance) {
+            OBJECT_METHODS.forEach(methods::putIfAbsent);
+        }
         return new ArrayList<>(methods.values());
     }
 

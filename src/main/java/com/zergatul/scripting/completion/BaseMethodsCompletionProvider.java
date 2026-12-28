@@ -4,11 +4,9 @@ import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderOutput;
 import com.zergatul.scripting.binding.nodes.*;
 import com.zergatul.scripting.compiler.CompilationParameters;
-import com.zergatul.scripting.compiler.JavaInteropPolicy;
 import com.zergatul.scripting.parser.nodes.InvocationExpressionNode;
 import com.zergatul.scripting.parser.nodes.MemberAccessExpressionNode;
 import com.zergatul.scripting.parser.nodes.ParserNodeType;
-import com.zergatul.scripting.type.NativeMethodReference;
 import com.zergatul.scripting.type.MemberLookup;
 import com.zergatul.scripting.type.SType;
 import com.zergatul.scripting.type.Visibility;
@@ -71,18 +69,7 @@ public class BaseMethodsCompletionProvider<T> extends AbstractCompletionProvider
             MemberLookup.getMethods(baseType).stream()
                     .filter(m -> !m.isStatic())
                     .filter(m -> m.getVisibility() != Visibility.PRIVATE)
-                    .filter(m -> {
-                        if (m instanceof NativeMethodReference nativeRef) {
-                            JavaInteropPolicy checker = parameters.getInteropPolicy();
-                            if (checker != null) {
-                                return checker.isMethodVisible(nativeRef.getUnderlying());
-                            } else {
-                                return true;
-                            }
-                        } else {
-                            return true;
-                        }
-                    })
+                    .filter(m -> suggestMethod(parameters, baseType, m))
                     .forEach(m -> suggestions.add(factory.getMethodSuggestion(m)));
             return suggestions;
         } else {

@@ -1,11 +1,11 @@
 package com.zergatul.scripting.tests.compiler;
 
-import com.zergatul.scripting.DiagnosticMessage;
-import com.zergatul.scripting.SingleLineTextRange;
+import com.zergatul.scripting.HideObjectMethods;
 import com.zergatul.scripting.binding.BinderErrors;
+import com.zergatul.scripting.tests.compiler.helpers.BoolStorage;
 import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
+import com.zergatul.scripting.tests.compiler.helpers.StringStorage;
 import com.zergatul.scripting.tests.framework.ComparatorTest;
-import com.zergatul.scripting.type.SType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,13 +13,14 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.compile;
-import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.getDiagnostics;
 
 public class JavaClassesTests extends ComparatorTest {
 
     @BeforeEach
     public void clean() {
+        ApiRoot.boolStorage = new BoolStorage();
         ApiRoot.intStorage = new IntStorage();
+        ApiRoot.stringStorage = new StringStorage();
         ApiRoot.class3 = new Class3();
     }
 
@@ -40,43 +41,79 @@ public class JavaClassesTests extends ComparatorTest {
     }
 
     @Test
-    public void cannotUseObjectMethodsTest() {
-        String code = """
+    public void inheritedObjectMethodsTest() {
+        Runnable program = compile(ApiRoot.class, """
                 class3.notify();
-                class3.getClass();
-                class3.toString();
-                class3.hashCode();
-                """;
+                class3.notifyAll();
+                intStorage.add(class3.hashCode());
+                let describe = class3.toString;
+                stringStorage.add(describe());
+                stringStorage.add(class3.getClass().getName());
+                boolStorage.add(class3.equals(class3));
+                """);
 
-        comparator.assertEquals(List.of(
-                new DiagnosticMessage(
-                        BinderErrors.MemberDoesNotExist,
-                        new SingleLineTextRange(1, 8, 7, 6),
-                        SType.fromJavaType(Class3.class),
-                        "notify"),
-                new DiagnosticMessage(
-                        BinderErrors.MemberDoesNotExist,
-                        new SingleLineTextRange(2, 8, 24, 8),
-                        SType.fromJavaType(Class3.class),
-                        "getClass"),
-                new DiagnosticMessage(
-                        BinderErrors.MemberDoesNotExist,
-                        new SingleLineTextRange(3, 8, 43, 8),
-                        SType.fromJavaType(Class3.class),
-                        "toString"),
-                new DiagnosticMessage(
-                        BinderErrors.MemberDoesNotExist,
-                        new SingleLineTextRange(4, 8, 62, 8),
-                        SType.fromJavaType(Class3.class),
-                        "hashCode")),
-                getDiagnostics(ApiRoot.class, code));
+        synchronized (ApiRoot.class3) {
+            program.run();
+        }
+
+        Assertions.assertEquals(List.of(ApiRoot.class3.hashCode()), ApiRoot.intStorage.list);
+        Assertions.assertEquals(List.of(ApiRoot.class3.toString(), Class3.class.getName()), ApiRoot.stringStorage.list);
+        Assertions.assertEquals(List.of(true), ApiRoot.boolStorage.list);
+    }
+
+    @Test
+    public void interfaceAndScriptObjectMethodsTest() {
+        compile(ApiRoot.class, """
+                typealias Named = Java<com.zergatul.scripting.tests.compiler.JavaClassesTests$Named>;
+                class Item : Named {
+                    int getHash() => hashCode();
+                }
+                let item = new Item();
+                Named named = item;
+                boolStorage.add(named.hashCode() == item.getHash());
+                boolStorage.add(named.toString() == item.toString());
+                boolStorage.add(named.equals(item));
+                """).run();
+
+        Assertions.assertEquals(List.of(true, true, true), ApiRoot.boolStorage.list);
+    }
+
+    @Test
+    public void builtInObjectMethodsTest() {
+        compile(ApiRoot.class, """
+                let array = [1, 2];
+                fn<int => int> f = x => x;
+                boolStorage.add(array.equals(array));
+                boolStorage.add(f.equals(f));
+                stringStorage.add("text".toString());
+                """).run();
+
+        Assertions.assertEquals(List.of(true, true), ApiRoot.boolStorage.list);
+        Assertions.assertEquals(List.of("text"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void extensionCannotReplaceInheritedObjectMethodTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                class Item {}
+                extension(Item) {
+                    string ⟦toString⟧() => "item";
+                }
+                """, "⟦⟧", BinderErrors.MethodAlreadyDeclared);
+    }
+
+    public interface Named {
+        String toString();
     }
 
     public static class ApiRoot {
+        public static BoolStorage boolStorage;
         public static IntStorage intStorage;
+        public static StringStorage stringStorage;
         public static Class3 class3;
     }
 
+    @HideObjectMethods
     @SuppressWarnings("unused")
     public static class Class3 extends Class2 {
         public void do3(int value) {

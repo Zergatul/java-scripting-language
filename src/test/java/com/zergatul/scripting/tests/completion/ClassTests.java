@@ -103,6 +103,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new ClassSuggestion(context, "Class"),
                         new ThisSuggestion(context, "Class"),
@@ -120,6 +121,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new ClassSuggestion(context, "Class"),
                         new ThisSuggestion(context, "Class"),
@@ -143,7 +145,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         PropertySuggestion.getInstance(context, "Class", "a"),
                         PropertySuggestion.getInstance(context, "Class", "b"),
                         MethodSuggestion.getInstance(context, "Class", "method1"),
@@ -165,6 +168,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new StaticConstantSuggestion(context, "intStorage"),
                         new ClassSuggestion(context, "Class"),
@@ -186,6 +190,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         expressions,
                         new StaticConstantSuggestion(context, "intStorage"),
                         new ClassSuggestion(context, "Class"),
@@ -266,6 +271,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new ClassSuggestion(context, "ClassA"),
                         new ClassSuggestion(context, "ClassB"),
@@ -288,7 +294,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         MethodSuggestion.getInstance(context, "ClassA", "method1"),
                         MethodSuggestion.getInstance(context, "ClassB", "method2")));
     }
@@ -305,7 +312,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         MethodSuggestion.getInstance(context, "ClassA", "method1")));
     }
 
@@ -321,7 +329,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         MethodSuggestion.getInstance(context, "ClassA", "method1")));
     }
 
@@ -337,7 +346,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         MethodSuggestion.getInstance(context, "ClassA", "method1")));
     }
 
@@ -353,7 +363,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         MethodSuggestion.getInstance(context, "ClassA", "method1")));
     }
 
@@ -366,6 +377,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         expressions,
                         new StaticConstantSuggestion(context, "intStorage"),
                         new ClassSuggestion(context, "ClassA"),
@@ -383,6 +395,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         expressions,
                         new BaseSuggestion(SJavaObject.instance),
                         new ThisSuggestion(context, "ClassA"),
@@ -398,6 +411,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         expressions,
                         new BaseSuggestion(SJavaObject.instance),
                         new ThisSuggestion(context, "ClassA"),
@@ -483,7 +497,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         PropertySuggestion.getInstance(context, "Class", "publicField"),
                         PropertySuggestion.getInstance(context, "Class", "protectedField"),
                         PropertySuggestion.getInstance(context, "Class", "privateField"),
@@ -506,7 +521,8 @@ public class ClassTests {
                 }
                 new Class().<cursor>
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         PropertySuggestion.getInstance(context, "Class", "publicField"),
                         MethodSuggestion.getInstance(context, "Class", "publicMethod")));
     }
@@ -528,7 +544,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         PropertySuggestion.getInstance(context, "Child", "publicField"),
                         PropertySuggestion.getInstance(context, "Child", "protectedField"),
                         MethodSuggestion.getInstance(context, "Child", "test"),
@@ -546,6 +563,7 @@ public class ClassTests {
                 }
                 """,
                 context -> Lists.of(
+                        objectMethods,
                         statements,
                         new ThisSuggestion(context, "Class"),
                         new BaseSuggestion(SType.fromJavaType(TestClass.class)),
@@ -564,7 +582,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         MethodSuggestion.getInstance(context, "Class", "method")));
     }
 
@@ -577,7 +596,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         PropertySuggestion.getInstance(context, "Class", "field"),
                         MethodSuggestion.getInstance(context, "Class", "method")));
     }
@@ -595,7 +615,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         PropertySuggestion.getInstance(context, "Class", "field"),
                         MethodSuggestion.getInstance(context, "Class", "method"),
                         MethodSuggestion.getInstance(context, "Class", "execute")));
@@ -617,7 +638,8 @@ public class ClassTests {
                     }
                 }
                 """,
-                context -> List.of(
+                context -> Lists.of(
+                        objectMethods,
                         PropertySuggestion.getInstance(context, "Class", "field"),
                         MethodSuggestion.getInstance(context, "Class", "method"),
                         MethodSuggestion.getInstance(context, "Class", "execute")));

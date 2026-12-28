@@ -4,7 +4,6 @@ import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderOutput;
 import com.zergatul.scripting.binding.nodes.*;
 import com.zergatul.scripting.compiler.CompilationParameters;
-import com.zergatul.scripting.compiler.JavaInteropPolicy;
 import com.zergatul.scripting.parser.nodes.MemberAccessExpressionNode;
 import com.zergatul.scripting.parser.nodes.ParserNodeType;
 import com.zergatul.scripting.type.DeclaredFieldReference;
@@ -12,7 +11,6 @@ import com.zergatul.scripting.type.DeclaredMethodReference;
 import com.zergatul.scripting.type.FieldPropertyReference;
 import com.zergatul.scripting.type.MemberLookup;
 import com.zergatul.scripting.type.MethodReference;
-import com.zergatul.scripting.type.NativeMethodReference;
 import com.zergatul.scripting.type.PropertyReference;
 import com.zergatul.scripting.type.SDeclaredType;
 import com.zergatul.scripting.type.SStaticTypeReference;
@@ -86,18 +84,7 @@ public class ObjectMemberCompletionProvider<T> extends AbstractCompletionProvide
         MemberLookup.getMethods(type).stream()
                 .filter(m -> m.isStatic() == staticMembers)
                 .filter(m -> isVisible(m, type, currentType, isPrivate))
-                .filter(m -> {
-                    if (m instanceof NativeMethodReference nativeRef) {
-                        JavaInteropPolicy checker = parameters.getInteropPolicy();
-                        if (checker != null) {
-                            return checker.isMethodVisible(nativeRef.getUnderlying());
-                        } else {
-                            return true;
-                        }
-                    } else {
-                        return true;
-                    }
-                })
+                .filter(m -> suggestMethod(parameters, type, m))
                 .forEach(m -> suggestions.add(factory.getMethodSuggestion(m)));
 
         if (isPrivate) {

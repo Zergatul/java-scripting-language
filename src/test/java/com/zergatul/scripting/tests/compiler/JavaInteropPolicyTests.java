@@ -22,6 +22,7 @@ public class JavaInteropPolicyTests extends ComparatorTest {
     public void shouldNotAllowToUseHiddenMethodTest() {
         String code = """
                 intStorage.add(0);
+                intStorage.toString();
                 """;
 
         comparator.assertEquals(List.of(
@@ -29,11 +30,16 @@ public class JavaInteropPolicyTests extends ComparatorTest {
                         BinderErrors.MemberDoesNotExist,
                         new SingleLineTextRange(1, 12, 11, 3),
                         SType.fromJavaType(IntStorage.class),
-                        "add")),
+                        "add"),
+                new DiagnosticMessage(
+                        BinderErrors.MemberDoesNotExist,
+                        new SingleLineTextRange(2, 12, 30, 8),
+                        SType.fromJavaType(IntStorage.class),
+                        "toString")),
                 getDiagnostics(code, new JavaInteropPolicy() {
                     @Override
                     public boolean isMethodVisible(Method method) {
-                        return !method.getName().equals("add");
+                        return !method.getName().equals("add") && method.getDeclaringClass() != Object.class;
                     }
 
                     @Override
