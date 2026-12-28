@@ -2739,15 +2739,14 @@ public class Binder {
             }
         }
 
-        // process type aliases
+        // Register every alias before resolving forward references.
+        LinkedHashMap<TypeAliasSymbol, TypeAliasNode> aliases = new LinkedHashMap<>();
         for (CompilationUnitMemberNode member : unit.members.members) {
-            if (member.is(ParserNodeType.TYPE_ALIAS)) {
-                buildTypeAliasDeclaration((TypeAliasNode) member);
+            if (member instanceof TypeAliasNode alias) {
+                aliases.put(buildTypeAliasDeclaration(alias), alias);
             }
         }
-
-        // resolve type aliases
-        resolveTypeAliases(unit);
+        resolveTypeAliases(aliases);
 
         // process inheritance
         declarationTable.forEachClassDeclaration((classNode, classDeclaration) -> {
@@ -2834,76 +2833,86 @@ public class Binder {
         declarationTable.addClass(name, classNode, new ClassDeclaration(name, new ImmutableSymbolRef(classSymbol)));
     }
 
-    private void buildTypeAliasDeclaration(TypeAliasNode typeAliasNode) {
+    private TypeAliasSymbol buildTypeAliasDeclaration(TypeAliasNode typeAliasNode) {
         String name = typeAliasNode.name.value;
         if (!name.isEmpty() && declarationTable.hasSymbol(name)) {
             addDiagnostic(BinderErrors.SymbolAlreadyDeclared, typeAliasNode.name, name);
         }
 
-        SymbolRef symbolRef = new ImmutableSymbolRef(new TypeAliasSymbol(name, TextRange.combine(typeAliasNode.keyword, typeAliasNode.name)));
-        declarationTable.addTypeAlias(name, typeAliasNode, new TypeAliasDeclaration(name, symbolRef));
+        TypeAliasSymbol symbol = new TypeAliasSymbol(name, TextRange.combine(typeAliasNode.keyword, typeAliasNode.name));
+        declarationTable.addTypeAlias(name, typeAliasNode, new TypeAliasDeclaration(name, new ImmutableSymbolRef(symbol)));
+        return symbol;
     }
 
-    private void resolveTypeAliases(CompilationUnitNode unit) {
-        List<TypeAliasNode> unresolved = new ArrayList<>();
-        for (CompilationUnitMemberNode member : unit.members.members) {
-            if (member.is(ParserNodeType.TYPE_ALIAS)) {
-                unresolved.add((TypeAliasNode) member);
+    private void resolveTypeAliases(SequencedMap<TypeAliasSymbol, TypeAliasNode> unresolved) {
+        // Walk dependencies depth first, keeping long chains of aliases off the Java call stack.
+        LinkedHashMap<TypeAliasNode, Iterator<TypeAliasSymbol>> path = new LinkedHashMap<>();
+        Set<TypeAliasNode> cyclic = new HashSet<>();
+        while (!unresolved.isEmpty()) {
+            if (path.isEmpty()) {
+                TypeAliasNode root = unresolved.firstEntry().getValue();
+                path.put(root, getAliasDependencies(root));
+            }
+
+            var entry = path.lastEntry();
+            TypeAliasNode current = entry.getKey();
+            Iterator<TypeAliasSymbol> dependencies = entry.getValue();
+            if (dependencies.hasNext()) {
+                TypeAliasNode dependency = unresolved.get(dependencies.next());
+                if (dependency == null) {
+                    continue;
+                }
+                if (path.containsKey(dependency)) {
+                    markAliasCycle(path.sequencedKeySet().reversed(), dependency, cyclic);
+                } else {
+                    path.put(dependency, getAliasDependencies(dependency));
+                }
+                continue;
+            }
+
+            TypeAliasDeclaration declaration = declarationTable.getTypeAliasDeclaration(current);
+            BoundSymbolNode name = new BoundSymbolNode(current.name, declaration.getSymbolRef());
+            BoundTypeNode type = bindType(current.typeNode);
+            if (!cyclic.contains(current)) {
+                declaration.getSymbol().getAliasType().setUnderlying(type.type);
+            }
+            declaration.setBound(new BoundTypeAliasNode(current, name, type));
+            unresolved.remove(declaration.getSymbol());
+            path.pollLastEntry();
+        }
+    }
+
+    private void markAliasCycle(SequencedSet<TypeAliasNode> path, TypeAliasNode dependency, Set<TypeAliasNode> cyclic) {
+        if (!cyclic.contains(path.getFirst())) {
+            addDiagnostic(BinderErrors.TypeAliasLoop, path.getFirst());
+        }
+        // Keep binding the syntax for editor features, but never build a recursive type.
+        for (TypeAliasNode node : path) {
+            if (cyclic.add(node)) {
+                declarationTable.getTypeAliasDeclaration(node).getSymbol().getAliasType().setUnderlying(SUnknown.instance);
+            }
+            if (node == dependency) {
+                break;
             }
         }
+    }
 
-        while (!unresolved.isEmpty()) {
-            Iterator<TypeAliasNode> iterator = unresolved.iterator();
-            while (iterator.hasNext()) {
-                TypeAliasNode current = iterator.next();
-                TypeAliasDeclaration declaration = declarationTable.getTypeAliasDeclaration(current);
-                TypeAliasSymbol symbol = declaration.getSymbol();
-                SAliasType aliasType = symbol.getAliasType();
+    private Iterator<TypeAliasSymbol> getAliasDependencies(TypeAliasNode alias) {
+        List<TypeAliasSymbol> dependencies = new ArrayList<>();
+        collectAliasDependencies(alias.typeNode, dependencies);
+        return dependencies.iterator();
+    }
 
-                // get symbol ref if it is pointing to another alias
-                TypeAliasSymbol linkedAliasSymbolRef = null;
-                if (current.typeNode.is(ParserNodeType.CUSTOM_TYPE)) {
-                    CustomTypeNode customTypeNode = (CustomTypeNode) current.typeNode;
-                    SymbolRef symbolRef = getSymbol(customTypeNode.value);
-                    if (symbolRef instanceof ImmutableSymbolRef immutableSymbolRef && immutableSymbolRef.get() instanceof TypeAliasSymbol linked) {
-                        linkedAliasSymbolRef = linked;
-                    }
-                }
-
-                if (linkedAliasSymbolRef != null) {
-                    SAliasType linkedAliasType = linkedAliasSymbolRef.getAliasType();
-                    if (aliasType.isFormingLoop(linkedAliasType)) {
-                        addDiagnostic(BinderErrors.TypeAliasLoop, current);
-                        iterator.remove();
-
-                        BoundSymbolNode symbolNode = new BoundSymbolNode(current.name, declaration.getSymbolRef());
-                        BoundTypeNode boundTypeNode = new BoundInvalidTypeNode((CustomTypeNode) current.typeNode);
-                        BoundTypeAliasNode boundTypeAliasNode = new BoundTypeAliasNode(current, symbolNode, boundTypeNode);
-                        declaration.setBound(boundTypeAliasNode);
-
-                        aliasType.setUnderlying(SUnknown.instance);
-
-                        continue;
-                    }
-
-                    aliasType.setUnderlying(linkedAliasType);
-
-                    if (aliasType.canBeResolved()) {
-                        BoundSymbolNode symbolNode = new BoundSymbolNode(current.name, declaration.getSymbolRef());
-                        BoundTypeNode boundTypeNode = bindType(current.typeNode);
-                        BoundTypeAliasNode boundTypeAliasNode = new BoundTypeAliasNode(current, symbolNode, boundTypeNode);
-                        declaration.setBound(boundTypeAliasNode);
-
-                        iterator.remove();
-                    }
-                } else {
-                    BoundSymbolNode symbolNode = new BoundSymbolNode(current.name, declaration.getSymbolRef());
-                    BoundTypeNode boundTypeNode = bindType(current.typeNode);
-                    BoundTypeAliasNode boundTypeAliasNode = new BoundTypeAliasNode(current, symbolNode, boundTypeNode);
-                    declaration.setBound(boundTypeAliasNode);
-                    aliasType.setUnderlying(boundTypeNode.type);
-
-                    iterator.remove();
+    private void collectAliasDependencies(TypeNode type, List<TypeAliasSymbol> dependencies) {
+        if (type instanceof CustomTypeNode custom) {
+            SymbolRef symbol = getSymbol(custom.value);
+            if (symbol != null && symbol.get() instanceof TypeAliasSymbol alias) {
+                dependencies.add(alias);
+            }
+        } else {
+            for (Locatable child : type.getChildNodes()) {
+                if (child instanceof TypeNode nested) {
+                    collectAliasDependencies(nested, dependencies);
                 }
             }
         }

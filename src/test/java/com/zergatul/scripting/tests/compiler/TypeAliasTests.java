@@ -87,6 +87,84 @@ public class TypeAliasTests extends ComparatorTest {
     }
 
     @Test
+    public void forwardArrayAliasTest() {
+        compile(ApiRoot.class, """
+                typealias Matrix = Row[];
+                typealias Row = Element[];
+                typealias Element = Number;
+                typealias Number = int;
+
+                Row row = [10, 20];
+                Matrix matrix = [row];
+                intStorage.add(matrix[0][1]);
+                """).run();
+
+        Assertions.assertEquals(List.of(20), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void forwardFunctionAliasesTest() {
+        compile(ApiRoot.class, """
+                typealias Apply = fn<(fn<Value => Result>, Value[]) => Result>;
+                typealias Result = Text;
+                typealias Value = int;
+                typealias Text = string;
+
+                Apply apply = (mapper, values) => mapper(values[0]);
+                stringStorage.add(apply(x => x.toString(), [42]));
+                """).run();
+
+        Assertions.assertEquals(List.of("42"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void longForwardChainTest() {
+        StringBuilder code = new StringBuilder("typealias Items = T0[];\n");
+        for (int i = 0; i < 5000; i++) {
+            code.append("typealias T").append(i).append(" = T").append(i + 1).append(";\n");
+        }
+        code.append("""
+                typealias T5000 = int;
+                Items items = [42];
+                intStorage.add(items[0]);
+                """);
+
+        compile(ApiRoot.class, code.toString()).run();
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void recursiveArrayAliasTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                ⟦typealias Items = Items[];⟧
+                """, "⟦⟧", BinderErrors.TypeAliasLoop);
+    }
+
+    @Test
+    public void recursiveFunctionAliasTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                ⟦typealias Callback = fn<(Callback, Callback) => Callback>;⟧
+                """, "⟦⟧", BinderErrors.TypeAliasLoop);
+    }
+
+    @Test
+    public void mixedAliasCycleTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                typealias Callbacks = Callback[];
+                typealias Callback = fn<(int) => Result>;
+                ⟦typealias Result = Callbacks;⟧
+                """, "⟦⟧", BinderErrors.TypeAliasLoop);
+    }
+
+    @Test
+    public void missingNestedTypeTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                typealias Callback = fn<(Items, Items) => Items>;
+                typealias Items = ⟦Missing⟧[];
+                """, "⟦⟧", BinderErrors.TypeNotDefined, "Missing");
+    }
+
+    @Test
     public void selfReferenceTest() {
         String code = """
                 typealias MyType = MyType;
