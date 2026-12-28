@@ -42,6 +42,17 @@ public class HoverProvider<T> {
             case FLOAT_LITERAL -> response(factory.getTypeHover(SFloat.instance), range);
             case STRING_LITERAL -> response(factory.getTypeHover(SString.instance), range);
 
+            case STATIC_REFERENCE -> {
+                BoundTypeNode type = ((BoundStaticReferenceExpression) node).typeNode;
+                yield type instanceof BoundCustomTypeNode custom && custom.sourceImport != null ?
+                        response(factory.getTypeHover(type.type), range) : null;
+            }
+            case IMPORT -> {
+                BoundImportNode imported = (BoundImportNode) node;
+                TextRange name = imported.syntaxNode.name.getRange();
+                yield imported.importedType != null && name.contains(line, column) ?
+                        response(factory.getTypeHover(imported.importedType), name) : null;
+            }
             case ALIASED_TYPE -> {
                 BoundAliasedTypeNode aliasedTypeNode = (BoundAliasedTypeNode) node;
                 yield response(factory.getTypeAliasHover(aliasedTypeNode.getSymbol().getAliasType()), range);

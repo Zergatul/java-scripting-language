@@ -100,5 +100,7 @@ public class BinderErrors {
     public static final ErrorCode StaticAccessRequiresType = new ErrorCode("B098", "Static member access requires a type");
     public static final ErrorCode ArrayInitializerRequiresArrayType = new ErrorCode("B099", "An array initializer requires an array type");
 
+    public static final ErrorCode AmbiguousImport = new ErrorCode("B100", "Ambiguous type '%s' matches both '%s' and '%s'");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

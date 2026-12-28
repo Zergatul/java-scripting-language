@@ -169,6 +169,22 @@ public class DefinitionTests extends ComparatorTest {
     }
 
     @Test
+    public void importedTypeTest() {
+        checkDefinition("""
+                import java.lang.Math;
+                Math::abs(-10);
+                """,
+                2, 2,
+                new SingleLineTextRange(1, 8, 7, 14));
+        checkDefinition("""
+                import java.util.*;
+                let list: ArrayList;
+                """,
+                2, 12,
+                new SingleLineTextRange(1, 8, 7, 9));
+    }
+
+    @Test
     public void typeAliasTest1() {
         checkDefinition("""
                 type Int1 = Int2;

@@ -3,9 +3,12 @@ package com.zergatul.scripting.tests.completion;
 import com.zergatul.scripting.completion.ClassSuggestion;
 import com.zergatul.scripting.completion.ClassSuggestionType;
 import com.zergatul.scripting.completion.JavaInteropSuggestionProvider;
+import com.zergatul.scripting.runtime.RuntimeType;
 import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
 import com.zergatul.scripting.tests.completion.helpers.CompletionTestHelper;
+import com.zergatul.scripting.tests.completion.helpers.Lists;
 import com.zergatul.scripting.tests.completion.helpers.TestCompletionContext;
+import com.zergatul.scripting.tests.completion.suggestions.CustomTypeSuggestion;
 import com.zergatul.scripting.tests.completion.suggestions.JavaTypeNameSuggestion;
 import com.zergatul.scripting.tests.completion.suggestions.MethodSuggestion;
 import com.zergatul.scripting.tests.completion.suggestions.PropertySuggestion;
@@ -25,7 +28,50 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.function.Function;
 
+import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.types;
+
 public class JavaTypeTests {
+
+    @Test
+    public void importPackageTest() {
+        assertJavaTypeSuggestions("import <cursor>", "");
+        assertJavaTypeSuggestions("import java.util.function.<cursor>", "java.util.function");
+        assertJavaTypeSuggestions("import java.lang.Str<cursor>ing;", "java.lang");
+    }
+
+    @Test
+    public void importedTypeTest() {
+        assertSuggestions("import java.util.ArrayList; let list: <cursor>;",
+                context -> Lists.of(types, new JavaTypeNameSuggestion(new ClassSuggestion("ArrayList", ClassSuggestionType.CLASS))));
+    }
+
+    @Test
+    public void explicitImportShadowsCustomTypeTest() {
+        List<Suggestion> expected = new ArrayList<>(types);
+        expected.remove(new CustomTypeSuggestion(RuntimeType.class));
+        expected.add(new JavaTypeNameSuggestion(new ClassSuggestion("Type", ClassSuggestionType.CLASS)));
+        assertSuggestions("import java.lang.reflect.Type; let t: <cursor>;", context -> expected);
+    }
+
+    @Test
+    public void importedBaseTypeTest() {
+        assertSuggestions("import java.util.ArrayList; class Items : <cursor> {}",
+                context -> List.of(new JavaTypeNameSuggestion(new ClassSuggestion("ArrayList", ClassSuggestionType.CLASS))));
+    }
+
+    @Test
+    public void wildcardTypeTest() {
+        ClassSuggestion date = new ClassSuggestion("Date", ClassSuggestionType.CLASS);
+        ClassSuggestion list = new ClassSuggestion("ArrayList", ClassSuggestionType.CLASS);
+        JavaInteropSuggestionProvider provider = prefix -> switch (prefix) {
+            case "java.util" -> List.of(date, list, new ClassSuggestion("function", ClassSuggestionType.PACKAGE));
+            case "java.sql" -> List.of(date);
+            default -> throw new AssertionError(prefix);
+        };
+        CompletionTestHelper.assertSuggestions(
+                ApiRoot.class, "import java.util.*; import java.sql.*; let x: <cursor>;", provider,
+                context -> Lists.of(types, new JavaTypeNameSuggestion(list)));
+    }
 
     @Test
     public void packageTest() {

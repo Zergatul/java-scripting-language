@@ -533,6 +533,27 @@ public class BasicTests extends ParserTestBase {
     }
 
     @Test
+    public void importSourceTest() {
+        String code = """
+                import java.util.function.Supplier;
+                import java.util.Map$Entry;
+                import java.time.*; // Dates
+                type Today = LocalDate;
+                """;
+        ParserOutput result = parse(code);
+        comparator.assertEquals(List.of(), result.diagnostics());
+        Assertions.assertEquals(code, result.unit().asFullSource(code));
+        ImportNode single = (ImportNode) result.unit().members.members.get(0);
+        Assertions.assertEquals("java.util.function.Supplier", single.name.value);
+        Assertions.assertNull(single.wildcard);
+        ImportNode nested = (ImportNode) result.unit().members.members.get(1);
+        Assertions.assertEquals("Entry", nested.simpleName());
+        ImportNode wildcard = (ImportNode) result.unit().members.members.get(2);
+        Assertions.assertEquals("java.time", wildcard.name.value);
+        Assertions.assertNotNull(wildcard.wildcard);
+    }
+
+    @Test
     public void nameFirstDeclarationSourceTest() {
         String code = """
                 static total: int = 0;

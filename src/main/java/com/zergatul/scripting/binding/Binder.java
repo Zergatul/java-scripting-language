@@ -28,6 +28,8 @@ public class Binder {
     private final List<DiagnosticMessage> diagnostics;
     private final CompilationParameters parameters;
     private final DeclarationTable declarationTable;
+    private final JavaTypeResolver javaTypes;
+    private final Map<ImportNode, BoundImportNode> imports = new HashMap<>();
     private CompilerContext context;
 
     public Binder(String code, List<DiagnosticMessage> diagnostics, CompilationParameters parameters) {
@@ -36,6 +38,7 @@ public class Binder {
         this.parameters = parameters;
         this.declarationTable = new DeclarationTable();
         this.context = parameters.getContext();
+        this.javaTypes = new JavaTypeResolver(context, parameters, diagnostics);
     }
 
     public static BinderOutput bind(ParserOutput input, CompilationParameters parameters) {
@@ -81,6 +84,7 @@ public class Binder {
                 case FUNCTION -> bindFunction((FunctionNode) member);
                 case CLASS_DECLARATION -> bindClass((ClassNode) member);
                 case EXTENSION_DECLARATION -> bindExtension((ExtensionNode) member);
+                case IMPORT -> imports.get((ImportNode) member);
                 case TYPE_ALIAS -> bindTypeAlias((TypeAliasNode) member);
                 default -> throw new InternalException();
             });
@@ -103,7 +107,7 @@ public class Binder {
         if (staticVariableNode.expression != null) {
             expression = convert(bindExpression(staticVariableNode.expression), variableType);
         } else {
-            if (!variableType.hasDefaultValue()) {
+            if (variableType != SUnknown.instance && !variableType.hasDefaultValue()) {
                 addDiagnostic(BinderErrors.NoDefaultValue, staticVariableNode, variableType);
             }
             expression = null;
@@ -721,7 +725,7 @@ public class Binder {
             if (variableDeclaration.expression != null) {
                 expression = convert(bindExpression(variableDeclaration.expression), variableType.type);
             } else {
-                if (!variableType.type.hasDefaultValue()) {
+                if (variableType.type != SUnknown.instance && !variableType.type.hasDefaultValue()) {
                     addDiagnostic(BinderErrors.NoDefaultValue, variableDeclaration, variableType.type);
                 }
                 expression = null;
@@ -1797,14 +1801,12 @@ public class Binder {
             }
         }
 
-        Optional<Class<?>> optional = parameters.getCustomTypes().stream().filter(c -> {
-            return c.getAnnotation(CustomType.class).name().equals(name.value);
-        }).findFirst();
-        if (optional.isPresent()) {
-            SType type = SType.fromJavaType(optional.get());
-            CustomTypeNode custom = new CustomTypeNode(name.token);
-            BoundCustomTypeNode typeNode = new BoundCustomTypeNode(custom, type, name.getRange());
-            return new BoundStaticReferenceExpression(name, typeNode, new SStaticTypeReference(type));
+        BoundCustomTypeNode typeNode = javaTypes.resolve(new CustomTypeNode(name.token));
+        if (typeNode != null) {
+            if (typeNode.type == SUnknown.instance) {
+                return new BoundNameExpressionNode(name, new InvalidSymbolRef(), SUnknown.instance);
+            }
+            return new BoundStaticReferenceExpression(name, typeNode, new SStaticTypeReference(typeNode.type));
         }
 
         addDiagnostic(
@@ -2644,15 +2646,12 @@ public class Binder {
                     }
                 }
 
-                Optional<Class<?>> optional = parameters.getCustomTypes().stream().filter(c -> {
-                    return c.getAnnotation(CustomType.class).name().equals(custom.value);
-                }).findFirst();
-                if (optional.isPresent()) {
-                    yield new BoundCustomTypeNode(custom, SType.fromJavaType(optional.get()));
-                } else {
-                    addDiagnostic(BinderErrors.TypeNotDefined, type, custom.value);
-                    yield new BoundInvalidTypeNode(custom);
+                BoundCustomTypeNode resolved = javaTypes.resolve(custom);
+                if (resolved != null) {
+                    yield resolved;
                 }
+                addDiagnostic(BinderErrors.TypeNotDefined, type, custom.value);
+                yield new BoundInvalidTypeNode(custom);
             }
 
             case ARRAY_TYPE -> {
@@ -2669,23 +2668,7 @@ public class Binder {
 
             case JAVA_TYPE -> {
                 JavaTypeNode java = (JavaTypeNode) type;
-                if (context.isJavaTypeUsageAllowed()) {
-                    Class<?> clazz;
-                    try {
-                        clazz = Class.forName(java.name.value, false, context.getJavaTypeClassLoader());
-                    } catch (ClassNotFoundException e) {
-                        clazz = null;
-                    }
-                    if (clazz != null) {
-                        yield new BoundJavaTypeNode(java, SClassType.create(clazz));
-                    } else {
-                        addDiagnostic(BinderErrors.JavaTypeDoesNotExist, java, java.name.value);
-                        yield new BoundJavaTypeNode(java, SUnknown.instance);
-                    }
-                } else {
-                    addDiagnostic(BinderErrors.JavaTypeNotAllowed, java, context.getJavaTypeUsageError());
-                    yield new BoundJavaTypeNode(java, SUnknown.instance);
-                }
+                yield new BoundJavaTypeNode(java, javaTypes.resolve(java));
             }
 
             case PARENTHESIZED_TYPE -> {
@@ -2760,6 +2743,12 @@ public class Binder {
                 aliases.put(buildTypeAliasDeclaration(alias), alias);
             }
         }
+
+        for (CompilationUnitMemberNode member : unit.members.members) {
+            if (member instanceof ImportNode node) {
+                imports.put(node, javaTypes.bindImport(node, declarationTable));
+            }
+        }
         resolveTypeAliases(aliases);
 
         // process inheritance
@@ -2803,7 +2792,7 @@ public class Binder {
         // process static variables and functions
         for (CompilationUnitMemberNode member : unit.members.members) {
             switch (member.getNodeType()) {
-                case CLASS_DECLARATION, EXTENSION_DECLARATION, TYPE_ALIAS -> {}
+                case CLASS_DECLARATION, EXTENSION_DECLARATION, IMPORT, TYPE_ALIAS -> {}
                 case STATIC_VARIABLE -> buildStaticFieldDeclaration((StaticVariableNode) member);
                 case FUNCTION -> buildFunctionDeclaration((FunctionNode) member);
                 default -> throw new InternalException();

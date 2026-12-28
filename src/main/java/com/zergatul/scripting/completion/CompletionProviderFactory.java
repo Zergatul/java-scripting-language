@@ -27,7 +27,7 @@ public class CompletionProviderFactory<T> {
                 new ModifiersCompletionProvider<>(factory),
                 new AsyncCompletionProvider<>(factory),
                 new AwaitCompletionProvider<>(factory),
-                new TypesCompletionProvider<>(factory),
+                new TypesCompletionProvider<>(factory, javaInteropSuggestionProvider),
                 new VoidCompletionProvider<>(factory),
                 new FunctionsCompletionProvider<>(factory),
                 new StaticFieldsCompletionProvider<>(factory),

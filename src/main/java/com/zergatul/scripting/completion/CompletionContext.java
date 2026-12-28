@@ -130,6 +130,15 @@ public class CompletionContext {
         return canUnitMemberLazy.value();
     }
 
+    public boolean isBaseType() {
+        if (entry == null) {
+            return false;
+        }
+        SearchEntry owner = entry.node instanceof BoundTypeNode ? entry.parent : entry;
+        return owner.node instanceof BoundClassNode clazz && clazz.syntaxNode.colon != null &&
+                TextRange.isBetween(line, column, clazz.syntaxNode.colon, clazz.syntaxNode.openBrace);
+    }
+
     public boolean canClassMember() {
         return canClassMemberLazy.value();
     }

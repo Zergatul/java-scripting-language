@@ -21,6 +21,7 @@ public class UnitMemberCompletionProvider<T> extends AbstractCompletionProvider<
         }
         if (context.canUnitMember()) {
             return List.of(
+                    factory.getKeywordSuggestion(TokenType.IMPORT),
                     factory.getKeywordSuggestion(TokenType.STATIC),
                     factory.getKeywordSuggestion(TokenType.FUNCTION),
                     factory.getKeywordSuggestion(TokenType.CLASS),

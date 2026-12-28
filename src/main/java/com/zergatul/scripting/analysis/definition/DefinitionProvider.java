@@ -34,6 +34,12 @@ public class DefinitionProvider {
                 yield functionNode.function.getDefinition();
             }
 
+            case CUSTOM_TYPE, STATIC_REFERENCE -> {
+                BoundNode type = node instanceof BoundStaticReferenceExpression reference ? reference.typeNode : node;
+                yield type instanceof BoundCustomTypeNode custom && custom.sourceImport != null ?
+                        custom.sourceImport.name.getRange() : null;
+            }
+
             case ALIASED_TYPE -> {
                 BoundAliasedTypeNode aliasedTypeNode = (BoundAliasedTypeNode) node;
                 yield aliasedTypeNode.getSymbol().getDefinition();

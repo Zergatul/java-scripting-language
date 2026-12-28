@@ -19,6 +19,7 @@ public class CommonSuggestions {
             .toList();
 
     public static final List<Suggestion> unitMembers = List.of(
+            new KeywordSuggestion(TokenType.IMPORT),
             new KeywordSuggestion(TokenType.STATIC),
             new KeywordSuggestion(TokenType.FUNCTION),
             new KeywordSuggestion(TokenType.CLASS),

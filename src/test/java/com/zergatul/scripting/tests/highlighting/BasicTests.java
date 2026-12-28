@@ -443,6 +443,20 @@ public class BasicTests extends ComparatorTest {
     }
 
     @Test
+    public void wildcardImportTest() {
+        comparator.assertSemanticEquals(
+                List.of(
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(1, 1, 0, 6)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(1, 8, 7, 4)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(1, 12, 11, 1)),
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(1, 13, 12, 4)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(1, 17, 16, 1)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 18, 17, 1)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(1, 19, 18, 1))),
+                highlight("import java.util.*;"));
+    }
+
+    @Test
     public void typeAliasTest() {
         String code = """
                 type Int = int;

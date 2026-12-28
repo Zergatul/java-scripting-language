@@ -308,6 +308,13 @@ public class HoverTests extends ComparatorTest {
     }
 
     @Test
+    public void importedTypeTest() {
+        assertHover("import java.lang.Math; <cursor>Math::abs(-1);", 4, List.of("java.lang.Math"));
+        assertHover("import <cursor>java.util.ArrayList;", 19, List.of("java.util.ArrayList"));
+        assertHover("import java.util.*; let list: <cursor>ArrayList;", 9, List.of("java.util.ArrayList"));
+    }
+
+    @Test
     public void typeAliasTest1() {
         assertHover("""
                 type Int = int;

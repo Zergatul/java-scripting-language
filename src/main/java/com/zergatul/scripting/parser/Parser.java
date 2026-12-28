@@ -37,7 +37,9 @@ public class Parser {
     private CompilationUnitNode parseCompilationUnit() {
         List<CompilationUnitMemberNode> members = new ArrayList<>();
         while (!current.is(TokenType.END_OF_FILE)) {
-            if (current.is(TokenType.STATIC)) {
+            if (current.is(TokenType.IMPORT)) {
+                members.add(parseImport());
+            } else if (current.is(TokenType.STATIC)) {
                 members.add(parseStaticVariable());
             } else if (current.is(TokenType.EXTENSION)) {
                 members.add(parseExtension());
@@ -1636,7 +1638,7 @@ public class Parser {
                 // Keep delimiters and the next declaration available to the enclosing parser.
                 yield switch (current.getTokenType()) {
                     case RIGHT_PARENTHESES, COMMA, SEMICOLON, END_OF_FILE, EQUAL, IN,
-                         LEFT_CURLY_BRACKET, RIGHT_CURLY_BRACKET, FUNCTION, STATIC, CLASS, EXTENSION ->
+                         LEFT_CURLY_BRACKET, RIGHT_CURLY_BRACKET, IMPORT, FUNCTION, STATIC, CLASS, EXTENSION ->
                             new InvalidTypeNode(createMissingIdentifierBeforeCurrent());
                     default -> new InvalidTypeNode(advance());
                 };
@@ -1696,9 +1698,25 @@ public class Parser {
         return current.is("Java") && peek(1).is(TokenType.COLON_COLON);
     }
 
+    private ImportNode parseImport() {
+        Token keyword = advance(TokenType.IMPORT);
+        JavaQualifiedTypeNameNode name = parseJavaName(true);
+        Token dot = null;
+        Token wildcard = null;
+        if (current.is(TokenType.DOT) && peek(1).is(TokenType.ASTERISK)) {
+            dot = advance();
+            wildcard = advance();
+        }
+        return new ImportNode(keyword, name, dot, wildcard, advance(TokenType.SEMICOLON));
+    }
+
     private JavaTypeNode parseJavaType() {
         Token java = advance(TokenType.IDENTIFIER);
         Token separator = advance(TokenType.COLON_COLON);
+        return new JavaTypeNode(java, separator, parseJavaName(false));
+    }
+
+    private JavaQualifiedTypeNameNode parseJavaName(boolean allowWildcard) {
         List<Token> parts = new ArrayList<>();
         StringBuilder name = new StringBuilder();
         while (true) {
@@ -1714,10 +1732,13 @@ public class Parser {
             if (current.isNot(TokenType.DOT) && current.isNot(TokenType.DOLLAR)) {
                 break;
             }
+            if (allowWildcard && current.is(TokenType.DOT) && peek(1).is(TokenType.ASTERISK)) {
+                break;
+            }
             name.append(current.getRawValue(code));
             parts.add(advance());
         }
-        return new JavaTypeNode(java, separator, new JavaQualifiedTypeNameNode(parts, name.toString()));
+        return new JavaQualifiedTypeNameNode(parts, name.toString());
     }
 
     private boolean isPossibleType() {

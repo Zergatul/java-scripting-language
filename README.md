@@ -687,6 +687,31 @@ let parts = str / ' ';   // ["hello", "world"]
 ```
 
 ### Java Interop
+#### Imports
+Use `import` before script statements to refer to Java classes by their simple names.
+
+```ts
+import java.util.ArrayList;
+import java.time.*;
+import java.lang.Math;
+
+type Numbers = ArrayList;
+let numbers = new Numbers();
+numbers.add(Math::abs(-10));
+let today: LocalDate = LocalDate.now();
+```
+
+A single-class import resolves immediately. A wildcard covers one package and resolves classes as you use them.
+There are no implicit imports, including `java.lang.*`.
+
+- An explicit import takes precedence over registered custom types and wildcard imports. Importing two different classes with the same simple name, or declaring a class or alias with that name, is an error.
+- Script classes, aliases and registered custom types take precedence over wildcard imports.
+- If two wildcard imports match a name, add a single-class import to choose one. To use both, give them distinct aliases such as `type SqlDate = Java::java.sql.Date;`.
+
+Imported classes follow the same Java access policy as fully qualified names. For example, `import java.lang.String;` makes `String` the Java class and leaves the built-in `string` unchanged.
+For nested classes, use the binary name, as in `import java.util.Map$Entry;`, then refer to `Entry`.
+
+#### Fully qualified names
 Use `Java::` followed by a fully qualified class name. Generic type syntax is not supported.
 Dots belong to the Java name, so use `::` to access static members directly on a Java type.
 Named types and aliases support both `.` and `::` for static access.

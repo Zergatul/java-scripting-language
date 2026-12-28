@@ -125,6 +125,7 @@ public class HighlightingProvider {
             case SYMBOL -> process((BoundSymbolNode) node);
             case THIS_EXPRESSION -> process((BoundThisExpressionNode) node);
             case TRY_STATEMENT -> process((BoundTryStatementNode) node);
+            case IMPORT -> process((BoundImportNode) node);
             case TYPE_ALIAS -> process((BoundTypeAliasNode) node);
             case TYPE_CAST_EXPRESSION -> process((BoundTypeCastExpressionNode) node);
             case TYPE_PATTERN -> process((BoundTypePatternNode) node);
@@ -830,6 +831,18 @@ public class HighlightingProvider {
         }
     }
 
+    private void process(BoundImportNode node) {
+        process(node.syntaxNode.keyword);
+        for (Token token : node.syntaxNode.name.tokens) {
+            process(token, SemanticTokenType.TYPE);
+        }
+        if (node.syntaxNode.wildcard != null) {
+            process(node.syntaxNode.dot);
+            process(node.syntaxNode.wildcard);
+        }
+        process(node.syntaxNode.semicolon);
+    }
+
     private void process(BoundTypeAliasNode node) {
         process(node.syntaxNode.keyword, SemanticTokenType.KEYWORD);
         process(node.name.token, SemanticTokenType.TYPE);
@@ -960,7 +973,7 @@ public class HighlightingProvider {
                 case BOOLEAN, INT8, INT16, INT, INT32, INT64, LONG, CHAR, FLOAT32, FLOAT, FLOAT64, STRING, IF, ELSE, BREAK,
                      CONTINUE, WHILE, FOR, FOREACH, FALSE, TRUE, IN, NEW, REF, RETURN, STATIC, FUNCTION, VOID, ASYNC, AWAIT, LET, IS,
                      AS, META_UNKNOWN, META_CAST, META_TYPE, META_TYPE_OF, CLASS, CONSTRUCTOR, THIS, EXTENSION, ABSTRACT,
-                     VIRTUAL, OVERRIDE, PUBLIC, PROTECTED, PRIVATE, BASE, TYPE, NULL, TRY, CATCH, FINALLY, THROW -> SemanticTokenType.KEYWORD;
+                     VIRTUAL, OVERRIDE, PUBLIC, PROTECTED, PRIVATE, BASE, IMPORT, TYPE, NULL, TRY, CATCH, FINALLY, THROW -> SemanticTokenType.KEYWORD;
                 case INTEGER_LITERAL, INTEGER64_LITERAL, FLOAT_LITERAL, INVALID_NUMBER -> SemanticTokenType.NUMBER;
                 case CHAR_LITERAL, STRING_LITERAL -> SemanticTokenType.STRING;
                 case LINE_BREAK, WHITESPACE, SINGLE_LINE_COMMENT, MULTI_LINE_COMMENT, END_OF_FILE, INVALID -> throw new InternalException();

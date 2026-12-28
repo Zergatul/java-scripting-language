@@ -2,12 +2,14 @@ package com.zergatul.scripting.completion;
 
 import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderOutput;
+import com.zergatul.scripting.binding.nodes.BoundImportNode;
 import com.zergatul.scripting.binding.nodes.BoundJavaTypeNode;
 import com.zergatul.scripting.binding.nodes.BoundStaticReferenceExpression;
 import com.zergatul.scripting.compiler.CompilationParameters;
 import com.zergatul.scripting.compiler.JavaInteropPolicy;
 import com.zergatul.scripting.lexer.Token;
 import com.zergatul.scripting.lexer.TokenType;
+import com.zergatul.scripting.parser.nodes.JavaQualifiedTypeNameNode;
 
 import java.util.List;
 
@@ -22,16 +24,21 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
 
     @Override
     public List<T> provide(CompilationParameters parameters, BinderOutput output, CompletionContext context) {
-        BoundJavaTypeNode javaType = getJavaType(context);
-        if (javaType == null) {
-            return List.of();
+        Token start;
+        JavaQualifiedTypeNameNode name;
+        if (context.entry != null && context.entry.node instanceof BoundImportNode imported) {
+            start = imported.syntaxNode.keyword;
+            name = imported.syntaxNode.name;
+        } else {
+            BoundJavaTypeNode javaType = getJavaType(context);
+            if (javaType == null) {
+                return List.of();
+            }
+            start = javaType.syntaxNode.separator;
+            name = javaType.syntaxNode.name;
         }
 
-        if (!TextRange.isBetween2(
-                context.line,
-                context.column,
-                javaType.syntaxNode.separator.getRange(),
-                javaType.syntaxNode.name.getRange().getEnd())) {
+        if (!TextRange.isBetween2(context.line, context.column, start.getRange(), name.getRange().getEnd())) {
             return List.of();
         }
 
@@ -40,7 +47,7 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
             return List.of();
         }
 
-        String prefix = getPrefix(output.code(), javaType, context.line, context.column);
+        String prefix = getPrefix(output.code(), name, context.line, context.column);
         return provider.suggest(prefix).stream()
                 .map(factory::getJavaTypeSuggestion)
                 .toList();
@@ -60,8 +67,8 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
         return null;
     }
 
-    private static String getPrefix(String code, BoundJavaTypeNode javaType, int line, int column) {
-        List<Token> tokens = javaType.syntaxNode.name.tokens;
+    private static String getPrefix(String code, JavaQualifiedTypeNameNode name, int line, int column) {
+        List<Token> tokens = name.tokens;
         int lastDotIndex = -1;
         for (int i = 0; i < tokens.size(); i++) {
             Token token = tokens.get(i);
