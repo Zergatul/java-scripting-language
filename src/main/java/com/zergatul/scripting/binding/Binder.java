@@ -684,11 +684,23 @@ public class Binder {
 
         BinaryOperator operator = operatorNode.operator.getBinaryOperator();
         assert operator != null;
-        BoundExpressionNode right = operator.isThrowOnTheRightSideAllowed() ?
-                bindExpressionOrThrow(statement.right, null) :
-                bindExpression(statement.right);
-
-        BinaryOperationResolveResult result = resolveBinaryOperation(left.type, operator, right.type, false);
+        BoundExpressionNode right;
+        BinaryOperationResolveResult result;
+        if (operator == BinaryOperator.NULL_COALESCING) {
+            // Unlike ??, ??= cannot widen the result to the fallback's type.
+            // Both branches are stored back into the same destination.
+            SType target = left.getWriteType();
+            right = bindExpressionOrThrow(statement.right, target);
+            BinaryOperation operation = resolveDirectBinaryOperation(left.type, operator, left.type);
+            if (operation != null) {
+                return new BoundAugmentedAssignmentStatementNode(
+                        statement, left, operatorNode, operation, convert(right, target));
+            }
+            result = null;
+        } else {
+            right = bindExpression(statement.right);
+            result = resolveBinaryOperation(left.type, operator, right.type, false);
+        }
 
         if (result == null || left.type instanceof SBoxedType &&
                 result.operation.getResultType() instanceof SValueType value && value.getBoxed() != left.type) {

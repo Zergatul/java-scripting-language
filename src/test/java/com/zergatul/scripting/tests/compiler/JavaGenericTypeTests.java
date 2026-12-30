@@ -143,6 +143,78 @@ public class JavaGenericTypeTests {
     }
 
     @Test
+    public void coalescingAssignmentRejectsUncheckedConversionsTest() {
+        for (String code : List.of(
+                "let raw: List = new ArrayList(); let names: List<string> = null; names ??= raw;",
+                "let names: ArrayList<string> = null; names ??= new ArrayList();",
+                "let names: List<string> = null; names ??= new ArrayList<int>();",
+                "let groups: List<List<string>> = null; groups ??= new ArrayList<List>();",
+                "let raw: List = new ArrayList(); let rows: List<string>[] = null; rows[0] ??= raw;",
+                "class Data { names: List<string>; } let raw: List = new ArrayList(); new Data().names ??= raw;",
+                "let names: List<string> = null; let raw: List = new ArrayList(); names ??= names ?? raw;",
+                "let names: List<string> = null; names ??= new Java::java.lang.Object();")) {
+            var diagnostics = getDiagnostics(Root.class, "import java.util.*; " + code);
+            assertEquals(List.of(BinderErrors.CannotImplicitlyConvert.code()),
+                    diagnostics.stream().map(d -> d.code).toList(), code);
+        }
+    }
+
+    @Test
+    public void coalescingAssignmentTargetTest() {
+        compile(Root.class, """
+                import java.util.*;
+                class Data { names: List<string>; }
+                let names: List<string> = null;
+                names ??= new ArrayList<>();
+                names.add("first");
+                names ??= throw new Java::java.lang.RuntimeException();
+                strings.add(names.get(0));
+                let empty: List = new ArrayList();
+                let raw: List = names ?? empty;
+                let copy: List<string> = null;
+                copy ??= #cast(raw, List<string>);
+                strings.add(copy.get(0));
+                let data = new Data();
+                data.names ??= new ArrayList<>(names);
+                strings.add(data.names.get(0));
+                let items: List<int> = null;
+                items ??= Collections::emptyList();
+                ints.add(items.size());
+                """).run();
+        assertEquals(List.of("first", "first", "first"), Root.strings.list);
+        assertEquals(List.of(0), Root.ints.list);
+    }
+
+    @Test
+    public void coalescingAssignmentCallbackTest() {
+        compile(Root.class, """
+                import java.util.function.*;
+                let increment: Function<int, int> = null;
+                increment ??= x => x + 1;
+                let count: Supplier<int> = null;
+                count ??= numbers.size;
+                numbers.add(42);
+                ints.add(increment(count()));
+                """).run();
+        assertEquals(List.of(2), Root.ints.list);
+    }
+
+    @Test
+    public void coalescingAssignmentConditionalTest() {
+        compile(Root.class, """
+                import java.util.*;
+                function create(flag: boolean): List<string> {
+                    let names: List<string> = null;
+                    names ??= flag ? new ArrayList<string>(List::of("one")) : new LinkedList<string>(List::of("two"));
+                    return names;
+                }
+                strings.add(create(true).get(0).toUpper());
+                strings.add(create(false).get(0).toUpper());
+                """).run();
+        assertEquals(List.of("ONE", "TWO"), Root.strings.list);
+    }
+
+    @Test
     public void invalidArgumentsTest() {
         assertEquals(BinderErrors.GenericArityMismatch.code(), error("type M = Map<string>;"));
         assertEquals(BinderErrors.GenericArityMismatch.code(), error("type L = List<string, int>;"));
