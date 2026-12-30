@@ -81,7 +81,7 @@ public class LocalVariableSuggestion extends Suggestion {
         @Override
         public void visit(BoundDeclarationPatternNode node) {
             if (result == null && node.symbolNode.symbolRef.get().getName().equals(name)) {
-                result = node.symbolNode.symbolRef.asLocalVariable();
+                result = node.symbolNode.symbolRef.asLocalVariableExpanded();
             }
         }
     }

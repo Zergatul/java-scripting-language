@@ -196,6 +196,25 @@ public class IsExpressionTests {
                         new TypeAliasSuggestion(new SAliasType("Object", SType.fromJavaType(Object.class)))));
     }
 
+    @Test
+    public void capturedPatternVariableTest() {
+        for (String body : List.of(
+                "if (x is string str) { %s <cursor> }",
+                "if (x is not string str) { } else { %s <cursor> }",
+                "if (x is not string str) { return; } %s <cursor>")) {
+            assertSuggestions("""
+                    let x: Java::java.lang.Object = "hello";
+                    %s
+                    """.formatted(body.formatted("let length: () => int = () => str.length;")),
+                    context -> Lists.of(
+                            statements,
+                            new StaticConstantSuggestion(context, "intStorage"),
+                            new LocalVariableSuggestion(context, "x"),
+                            new LocalVariableSuggestion(context, "str"),
+                            new LocalVariableSuggestion(context, "length")));
+        }
+    }
+
     private void assertSuggestions(String code, Function<TestCompletionContext, List<Suggestion>> expectedFactory) {
         CompletionTestHelper.assertSuggestions(ApiRoot.class, code, expectedFactory);
     }

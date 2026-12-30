@@ -42,11 +42,11 @@ public class DeclarationPatternVariablesCompletionProvider<T> extends AbstractCo
                         }
                         if (wasInsideThenStatement) {
                             for (SymbolRef ref : ifStatement.flow.whenTrueLocals()) {
-                                suggestions.add(factory.getLocalVariableSuggestion(ref.asLocalVariable()));
+                                suggestions.add(factory.getLocalVariableSuggestion(ref.asLocalVariableExpanded()));
                             }
                         } else {
                             for (SymbolRef ref : ifStatement.flow.whenFalseLocals()) {
-                                suggestions.add(factory.getLocalVariableSuggestion(ref.asLocalVariable()));
+                                suggestions.add(factory.getLocalVariableSuggestion(ref.asLocalVariableExpanded()));
                             }
                         }
                     }

@@ -47,7 +47,7 @@ public class LocalVariablesCompletionProvider<T> extends AbstractCompletionProvi
                 // if cursor is after IfStatement, add fallthrough locals
                 if (ifStatement.getRange().isBefore(context.line, context.column)) {
                     for (SymbolRef ref : ifStatement.flow.fallthroughLocals()) {
-                        suggestions.add(factory.getLocalVariableSuggestion(ref.asLocalVariable()));
+                        suggestions.add(factory.getLocalVariableSuggestion(ref.asLocalVariableExpanded()));
                     }
                 }
             }
