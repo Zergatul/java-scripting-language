@@ -1142,7 +1142,7 @@ public class Binder {
             case REF_ARGUMENT_EXPRESSION -> bindRefArgumentExpression((RefArgumentExpressionNode) expression);
             case ARRAY_CREATION_EXPRESSION -> bindArrayCreationExpression((ArrayCreationExpressionNode) expression);
             case ARRAY_INITIALIZER_EXPRESSION -> bindArrayInitializerExpression((ArrayInitializerExpressionNode) expression);
-            case OBJECT_CREATION_EXPRESSION -> bindObjectCreationExpressionNode((ObjectCreationExpressionNode) expression);
+            case OBJECT_CREATION_EXPRESSION -> bindObjectCreationExpressionNode((ObjectCreationExpressionNode) expression, expected);
             case COLLECTION_EXPRESSION -> bindCollectionExpression((CollectionExpressionNode) expression);
             case LAMBDA_EXPRESSION -> bindLambdaExpression((LambdaExpressionNode) expression);
             case AWAIT_EXPRESSION -> bindAwaitExpression((AwaitExpressionNode) expression);
@@ -1993,35 +1993,72 @@ public class Binder {
         return new BoundArrayInitializerExpressionNode(expression, typeNode, items);
     }
 
-    private BoundObjectCreationExpressionNode bindObjectCreationExpressionNode(ObjectCreationExpressionNode expression) {
-        BoundTypeNode typeNode = bindType(expression.typeNode);
-
-        if (typeNode.type.isAbstract()) {
-            addDiagnostic(
-                    BinderErrors.CannotInstantiateAbstractClass,
-                    expression);
+    private BoundObjectCreationExpressionNode bindObjectCreationExpressionNode(ObjectCreationExpressionNode expression, @Nullable SType expected) {
+        ParameterizedTypeNode diamond = expression.typeNode instanceof ParameterizedTypeNode type && type.isDiamond() ? type : null;
+        BoundTypeNode base = bindType(diamond == null ? expression.typeNode : diamond.base);
+        SType type = base.type;
+        if (diamond != null && javaTypes.genericClass(base) == null) {
+            type = SUnknown.instance;
+        }
+        if (type.isAbstract()) {
+            addDiagnostic(BinderErrors.CannotInstantiateAbstractClass, expression);
         }
 
-        List<ConstructorReference> candidates = typeNode.type.getConstructors().stream()
+        List<ConstructorReference> candidates = type.getConstructors().stream()
                 .filter(this::isConstructorAccessibleForObjectCreation)
                 .toList();
-        BindInvocableArgsResult<ConstructorReference> result = bindInvocableArguments(
-                expression.arguments,
-                candidates,
-                UnknownConstructorReference.instance);
+        var arguments = bindArguments(expression.arguments);
+        Map<ConstructorReference, Original<ConstructorReference>> originals = Map.of();
+        if (diamond != null && type != SUnknown.instance) {
+            originals = new IdentityHashMap<>();
+            if (expected == SUnknown.instance) {
+                targetDependentReturn = true;
+            }
+            List<ConstructorReference> inferred = new ArrayList<>();
+            JavaInvocable.BoundViolation violation = null;
+            for (var candidate : candidates) {
+                if (candidate instanceof NativeConstructorReference constructor &&
+                        constructor.getParameterCount() == arguments.types.size()) {
+                    var specialization = inferDiamond(constructor, arguments, expected, originals);
+                    if (specialization.violation() == null) {
+                        inferred.add(specialization.constructor());
+                    } else {
+                        violation = specialization.violation();
+                    }
+                }
+            }
+            if (!inferred.isEmpty()) {
+                candidates = inferred;
+            } else if (violation != null) {
+                addDiagnostic(BinderErrors.InvalidTypeArgumentBound, diamond,
+                        violation.argument(), violation.bound(), violation.parameter());
+                candidates = List.of();
+                type = SUnknown.instance;
+            }
+        }
+        var result = bindInvocableArguments(expression.arguments, candidates, UnknownConstructorReference.instance, arguments, originals);
+        BoundTypeNode typeNode = base;
+        if (diamond != null) {
+            if (result.invocable instanceof NativeConstructorReference constructor) {
+                SClassType owner = (SClassType) constructor.getOwner();
+                type = base.type instanceof SCustomType ? new SCustomType(owner) : owner;
+            }
+            typeNode = new BoundParameterizedTypeNode(diamond, base, List.of(),
+                    result.invocable == UnknownConstructorReference.instance ? SUnknown.instance : type);
+        }
 
         if (result.noOverload) {
-            if (typeNode.type != SUnknown.instance) {
+            if (type != SUnknown.instance) {
                 addDiagnostic(
                         BinderErrors.NoOverloadedConstructors,
                         expression,
-                        typeNode.type.toString(), expression.arguments.arguments.size(), formatCandidates(candidates));
+                        type.toString(), expression.arguments.arguments.size(), formatCandidates(candidates));
             }
         } else if (result.noArgumentConversions) {
             addDiagnostic(
                     BinderErrors.ConstructorInvalidArguments,
                     expression.arguments,
-                    typeNode.type,
+                    type,
                     formatArgumentTypes(result.argumentsListNode),
                     formatCandidates(candidates));
         }
@@ -2031,6 +2068,26 @@ public class Binder {
                 typeNode,
                 result.invocable,
                 result.argumentsListNode);
+    }
+
+    private NativeConstructorReference.Specialization inferDiamond(
+            NativeConstructorReference constructor, InvocationArguments arguments, @Nullable SType expected,
+            Map<ConstructorReference, Original<ConstructorReference>> originals
+    ) {
+        BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
+                (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target);
+        var refined = constructor.inferDiamond(arguments.types, arguments.deferred, expected, returns);
+        if (!arguments.deferred.isEmpty()) {
+            var original = constructor.inferDiamond(arguments.types, Map.of(), expected, returns);
+            if (original.violation() == null) {
+                if (refined.violation() != null) {
+                    return original;
+                }
+                boolean preserve = refined.constructor().getOwner().equals(original.constructor().getOwner());
+                originals.put(refined.constructor(), new Original<>(original.constructor(), preserve));
+            }
+        }
+        return refined;
     }
 
     private <T extends Invocable> BindInvocableArgsResult<T> bindInvocableArguments(ArgumentsListNode argumentsListNode, List<T> candidates) {
@@ -2089,6 +2146,7 @@ public class Binder {
     private static boolean canUseTarget(ExpressionNode expression) {
         return switch (expression) {
             case InvocationExpressionNode call -> call.typeArguments == null;
+            case ObjectCreationExpressionNode creation -> creation.typeNode instanceof ParameterizedTypeNode type && type.isDiamond();
             case ParenthesizedExpressionNode group -> canUseTarget(group.inner);
             case ConditionalExpressionNode conditional -> canUseTarget(conditional.whenTrue) || canUseTarget(conditional.whenFalse);
             default -> false;
@@ -2114,6 +2172,8 @@ public class Binder {
         return switch (expression) {
             case BoundMethodInvocationExpressionNode call when call.typeArguments == null &&
                     call.method.method instanceof NativeMethodReference method -> method.getOpenResult();
+            case BoundObjectCreationExpressionNode creation when creation.constructor instanceof NativeConstructorReference constructor ->
+                    constructor.getOpenResult();
             case BoundParenthesizedExpressionNode group -> openResult(group.inner);
             case BoundConditionalExpressionNode conditional -> {
                 TypeSignature first = openResult(conditional.whenTrue);
@@ -2217,7 +2277,7 @@ public class Binder {
         }
         // Keep an erroneous lambda as a fallback so the normal
         // binding pass can report the actual error in its body.
-        ArgumentMatch match = invocable instanceof NativeMethodReference &&
+        ArgumentMatch match = invocable instanceof JavaInvocable &&
                 (overloaded || inferredReturns != null) ?
                 checkLambdas(arguments, parameterTypes) : ArgumentMatch.MATCH;
         if (failed) {
@@ -2262,8 +2322,8 @@ public class Binder {
                     if (candidate.match != overload.match || candidate.count != overload.count) {
                         break;
                     }
-                    if (candidate.invocable instanceof NativeMethodReference method &&
-                            overload.invocable instanceof NativeMethodReference best && isMoreSpecific(method, best)) {
+                    if (candidate.invocable instanceof JavaInvocable method &&
+                            overload.invocable instanceof JavaInvocable best && isMoreSpecific(method, best)) {
                         overload = candidate;
                     }
                 }
@@ -2274,8 +2334,8 @@ public class Binder {
                         if (candidate.match != overload.match || candidate.count != overload.count) {
                             break;
                         }
-                        if (candidate == overload || overload.invocable instanceof NativeMethodReference best &&
-                                candidate.invocable instanceof NativeMethodReference other && isMoreSpecific(best, other)) {
+                        if (candidate == overload || overload.invocable instanceof JavaInvocable best &&
+                                candidate.invocable instanceof JavaInvocable other && isMoreSpecific(best, other)) {
                             continue;
                         }
                         if (candidate.targets.isEmpty() && overload.targets.isEmpty() &&
@@ -2323,7 +2383,7 @@ public class Binder {
                 continue;
             }
             BoundExpressionNode argument = arguments.get(i);
-            if (inferredReturns != null && matchedInvocable instanceof NativeMethodReference &&
+            if (inferredReturns != null && matchedInvocable instanceof JavaInvocable &&
                     argument instanceof BoundUnconvertedLambdaExpressionNode) {
                 continue;
             }
@@ -2339,7 +2399,7 @@ public class Binder {
 
     // Reference upcasts cost no implicit conversions. For tied Java overloads
     // prefer a narrower signature over the order returned by reflection.
-    private boolean isMoreSpecific(NativeMethodReference method, NativeMethodReference other) {
+    private boolean isMoreSpecific(JavaInvocable method, JavaInvocable other) {
         // Inferring T = string for f(T) must not make it beat f(CharSequence).
         // Compare declarations after receiver substitution, then the inferred types.
         if (method.beforeInference() != method || other.beforeInference() != other) {

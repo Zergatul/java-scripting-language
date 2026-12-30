@@ -317,6 +317,8 @@ public class HoverTests extends ComparatorTest {
 
     @Test
     public void importedTypeTest() {
+        assertHover("import java.util.*; let names: List<string> = new <cursor>ArrayList<>();", 9,
+                List.of("java.util.ArrayList<string>"));
         assertHover("import java.util.*; let list: <cursor>List<string>;", 4, List.of("java.util.List<string>"));
         assertHover("import java.util.Collections; Collections::<cursor>emptyList<string>();", 9,
                 List.of("java.util.Collections.emptyList(): java.util.List<string>"));

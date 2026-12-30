@@ -4,7 +4,10 @@ import com.zergatul.scripting.InterfaceHelper;
 import com.zergatul.scripting.type.TypeSignature.*;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
+import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.*;
 import java.util.function.BiFunction;
@@ -15,11 +18,11 @@ final class JavaMethodInference {
 
     private enum Relation { LOWER, EXACT, UPPER }
 
-    private final Method method;
+    private final Set<TypeVariable<?>> variables;
     private final Map<TypeVariable<?>, Constraints> constraints = new LinkedHashMap<>();
 
-    private JavaMethodInference(Method method) {
-        this.method = method;
+    private JavaMethodInference(TypeVariable<?>[] variables) {
+        this.variables = Set.of(variables);
     }
 
     record Result(Map<TypeVariable<?>, TypeSignature> bindings, @Nullable TypeSignature openResult) {}
@@ -28,8 +31,18 @@ final class JavaMethodInference {
             Method method, JavaTypeContext owner, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
     ) {
-        JavaMethodInference inference = new JavaMethodInference(method);
-        var parameters = method.getGenericParameterTypes();
+        return infer(method, method.getTypeParameters(), owner, owner.signature(method.getGenericReturnType()),
+                arguments, deferred, expected, lambdaReturns);
+    }
+
+    static Result infer(
+            Executable executable, TypeVariable<?>[] variables, JavaTypeContext owner, TypeSignature outputType,
+            List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+    ) {
+        JavaMethodInference inference = new JavaMethodInference(variables);
+        Type[] parameters = executable instanceof Method ? executable.getGenericParameterTypes() :
+                Arrays.stream(executable.getParameters()).map(p -> p.getParameterizedType()).toArray(Type[]::new);
         List<LambdaTarget> pending = new ArrayList<>();
         for (int i = 0; i < parameters.length; i++) {
             SType actual = arguments.get(i);
@@ -42,6 +55,12 @@ final class JavaMethodInference {
                 inference.collect(TypeSignature.fromJava(parameters[i]),
                         actual instanceof SValueType value ? value.getBoxed() : actual, Relation.LOWER, deferred.get(i));
             }
+        }
+        // For diamond creation the destination fixes invariant class slots
+        // before the constructor arguments are converted. For example, a
+        // List<Object> can be initialized from a Collection<String>.
+        if (executable instanceof Constructor<?> && expected != null && !expected.isSyntheticType() && expected != SVoidType.instance) {
+            inference.collectResult(outputType, signature(expected.getInputType()), Relation.UPPER, true);
         }
         // A supplier can determine the input of another callback, even when
         // the consumer occurs first. Never guess parameter types from a body.
@@ -62,7 +81,7 @@ final class JavaMethodInference {
                 if (output.isClosed()) {
                     continue;
                 }
-                var context = owner.forMethod(method, bindings);
+                var context = owner.withArguments(variables, bindings);
                 var type = context.resolve(parameters[target.index]);
                 if (type.getCallableType() instanceof SFunctionalInterface function) {
                     for (SType result : lambdaReturns.apply(target.index, function)) {
@@ -76,9 +95,9 @@ final class JavaMethodInference {
             if (pending.size() == before) {
                 // Prefer evidence from the call. A target can fill remaining
                 // variables and thereby unlock another round of lambda inputs.
-                TypeSignature result = owner.signature(method.getGenericReturnType()).substitute(bindings);
+                TypeSignature result = outputType.substitute(bindings);
                 if (!result.isClosed() && expected != null && !expected.isSyntheticType() && expected != SVoidType.instance) {
-                    inference.collectResult(result, TypeSignature.asArgument(signature(expected.getInputType())), Relation.UPPER);
+                    inference.collectResult(result, TypeSignature.asArgument(signature(expected.getInputType())), Relation.UPPER, false);
                     expected = null;
                 } else if (useFallback) {
                     // An open nested call is weak evidence. Prefer concrete
@@ -137,23 +156,28 @@ final class JavaMethodInference {
     // Results flow in the opposite direction from arguments. For example,
     // match ArrayList<T> against Collection<string> by projecting the return
     // declaration to Collection<T> while its method variables are still open.
-    private void collectResult(TypeSignature result, TypeSignature target, Relation relation) {
+    private void collectResult(TypeSignature result, TypeSignature target, Relation relation, boolean exactOnly) {
         if (result.isClosed()) {
             return;
         }
         if (target instanceof Wildcard wildcard) {
+            // A wildcard bounds the solution but must not preempt evidence
+            // from a constructor callback or an open nested argument.
+            if (exactOnly) {
+                return;
+            }
             if (wildcard.lowerBound() != null) {
-                collectResult(result, wildcard.lowerBound(), Relation.LOWER);
+                collectResult(result, wildcard.lowerBound(), Relation.LOWER, exactOnly);
             } else if (!wildcard.isUnbounded()) {
-                collectResult(result, wildcard.upperBound(), Relation.UPPER);
+                collectResult(result, wildcard.upperBound(), Relation.UPPER, exactOnly);
             }
             return;
         }
         if (result instanceof Wildcard wildcard) {
             if (relation == Relation.UPPER) {
-                collectResult(wildcard.upperBound(), target, relation);
+                collectResult(wildcard.upperBound(), target, relation, exactOnly);
             } else if (relation == Relation.LOWER && wildcard.lowerBound() != null) {
-                collectResult(wildcard.lowerBound(), target, relation);
+                collectResult(wildcard.lowerBound(), target, relation, exactOnly);
             }
             return;
         }
@@ -163,7 +187,7 @@ final class JavaMethodInference {
             collect(result, target.toType(), relation);
             return;
         }
-        if (result instanceof Variable variable && variable.parameter().getGenericDeclaration().equals(method)) {
+        if (result instanceof Variable variable && variables.contains(variable.parameter())) {
             SType type = target.toType();
             if (relation == Relation.UPPER && JavaTypeContext.project(variable).isInstanceOf(type)) {
                 return;
@@ -171,7 +195,7 @@ final class JavaMethodInference {
             collect(variable, type, relation);
         } else if (result instanceof Array array && target instanceof Array expected &&
                 !(expected.component() instanceof Concrete c && c.type() instanceof SValueType)) {
-            collectResult(array.component(), expected.component(), relation);
+            collectResult(array.component(), expected.component(), relation, exactOnly);
         } else if (result instanceof Parameterized type && target instanceof Parameterized expected) {
             Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>(type.bindings());
             if (type.rawType() != expected.rawType() && (relation != Relation.UPPER ||
@@ -182,7 +206,7 @@ final class JavaMethodInference {
             expected.bindings().forEach((parameter, argument) -> {
                 TypeSignature formal = bindings.get(parameter);
                 if (formal != null) {
-                    collectResult(formal, argument, Relation.EXACT);
+                    collectResult(formal, argument, Relation.EXACT, exactOnly);
                 }
             });
         }
@@ -232,7 +256,7 @@ final class JavaMethodInference {
         switch (formal) {
             case Variable variable -> {
                 var parameter = variable.parameter();
-                if (parameter.getGenericDeclaration().equals(method)) {
+                if (variables.contains(parameter)) {
                     constraints.computeIfAbsent(parameter, p -> new Constraints()).add(actual, relation);
                 }
             }

@@ -20,7 +20,7 @@ import java.util.function.BiFunction;
 
 import static org.objectweb.asm.Opcodes.*;
 
-public class NativeMethodReference extends MethodReference {
+public class NativeMethodReference extends MethodReference implements JavaInvocable {
 
     private final Method method;
     private final @Nullable SType owner;
@@ -64,8 +64,6 @@ public class NativeMethodReference extends MethodReference {
         return inferredFrom == null ? this : inferredFrom;
     }
 
-    public record BoundViolation(int index, String parameter, SType argument, SType bound) {}
-
     public record Specialization(NativeMethodReference method, @Nullable BoundViolation violation) {}
 
     public Specialization specialize(List<SType> arguments) {
@@ -107,25 +105,10 @@ public class NativeMethodReference extends MethodReference {
         if (bindings.isEmpty()) {
             return new Specialization(this, null);
         }
-        var candidate = new NativeMethodReference(this, types.forMethod(method, bindings), inferred, openResult);
-        return new Specialization(candidate, candidate.checkTypeArguments());
-    }
-
-    private @Nullable BoundViolation checkTypeArguments() {
         var parameters = method.getTypeParameters();
-        for (int i = 0; i < parameters.length; i++) {
-            SType argument = types.argument(parameters[i]);
-            for (var constraint : parameters[i].getBounds()) {
-                if (constraint == Object.class) {
-                    continue;
-                }
-                SType bound = types.resolve(constraint);
-                if (!argument.isInstanceOf(bound)) {
-                    return new BoundViolation(i, parameters[i].getName(), argument, bound);
-                }
-            }
-        }
-        return null;
+        var context = types.withArguments(parameters, bindings);
+        var candidate = new NativeMethodReference(this, context, inferred, openResult);
+        return new Specialization(candidate, context.checkTypeArguments(parameters));
     }
 
     public boolean requiresBridge() {

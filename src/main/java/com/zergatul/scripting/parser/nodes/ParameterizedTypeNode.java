@@ -23,6 +23,10 @@ public class ParameterizedTypeNode extends TypeNode {
         this.close = close;
     }
 
+    public boolean isDiamond() {
+        return arguments.size() == 0;
+    }
+
     @Override
     public void accept(ParserTreeVisitor visitor) {
         visitor.explicitVisit(this);

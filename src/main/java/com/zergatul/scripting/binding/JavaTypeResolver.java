@@ -81,25 +81,36 @@ class JavaTypeResolver {
         return bound;
     }
 
+    @Nullable Class<?> genericClass(BoundTypeNode base) {
+        if (base.type == SUnknown.instance) {
+            return null;
+        }
+        SType host = base.type instanceof SCustomType custom ? custom.javaType() : base.type;
+        if (!(host instanceof SClassType raw) || raw.getSignature() != null || raw.getJavaClass().getTypeParameters().length == 0) {
+            diagnostics.add(new DiagnosticMessage(BinderErrors.NotGenericType, base, base.type));
+            return null;
+        }
+        Class<?> clazz = raw.getJavaClass();
+        if (TypeSignature.Parameterized.requiresOwner(clazz)) {
+            diagnostics.add(new DiagnosticMessage(BinderErrors.GenericOwnerRequired, base, base.type));
+            return null;
+        }
+        return clazz;
+    }
+
     SType parameterize(ParameterizedTypeNode node, BoundTypeNode base, List<BoundTypeNode> arguments) {
         if (base.type == SUnknown.instance || node.close.isMissing() ||
                 arguments.stream().anyMatch(argument -> elementType(argument.type) == SUnknown.instance)) {
             return SUnknown.instance;
         }
 
-        SType host = base.type instanceof SCustomType custom ? custom.javaType() : base.type;
-        if (!(host instanceof SClassType raw) || raw.getSignature() != null || raw.getJavaClass().getTypeParameters().length == 0) {
-            diagnostics.add(new DiagnosticMessage(BinderErrors.NotGenericType, base, base.type));
+        Class<?> clazz = genericClass(base);
+        if (clazz == null) {
             return SUnknown.instance;
         }
-        Class<?> clazz = raw.getJavaClass();
         var parameters = clazz.getTypeParameters();
         if (parameters.length != arguments.size()) {
             diagnostics.add(new DiagnosticMessage(BinderErrors.GenericArityMismatch, node, base.type, parameters.length, arguments.size()));
-            return SUnknown.instance;
-        }
-        if (TypeSignature.Parameterized.requiresOwner(clazz)) {
-            diagnostics.add(new DiagnosticMessage(BinderErrors.GenericOwnerRequired, base, base.type));
             return SUnknown.instance;
         }
 
@@ -128,7 +139,7 @@ class JavaTypeResolver {
         }
 
         List<MethodReference> candidates = new ArrayList<>();
-        NativeMethodReference.BoundViolation violation = null;
+        JavaInvocable.BoundViolation violation = null;
         for (MethodReference method : methods) {
             if (method.getParameters().size() != argumentCount) {
                 continue;
@@ -157,7 +168,7 @@ class JavaTypeResolver {
         }
 
         boolean generic = false;
-        NativeMethodReference.BoundViolation violation = null;
+        JavaInvocable.BoundViolation violation = null;
         List<MethodReference> candidates = new ArrayList<>();
         for (MethodReference method : methods) {
             if (!(method instanceof NativeMethodReference java)) {

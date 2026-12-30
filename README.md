@@ -728,6 +728,23 @@ if (score != null) {
 }
 ```
 
+Use `<>` after a Java class name in a `new` expression to infer its type arguments.
+The compiler uses the target type and the constructor arguments.
+
+```ts
+import java.util.*;
+
+let names: List<string> = new ArrayList<>();
+names.add("Ada");
+let copy = new ArrayList<>(names); // ArrayList<string>
+let mixed = new ArrayList<>();     // ArrayList<Java::java.lang.Object>
+let raw = new ArrayList();         // raw ArrayList
+```
+
+An unconstrained type parameter defaults to its first declared bound, usually `Java::java.lang.Object`.
+If no single default satisfies all bounds, the compiler keeps the parameter unknown and enforces its bounds.
+Omitting the angle brackets keeps the raw type.
+
 An async script function returning `int` produces a value assignable to `CompletableFuture<int>`.
 An async function returning `void` uses `CompletableFuture<Java::java.lang.Void>`.
 
@@ -787,9 +804,12 @@ A declared variable type, assignment destination, return type or array element t
 can supply missing type arguments. For example,
 `let names: Collection<string> = Collections::emptyList();` infers `string`
 through the returned `List<T>`. The target also applies inside parentheses and to
-both branches of a conditional. Types inferred from arguments take precedence.
+both branches of a conditional. For generic methods, types inferred from arguments
+take precedence. For diamond construction, an invariant target fixes the corresponding
+class type arguments. For example, a new list targeted as `List<Java::java.lang.Object>`
+can copy a collection of strings and then accept other objects.
 
-A parameter type can also supply the target for a nested Java method call.
+A parameter type can also supply the target for a nested Java method call or diamond construction.
 This works for constructors, script functions and Java methods. Other arguments
 can help determine the parameter type of a generic method.
 
@@ -1017,7 +1037,7 @@ value ??= throw new RuntimeException();
 ```
 
 ### Limitations
-- Supply all class type arguments or use the raw type. Diamond syntax and wildcard syntax are pending.
+- Diamond inference applies only to constructor calls. Wildcard syntax is pending.
 - Raw collections can be passed to `List<?>` and similar unbounded Java parameters. Converting a raw collection to a specific element type requires an explicit `#cast`. This checks only the raw Java class at runtime. An incompatible element can fail when read.
 - Java erases type arguments. Use raw types for `is` and `as`. You can declare `List<int>[]` but cannot create it with `new` or overload methods solely by type arguments.
 - Script overrides that require a JVM bridge method produce diagnostic `B101`.

@@ -1303,7 +1303,7 @@ public class Parser {
             return new InvalidExpressionNode(List.of(keyword));
         }
 
-        TypeNode typeNode = parseTypeNode();
+        TypeNode typeNode = parseTypeNode(TypeContext.CREATION);
 
         if (current.is(TokenType.LEFT_SQUARE_BRACKET)) {
             return parseArrayCreationExpression(keyword, typeNode);
@@ -1640,7 +1640,7 @@ public class Parser {
         }
     }
 
-    private enum TypeContext { NORMAL, CAST, PATTERN }
+    private enum TypeContext { NORMAL, CREATION, CAST, PATTERN }
 
     private TypeNode parseTypeNode() {
         return parseTypeNode(TypeContext.NORMAL);
@@ -1671,12 +1671,17 @@ public class Parser {
             }
         };
 
-        if (current.is(TokenType.LESS) && (type instanceof CustomTypeNode || type instanceof JavaTypeNode ||
-                context == TypeContext.NORMAL && type instanceof PredefinedTypeNode)) {
+        boolean ordinary = context == TypeContext.NORMAL || context == TypeContext.CREATION;
+        if (context == TypeContext.CREATION && current.is(TokenType.LESS) && peek(1).is(TokenType.GREATER) &&
+                peek(2).is(TokenType.LEFT_PARENTHESES)) {
+            // Only an object creation can omit all type arguments.
+            type = new ParameterizedTypeNode(type, advance(), SeparatedList.of(), advance());
+        } else if (current.is(TokenType.LESS) && (type instanceof CustomTypeNode || type instanceof JavaTypeNode ||
+                ordinary && type instanceof PredefinedTypeNode)) {
             // After 'as' and 'is', a less-than operator may start the next expression.
             // Even a complete argument list may span two comparisons: f(n as I < x, y > z).
-            LookAhead ahead = context == TypeContext.NORMAL ? null : new LookAhead();
-            TypeArgumentListNode arguments = parseTypeArguments(context == TypeContext.NORMAL);
+            LookAhead ahead = ordinary ? null : new LookAhead();
+            TypeArgumentListNode arguments = parseTypeArguments(ordinary);
             if (ahead != null && (diagnostics.size() != ahead.diagnosticCount || !canFollowTypeArguments(context))) {
                 ahead.rollback();
             } else {

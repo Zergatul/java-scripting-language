@@ -35,7 +35,7 @@ final class JavaTypeContext {
         }
     }
 
-    private JavaTypeContext(JavaTypeContext owner, Method method, Map<TypeVariable<?>, TypeSignature> arguments) {
+    private JavaTypeContext(JavaTypeContext owner, TypeVariable<?>[] parameters, Map<TypeVariable<?>, TypeSignature> arguments) {
         // Method variables are keyed by declaration, even when they shadow a
         // class variable with the same name. Preserve the receiver's captures.
         signature = owner.signature;
@@ -43,9 +43,8 @@ final class JavaTypeContext {
         bindings = new HashMap<>(owner.bindings);
         bindings.putAll(arguments);
 
-        // A partially inferred method must use the same fallback in parameters
+        // A partially inferred call must use the same fallback in parameters
         // and results. A raw List<V> must not escape as a typed Map<K, List<V>>.
-        var parameters = method.getTypeParameters();
         if (arguments.size() < parameters.length) {
             completeBounds(parameters);
         }
@@ -58,9 +57,19 @@ final class JavaTypeContext {
             previous = bindings.size();
             for (var parameter : parameters) {
                 if (!bindings.containsKey(parameter)) {
-                    TypeSignature bound = TypeSignature.fromJava(parameter.getBounds()[0]).substitute(bindings);
-                    if (bound.isClosed()) {
-                        bindings.put(parameter, bound);
+                    Type[] bounds = parameter.getBounds();
+                    TypeSignature first = signature(bounds[0]);
+                    if (first.isClosed()) {
+                        // Substitute the tentative default into recursive bounds as
+                        // well. If it can't satisfy the intersection, capture it below.
+                        bindings.put(parameter, first);
+                        for (int i = 1; i < bounds.length; i++) {
+                            TypeSignature other = signature(bounds[i]);
+                            if (!other.isClosed() || !first.toType().isInstanceOf(project(other))) {
+                                bindings.remove(parameter);
+                                break;
+                            }
+                        }
                     }
                 }
             }
@@ -74,8 +83,24 @@ final class JavaTypeContext {
         }
     }
 
-    JavaTypeContext forMethod(Method method, Map<TypeVariable<?>, TypeSignature> arguments) {
-        return new JavaTypeContext(this, method, arguments);
+    JavaTypeContext withArguments(TypeVariable<?>[] parameters, Map<TypeVariable<?>, TypeSignature> arguments) {
+        return new JavaTypeContext(this, parameters, arguments);
+    }
+
+    JavaInvocable.@Nullable BoundViolation checkTypeArguments(TypeVariable<?>[] parameters) {
+        for (int i = 0; i < parameters.length; i++) {
+            SType argument = argument(parameters[i]);
+            for (var constraint : parameters[i].getBounds()) {
+                if (constraint == Object.class) {
+                    continue;
+                }
+                SType bound = resolve(constraint);
+                if (!argument.isInstanceOf(bound)) {
+                    return new JavaInvocable.BoundViolation(i, parameters[i].getName(), argument, bound);
+                }
+            }
+        }
+        return null;
     }
 
     static JavaTypeContext of(Parameterized signature) {
@@ -186,7 +211,11 @@ final class JavaTypeContext {
     }
 
     TypeSignature signature(Type type) {
-        return TypeSignature.fromJava(type).substitute(bindings);
+        return substitute(TypeSignature.fromJava(type));
+    }
+
+    TypeSignature substitute(TypeSignature signature) {
+        return signature.substitute(bindings);
     }
 
     SType resolve(Type type) {
