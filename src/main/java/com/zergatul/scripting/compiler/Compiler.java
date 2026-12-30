@@ -306,16 +306,16 @@ public class Compiler {
             context.setStackIndex((LocalVariable) parameter.getName().getSymbolOrThrow());
         }
 
-        // call other constructor
+        // A base(...) or this(...) argument can capture a constructor parameter.
+        if (!constructor.lifted.isEmpty()) {
+            compileClosureClass(constructorVisitor, context, constructor.lifted);
+        }
+
         constructorVisitor.visitVarInsn(ALOAD, 0);
         for (BoundExpressionNode expression : constructor.initializer.arguments.arguments) {
             compileExpression(constructorVisitor, context, expression);
         }
         constructor.initializer.constructor.compileInvoke(constructorVisitor);
-
-        if (!constructor.lifted.isEmpty()) {
-            compileClosureClass(constructorVisitor, context, constructor.lifted);
-        }
 
         compileStatement(constructorVisitor, context, constructor.body);
 

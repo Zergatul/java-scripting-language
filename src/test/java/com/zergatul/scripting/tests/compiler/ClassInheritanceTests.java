@@ -1391,6 +1391,19 @@ public class ClassInheritanceTests extends ComparatorTest {
     }
 
     @Test
+    public void constructorInitializerCaptureTest() {
+        compile(ApiRoot.class, """
+                class Example {
+                    read: () => int;
+                    constructor(get: () => int) { read = get; }
+                    constructor(value: int) : this(() => value) { value++; }
+                }
+                intStorage.add(new Example(41).read());
+                """).run();
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void constructorInitializerThisInvalidArgumentsTest() {
         String code = """
                 class ClassA {
