@@ -1578,7 +1578,7 @@ public class Binder {
                     functionNode,
                     result.invocable.getFunctionType().getReturnType(),
                     result.argumentsListNode,
-                    context.releaseRefVariables(),
+                    result.argumentsListNode.getRefVariables(),
                     invocation.getRange());
         }
 
@@ -1594,7 +1594,7 @@ public class Binder {
                     methodNode,
                     typeArguments,
                     result.argumentsListNode,
-                    context.releaseRefVariables(),
+                    result.argumentsListNode.getRefVariables(),
                     new BoundCallTarget(
                             result.invocable,
                             BoundCallTarget.DispatchKind.NORMAL,
@@ -1705,7 +1705,7 @@ public class Binder {
                         BoundCallTarget.AccessStrategy.DIRECT),
                 typeArguments,
                 result.argumentsListNode,
-                context.releaseRefVariables(),
+                result.argumentsListNode.getRefVariables(),
                 invocation.getRange());
     }
 
@@ -2506,8 +2506,7 @@ public class Binder {
                 addDiagnostic(BinderErrors.RefTypeNotSupported, expression, boundExpressionNode.type);
                 return createInvalidRefArgumentExpression(expression, name);
             }
-            Variable variable = name.symbolRef.asVariable();
-            LocalVariable holder = context.createRefVariable(variable);
+            LocalVariable holder = context.addLocalVariable(null, type, null).asLocalVariable();
             return new BoundRefArgumentExpressionNode(expression, name, holder, type);
         }
     }

@@ -34,7 +34,6 @@ public class CompilerContext {
     private final boolean isAsync;
     private final @Nullable Frame frame;
     private String className;
-    private final List<RefHolder> refVariables = new ArrayList<>();
     private String thisFieldName;
     private final List<LiftedVariable> lifted;
     private final List<CapturedVariable> captured;
@@ -186,19 +185,6 @@ public class CompilerContext {
 
     public boolean isGenericFunction() {
         return isGenericFunction;
-    }
-
-    public LocalVariable createRefVariable(Variable variable) {
-        SymbolRef symbolRef = addLocalVariable(null, variable.getType().getReferenceType(), null);
-        LocalVariable holder = symbolRef.asLocalVariable();
-        refVariables.add(new RefHolder(holder, variable));
-        return holder;
-    }
-
-    public List<RefHolder> releaseRefVariables() {
-        List<RefHolder> variables = List.of(refVariables.toArray(RefHolder[]::new));
-        refVariables.clear();
-        return variables;
     }
 
     public void setStartLabel(Label label) {

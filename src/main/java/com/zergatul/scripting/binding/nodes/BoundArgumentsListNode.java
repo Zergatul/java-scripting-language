@@ -2,6 +2,7 @@ package com.zergatul.scripting.binding.nodes;
 
 import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderTreeVisitor;
+import com.zergatul.scripting.compiler.RefHolder;
 import com.zergatul.scripting.parser.SyntaxFactory;
 import com.zergatul.scripting.parser.nodes.ArgumentsListNode;
 
@@ -28,6 +29,15 @@ public class BoundArgumentsListNode extends BoundNode {
         super(BoundNodeType.ARGUMENTS_LIST, range);
         this.syntaxNode = node;
         this.arguments = arguments;
+    }
+
+    // Nested invocations write back only their own direct ref arguments.
+    public List<RefHolder> getRefVariables() {
+        return arguments.stream()
+                .filter(BoundRefArgumentExpressionNode.class::isInstance)
+                .map(BoundRefArgumentExpressionNode.class::cast)
+                .map(ref -> new RefHolder(ref.holder, ref.name.symbolRef))
+                .toList();
     }
 
     @Override
