@@ -34,6 +34,9 @@ public class HoverProvider<T> {
 
         BoundNode node = chain.getFirst();
         TextRange range = node.getRange();
+        if (chain.size() > 1 && chain.get(1) instanceof BoundParameterizedTypeNode type && type.base == node) {
+            return response(factory.getTypeHover(type.type), range);
+        }
         return switch (node.getNodeType()) {
             case BOOLEAN_LITERAL -> response(factory.getTypeHover(SBoolean.instance), range);
             case INTEGER_LITERAL -> response(factory.getTypeHover(SInt.instance), range);

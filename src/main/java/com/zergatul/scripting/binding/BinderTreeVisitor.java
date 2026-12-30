@@ -24,6 +24,11 @@ public abstract class BinderTreeVisitor {
         node.acceptChildren(this);
     }
 
+    public void explicitVisit(BoundParameterizedTypeNode node) {
+        visit(node);
+        node.acceptChildren(this);
+    }
+
     public void explicitVisit(BoundParenthesizedTypeNode node) {
         visit(node);
         node.acceptChildren(this);
@@ -508,6 +513,7 @@ public abstract class BinderTreeVisitor {
     public void visit(BoundArgumentsListNode node) {}
     public void visit(BoundArrayCreationExpressionNode node) {}
     public void visit(BoundArrayInitializerExpressionNode node) {}
+    public void visit(BoundParameterizedTypeNode node) {}
     public void visit(BoundParenthesizedTypeNode node) {}
     public void visit(BoundFunctionTypeNode node) {}
     public void visit(BoundArrayTypeNode node) {}

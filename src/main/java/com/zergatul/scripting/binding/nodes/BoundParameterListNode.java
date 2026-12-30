@@ -21,6 +21,18 @@ public class BoundParameterListNode extends BoundNode {
         this.parameters = parameters;
     }
 
+    public boolean hasSameErasedParameters(List<BoundParameterNode> other) {
+        if (parameters.size() != other.size()) {
+            return false;
+        }
+        for (int i = 0; i < parameters.size(); i++) {
+            if (!parameters.get(i).getType().hasSameErasure(other.get(i).getType())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @Override
     public void accept(BinderTreeVisitor visitor) {
         visitor.explicitVisit(this);

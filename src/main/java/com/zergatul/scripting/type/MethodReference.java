@@ -73,6 +73,19 @@ public abstract class MethodReference extends MemberReference implements Invocab
         return true;
     }
 
+    public boolean hasSameErasedParameters(List<SType> parameters) {
+        List<SType> expected = getParameterTypes();
+        if (expected.size() != parameters.size()) {
+            return false;
+        }
+        for (int i = 0; i < expected.size(); i++) {
+            if (!expected.get(i).hasSameErasure(parameters.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public boolean matchesOverrideParameters(List<SType> parameters) {
         List<SType> expected = getParameterTypes();
         if (expected.size() != parameters.size()) {

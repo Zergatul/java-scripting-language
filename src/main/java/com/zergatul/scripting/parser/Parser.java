@@ -1126,7 +1126,7 @@ public class Parser {
                 PatternNode patternNode = parsePatternNode();
                 left = new IsExpressionNode(left, binaryToken, patternNode);
             } else if (binaryToken.is(TokenType.AS)) {
-                TypeNode typeNode = parseTypeNode();
+                TypeNode typeNode = parseTypeNode(TypeContext.CAST);
                 left = new TypeCastExpressionNode(left, binaryToken, typeNode);
             } else if (isPossibleExpression()) {
                 int rightSidePrecedence = binary.isRightAssociative() ? newPrecedence - 1 : newPrecedence;
@@ -1295,6 +1295,9 @@ public class Parser {
         } else if (current.is(TokenType.LEFT_PARENTHESES)) {
             return parseObjectCreationExpression(keyword, typeNode);
         } else {
+            if (typeNode instanceof ParameterizedTypeNode type && type.close.isMissing()) {
+                return new ObjectCreationExpressionNode(keyword, typeNode, parseArgumentsList());
+            }
             addDiagnostic(ParserErrors.InvalidNewExpression, current);
             return new InvalidExpressionNode(List.of(keyword, typeNode));
         }
@@ -1547,7 +1550,7 @@ public class Parser {
         }
 
         if (isTypePatternStart()) {
-            TypeNode typeNode = parseTypeNode();
+            TypeNode typeNode = parseTypeNode(TypeContext.PATTERN);
             if (current.is(TokenType.IDENTIFIER)) {
                 // <type> <identifier>
                 ValueToken identifier = (ValueToken) advance();
@@ -1620,7 +1623,13 @@ public class Parser {
         }
     }
 
+    private enum TypeContext { NORMAL, CAST, PATTERN }
+
     private TypeNode parseTypeNode() {
+        return parseTypeNode(TypeContext.NORMAL);
+    }
+
+    private TypeNode parseTypeNode(TypeContext context) {
         TypeNode type = switch (current.getTokenType()) {
             case BOOLEAN -> new PredefinedTypeNode(advance(), PredefinedType.BOOLEAN);
             case INT8 -> new PredefinedTypeNode(advance(), PredefinedType.INT8);
@@ -1637,13 +1646,26 @@ public class Parser {
                 addDiagnostic(ParserErrors.TypeExpected, current, current.getRawValue(code));
                 // Keep delimiters and the next declaration available to the enclosing parser.
                 yield switch (current.getTokenType()) {
-                    case RIGHT_PARENTHESES, COMMA, SEMICOLON, END_OF_FILE, EQUAL, IN,
+                    case RIGHT_PARENTHESES, GREATER, GREATER_EQUAL, COMMA, SEMICOLON, END_OF_FILE, EQUAL, IN,
                          LEFT_CURLY_BRACKET, RIGHT_CURLY_BRACKET, IMPORT, FUNCTION, STATIC, CLASS, EXTENSION ->
                             new InvalidTypeNode(createMissingIdentifierBeforeCurrent());
                     default -> new InvalidTypeNode(advance());
                 };
             }
         };
+
+        if (current.is(TokenType.LESS) && (type instanceof CustomTypeNode || type instanceof JavaTypeNode ||
+                context == TypeContext.NORMAL && type instanceof PredefinedTypeNode)) {
+            // After 'as' and 'is', a less-than operator may start the next expression.
+            // Even a complete argument list may span two comparisons: f(n as I < x, y > z).
+            LookAhead ahead = context == TypeContext.NORMAL ? null : new LookAhead();
+            ParameterizedTypeNode parameterized = parseParameterizedType(type, context);
+            if (ahead != null && (diagnostics.size() != ahead.diagnosticCount || !canFollowTypeArguments(context))) {
+                ahead.rollback();
+            } else {
+                type = parameterized;
+            }
+        }
 
         // A parameter list followed by an arrow already consumed the entire result type.
         if (type instanceof FunctionTypeNode) {
@@ -1663,6 +1685,45 @@ public class Parser {
             return new FunctionTypeNode(null, parameters, null, advance(), parseTypeOrVoidNode());
         }
         return type;
+    }
+
+    private boolean canFollowTypeArguments(TypeContext context) {
+        if (context == TypeContext.PATTERN && current.is(TokenType.IDENTIFIER)) {
+            return true;
+        }
+        if (current.is(TokenType.LEFT_SQUARE_BRACKET) && peek(1).is(TokenType.RIGHT_SQUARE_BRACKET)) {
+            return true;
+        }
+        return !isPossibleExpression();
+    }
+
+    private ParameterizedTypeNode parseParameterizedType(TypeNode base, TypeContext context) {
+        Token open = advance(TokenType.LESS);
+        SeparatedList<TypeNode> arguments = new SeparatedList<>();
+        arguments.add(parseTypeNode());
+        while (current.is(TokenType.COMMA)) {
+            arguments.add(advance());
+            arguments.add(parseTypeNode());
+        }
+
+        // In List<int>=... the lexer sees >=. Split it only when closing a
+        // type argument list, without mutating the token queue during lookahead.
+        if (context == TypeContext.NORMAL && current.is(TokenType.GREATER_EQUAL)) {
+            TextRange range = current.getRange();
+            Token close = new Token(TokenType.GREATER, current.getLeadingTrivia(), List.of(),
+                    new SingleLineTextRange(range.getLine1(), range.getColumn1(), range.getPosition(), 1));
+            Token next = peek(1);
+            if (next.is(TokenType.GREATER) && range.getPosition() + 2 == next.getRange().getPosition()) {
+                // List<int>=>string
+                current = new Token(TokenType.EQUAL_GREATER, List.of(), tokens.next().getTrailingTrivia(),
+                        TextRange.combine(range.subRange(1), next.getRange()));
+            } else {
+                current = new Token(TokenType.EQUAL, List.of(), current.getTrailingTrivia(), range.subRange(1));
+            }
+            last = close;
+            return new ParameterizedTypeNode(base, open, arguments, close);
+        }
+        return new ParameterizedTypeNode(base, open, arguments, advance(TokenType.GREATER));
     }
 
     private TypeNode parseParenthesizedOrFunctionType() {

@@ -39,6 +39,7 @@ public sealed interface TypeSignature {
         return switch (type) {
             case SArrayType array -> new Array(of(array.getElementsType()));
             case SClassType clazz when clazz.getSignature() != null -> clazz.getSignature();
+            case SCustomType custom when custom.javaType().getSignature() != null -> custom.javaType().getSignature();
             default -> new Concrete(type);
         };
     }
@@ -159,7 +160,7 @@ public sealed interface TypeSignature {
             arguments = arguments.stream().map(TypeSignature::asArgument).toList();
         }
 
-        private static boolean requiresOwner(Class<?> type) {
+        public static boolean requiresOwner(Class<?> type) {
             while (type.isMemberClass() && !Modifier.isStatic(type.getModifiers())) {
                 type = type.getDeclaringClass();
                 if (type.getTypeParameters().length > 0) {

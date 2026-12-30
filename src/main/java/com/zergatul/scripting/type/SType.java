@@ -53,6 +53,28 @@ public abstract class SType {
         return false;
     }
 
+    // Compare JVM signatures before script classes and function interfaces have been emitted.
+    public boolean hasSameErasure(SType other) {
+        if (this instanceof SArrayType left && other instanceof SArrayType right) {
+            return left.getElementsType().hasSameErasure(right.getElementsType());
+        }
+        if (this instanceof SClassType || this instanceof SCustomType) {
+            return other.hasErasure(getJavaClass());
+        }
+        if (other instanceof SClassType || other instanceof SCustomType) {
+            return hasErasure(other.getJavaClass());
+        }
+        return equals(other);
+    }
+
+    boolean hasErasure(Class<?> erased) {
+        if (this instanceof SArrayType array) {
+            return erased.isArray() && array.getElementsType().hasErasure(erased.getComponentType());
+        }
+        return !isSyntheticType() && !(this instanceof SDeclaredType || this instanceof SGenericFunction) &&
+                getJavaClass() == erased;
+    }
+
     public boolean isInstanceOf(SType other) {
         if (equals(other)) {
             return true;

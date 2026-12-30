@@ -30,7 +30,7 @@ public class SCustomType extends SReferenceType {
         this(SClassType.create(clazz));
     }
 
-    SCustomType(SClassType javaType) {
+    public SCustomType(SClassType javaType) {
         this.javaType = javaType;
         Class<?> clazz = javaType.getJavaClass();
         CustomType annotation = clazz.getAnnotation(CustomType.class);
@@ -47,7 +47,7 @@ public class SCustomType extends SReferenceType {
         this.staticProperties = new Lazy<>(this::loadStaticProperties);
     }
 
-    SClassType javaType() {
+    public SClassType javaType() {
         return javaType;
     }
 

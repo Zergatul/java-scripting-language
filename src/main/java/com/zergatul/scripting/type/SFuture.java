@@ -18,6 +18,11 @@ public class SFuture extends SReferenceType {
         this(null, underlying);
     }
 
+    public static SFuture forScript(SType result) {
+        TypeSignature argument = result == SVoidType.instance ? TypeSignature.fromJava(Void.class) : TypeSignature.of(result);
+        return new SFuture(new Parameterized(CompletableFuture.class, null, List.of(argument)), result);
+    }
+
     SFuture(@Nullable Parameterized signature, SType underlying) {
         this.signature = signature;
         this.underlying = underlying;

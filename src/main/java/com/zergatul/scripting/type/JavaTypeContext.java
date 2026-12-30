@@ -62,7 +62,8 @@ final class JavaTypeContext {
         while (component instanceof SArrayType array) {
             component = array.getElementsType();
         }
-        if (!erased.isPrimitive() && result != SVoidType.instance && !(component instanceof SDeclaredType)) {
+        if (!erased.isPrimitive() && result != SVoidType.instance &&
+                !(component instanceof SDeclaredType || component instanceof SGenericFunction)) {
             Class<?> clazz = component.getJavaClass();
             if (result.getJavaClass() != erased && (!Modifier.isPublic(clazz.getModifiers()) ||
                     clazz.getModule().isNamed() && !clazz.getModule().isExported(clazz.getPackageName()))) {

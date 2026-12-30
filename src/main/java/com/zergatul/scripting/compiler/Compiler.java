@@ -3961,7 +3961,7 @@ public class Compiler {
         if (elementsType instanceof SValueType valueType) {
             visitor.visitIntInsn(NEWARRAY, valueType.getArrayTypeInst());
         } else {
-            visitor.visitTypeInsn(ANEWARRAY, Type.getInternalName(elementsType.getJavaClass()));
+            visitor.visitTypeInsn(ANEWARRAY, elementsType.getInternalName());
         }
 
         for (int i = 0; i < expression.items.size(); i++) {

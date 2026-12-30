@@ -654,8 +654,10 @@ public class BinderTreeGenerator {
     }
 
     private BoundExpressionNode rewriteAsync(BoundAwaitExpressionNode node) {
+        // The operand can use locals declared before a previous suspension.
+        BoundExpressionNode future = rewriteExpression(node.expression);
         StateBoundary boundary = newBoundary();
-        add(new BoundGeneratorAwaitTransitionNode(node.expression, boundary, frame.getClosestCatchOrFinallyEpilogue()));
+        add(new BoundGeneratorAwaitTransitionNode(future, boundary, frame.getClosestCatchOrFinallyEpilogue()));
         currentBoundary = boundary;
 
         return new BoundGeneratorGetValueNode(node.type);

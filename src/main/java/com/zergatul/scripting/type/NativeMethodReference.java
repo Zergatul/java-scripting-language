@@ -37,7 +37,23 @@ public class NativeMethodReference extends MethodReference {
     }
 
     public boolean requiresBridge() {
-        return owner instanceof SClassType clazz && clazz.getSignature() != null && !Type.getMethodDescriptor(method).equals(getDescriptor());
+        return owner instanceof SClassType clazz && clazz.getSignature() != null &&
+                (!getReturn().hasErasure(method.getReturnType()) || !hasSameErasedParameters(getParameterTypes()));
+    }
+
+    @Override
+    public boolean hasSameErasedParameters(List<SType> parameters) {
+        // The JVM dispatches using the declaration, before substituting class arguments.
+        Class<?>[] erased = method.getParameterTypes();
+        if (erased.length != parameters.size()) {
+            return false;
+        }
+        for (int i = 0; i < erased.length; i++) {
+            if (!parameters.get(i).hasErasure(erased[i])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public Method getUnderlying() {

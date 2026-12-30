@@ -457,6 +457,19 @@ public class BasicTests extends ComparatorTest {
     }
 
     @Test
+    public void genericArgumentsTest() {
+        comparator.assertSemanticEquals(
+                List.of(
+                        new SemanticToken(SemanticTokenType.TYPE, new SingleLineTextRange(1, 10, 9, 3)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 13, 12, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 14, 13, 3)),
+                        new SemanticToken(SemanticTokenType.SEPARATOR, new SingleLineTextRange(1, 17, 16, 1)),
+                        new SemanticToken(SemanticTokenType.KEYWORD, List.of(SemanticTokenModifier.PREDEFINED_TYPE), new SingleLineTextRange(1, 19, 18, 6)),
+                        new SemanticToken(SemanticTokenType.OPERATOR, new SingleLineTextRange(1, 25, 24, 1))),
+                highlight("type M = Map<int, string>;").subList(3, 9));
+    }
+
+    @Test
     public void typeAliasTest() {
         String code = """
                 type Int = int;

@@ -108,6 +108,7 @@ public class HighlightingProvider {
             case OBJECT_INVOCATION -> process((BoundObjectInvocationExpression) node);
             case PARAMETER -> process((BoundParameterNode) node);
             case PARAMETER_LIST -> process((BoundParameterListNode) node);
+            case PARAMETERIZED_TYPE -> process((BoundParameterizedTypeNode) node);
             case PARENTHESIZED_TYPE -> process((BoundParenthesizedTypeNode) node);
             case PARENTHESIZED_EXPRESSION -> process((BoundParenthesizedExpressionNode) node);
             case PREDEFINED_TYPE -> process((BoundPredefinedTypeNode) node);
@@ -714,6 +715,13 @@ public class HighlightingProvider {
         process(node.syntaxNode.openParen);
         process(node.syntaxNode.parameters, node.parameters);
         process(node.syntaxNode.closeParen);
+    }
+
+    private void process(BoundParameterizedTypeNode node) {
+        process(node.base);
+        process(node.syntaxNode.open);
+        process(node.syntaxNode.arguments, node.arguments);
+        process(node.syntaxNode.close);
     }
 
     private void process(BoundParenthesizedTypeNode node) {

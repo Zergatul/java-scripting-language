@@ -602,6 +602,11 @@ public class CompletionContext {
                 yield TextRange.isBetween2(line, column, alias.syntaxNode.equal, alias.syntaxNode.semicolon);
             }
 
+            case PARAMETERIZED_TYPE -> {
+                BoundParameterizedTypeNode type = (BoundParameterizedTypeNode) entry.node;
+                yield TextRange.isBetween2(line, column, type.syntaxNode.open, type.syntaxNode.close);
+            }
+
             case PARENTHESIZED_TYPE -> {
                 BoundParenthesizedTypeNode group = (BoundParenthesizedTypeNode) entry.node;
                 yield TextRange.isBetween2(line, column, group.syntaxNode.openParen, group.syntaxNode.closeParen);

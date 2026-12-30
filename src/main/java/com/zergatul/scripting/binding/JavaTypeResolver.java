@@ -3,11 +3,13 @@ package com.zergatul.scripting.binding;
 import com.zergatul.scripting.DiagnosticMessage;
 import com.zergatul.scripting.binding.nodes.BoundCustomTypeNode;
 import com.zergatul.scripting.binding.nodes.BoundImportNode;
+import com.zergatul.scripting.binding.nodes.BoundTypeNode;
 import com.zergatul.scripting.compiler.CompilationParameters;
 import com.zergatul.scripting.compiler.CompilerContext;
 import com.zergatul.scripting.parser.nodes.CustomTypeNode;
 import com.zergatul.scripting.parser.nodes.ImportNode;
 import com.zergatul.scripting.parser.nodes.JavaTypeNode;
+import com.zergatul.scripting.parser.nodes.ParameterizedTypeNode;
 import com.zergatul.scripting.type.*;
 import org.jspecify.annotations.Nullable;
 
@@ -15,6 +17,9 @@ import java.util.*;
 
 class JavaTypeResolver {
 
+    private record BoundCheck(BoundTypeNode argument, SType actual, SType bound, String parameter) {}
+
+    private final List<BoundCheck> checks = new ArrayList<>();
     private final CompilerContext context;
     private final List<DiagnosticMessage> diagnostics;
     private final Map<String, Class<?>> customTypes = new HashMap<>();
@@ -56,6 +61,60 @@ class JavaTypeResolver {
             diagnostics.add(new DiagnosticMessage(BinderErrors.SymbolAlreadyDeclared, node.name, name));
         }
         return bound;
+    }
+
+    SType parameterize(ParameterizedTypeNode node, BoundTypeNode base, List<BoundTypeNode> arguments) {
+        if (base.type == SUnknown.instance || node.close.isMissing() ||
+                arguments.stream().anyMatch(argument -> elementType(argument.type) == SUnknown.instance)) {
+            return SUnknown.instance;
+        }
+
+        SType host = base.type instanceof SCustomType custom ? custom.javaType() : base.type;
+        if (!(host instanceof SClassType raw) || raw.getSignature() != null || raw.getJavaClass().getTypeParameters().length == 0) {
+            diagnostics.add(new DiagnosticMessage(BinderErrors.NotGenericType, base, base.type));
+            return SUnknown.instance;
+        }
+        Class<?> clazz = raw.getJavaClass();
+        var parameters = clazz.getTypeParameters();
+        if (parameters.length != arguments.size()) {
+            diagnostics.add(new DiagnosticMessage(BinderErrors.GenericArityMismatch, node, base.type, parameters.length, arguments.size()));
+            return SUnknown.instance;
+        }
+        if (TypeSignature.Parameterized.requiresOwner(clazz)) {
+            diagnostics.add(new DiagnosticMessage(BinderErrors.GenericOwnerRequired, base, base.type));
+            return SUnknown.instance;
+        }
+
+        var signature = new TypeSignature.Parameterized(clazz, null,
+                arguments.stream().map(argument -> TypeSignature.of(argument.type)).toList());
+        for (int i = 0; i < parameters.length; i++) {
+            for (var bound : parameters[i].getBounds()) {
+                if (bound == Object.class) {
+                    continue;
+                }
+                SType expected = TypeSignature.fromJava(bound).substitute(signature.bindings()).toType();
+                checks.add(new BoundCheck(arguments.get(i), signature.arguments().get(i).toType(), expected, parameters[i].getName()));
+            }
+        }
+        SClassType result = (SClassType) signature.toType();
+        return base.type instanceof SCustomType ? new SCustomType(result) : result;
+    }
+
+    // Aliases and base types can mention script classes before their inheritance is known.
+    void validateBounds() {
+        for (BoundCheck check : checks) {
+            if (!check.actual.isInstanceOf(check.bound)) {
+                diagnostics.add(new DiagnosticMessage(BinderErrors.InvalidTypeArgumentBound,
+                        check.argument, check.actual, check.bound, check.parameter));
+            }
+        }
+    }
+
+    static SType elementType(SType type) {
+        while (type instanceof SArrayType array) {
+            type = array.getElementsType();
+        }
+        return type;
     }
 
     SType resolve(JavaTypeNode node) {

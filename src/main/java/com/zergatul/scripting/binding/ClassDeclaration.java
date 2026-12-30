@@ -117,19 +117,7 @@ public class ClassDeclaration extends NamedDeclaration {
 
     public boolean hasConstructor(List<BoundParameterNode> parameters) {
         for (ClassConstructorDeclaration declaration : constructorNodeMap.values()) {
-            if (declaration.getParameters().parameters.size() != parameters.size()) {
-                continue;
-            }
-
-            boolean sameParameters = true;
-            for (int i = 0; i < parameters.size(); i++) {
-                if (!parameters.get(i).getType().equals(declaration.getParameters().parameters.get(i).getType())) {
-                    sameParameters = false;
-                    break;
-                }
-            }
-
-            if (sameParameters) {
+            if (declaration.getParameters().hasSameErasedParameters(parameters)) {
                 return true;
             }
         }
@@ -143,19 +131,7 @@ public class ClassDeclaration extends NamedDeclaration {
                 continue;
             }
 
-            if (declaration.getParameters().parameters.size() != parameters.size()) {
-                continue;
-            }
-
-            boolean sameParameters = true;
-            for (int i = 0; i < parameters.size(); i++) {
-                if (!parameters.get(i).getType().equals(declaration.getParameters().parameters.get(i).getType())) {
-                    sameParameters = false;
-                    break;
-                }
-            }
-
-            if (sameParameters) {
+            if (declaration.getParameters().hasSameErasedParameters(parameters)) {
                 return true;
             }
         }
@@ -189,11 +165,11 @@ public class ClassDeclaration extends NamedDeclaration {
                 continue;
             }
 
-            if (!declaration.getLeftType().equals(left)) {
+            if (!declaration.getLeftType().hasSameErasure(left)) {
                 continue;
             }
 
-            if (!declaration.getRightType().equals(right)) {
+            if (!declaration.getRightType().hasSameErasure(right)) {
                 continue;
             }
 

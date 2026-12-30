@@ -104,5 +104,15 @@ public class BinderErrors {
 
     public static final ErrorCode GenericOverrideRequiresBridge = new ErrorCode("B101", "Overriding '%s' requires a generic Java bridge method, which is not supported yet");
 
+    public static final ErrorCode NotGenericType = new ErrorCode("B102", "Type '%s' does not accept type arguments");
+    public static final ErrorCode GenericArityMismatch = new ErrorCode("B103", "Type '%s' expects %d type argument(s), got %d");
+    public static final ErrorCode InvalidTypeArgumentBound = new ErrorCode("B104", "Type argument '%s' must satisfy the bound '%s' of '%s'");
+    public static final ErrorCode GenericOwnerRequired = new ErrorCode("B105", "Type '%s' requires a parameterized enclosing class");
+    public static final ErrorCode ErasedTypeCheck = new ErrorCode("B106", "Cannot check type arguments of '%s' at runtime");
+    public static final ErrorCode GenericArrayCreation = new ErrorCode("B107", "Cannot create an array of parameterized type '%s'");
+    public static final ErrorCode DuplicateInterface = new ErrorCode("B108", "Interface '%s' already appears in the base list after erasure");
+    public static final ErrorCode ConflictingInterfaceArguments = new ErrorCode("B109", "Cannot inherit both '%s' and '%s'");
+    public static final ErrorCode InheritedMethodErasureClash = new ErrorCode("B110", "Method '%s' has the same erased parameters as an inherited method with a different signature");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

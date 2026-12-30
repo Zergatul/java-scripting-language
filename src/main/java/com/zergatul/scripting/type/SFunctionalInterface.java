@@ -114,7 +114,7 @@ public class SFunctionalInterface extends SFunction {
 
     public String getIntermediateMethodDescriptor() {
         return Type.getMethodDescriptor(
-                Type.getType(actualReturnType.getJavaClass()),
+                actualReturnType.getAsmType(),
                 Arrays.stream(getActualParameters()).map(t -> {
                     if (t instanceof SValueType valueType) {
                         return valueType.getBoxed().getDescriptor();

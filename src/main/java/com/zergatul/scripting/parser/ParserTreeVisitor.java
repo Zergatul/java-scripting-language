@@ -19,6 +19,11 @@ public abstract class ParserTreeVisitor {
         node.acceptChildren(this);
     }
 
+    public void explicitVisit(ParameterizedTypeNode node) {
+        visit(node);
+        node.acceptChildren(this);
+    }
+
     public void explicitVisit(ParenthesizedTypeNode node) {
         visit(node);
         node.acceptChildren(this);
@@ -442,6 +447,7 @@ public abstract class ParserTreeVisitor {
     public void visit(ArgumentsListNode node) {}
     public void visit(ArrayCreationExpressionNode node) {}
     public void visit(ArrayInitializerExpressionNode node) {}
+    public void visit(ParameterizedTypeNode node) {}
     public void visit(ParenthesizedTypeNode node) {}
     public void visit(FunctionTypeNode node) {}
     public void visit(FunctionTypeParameterNode node) {}

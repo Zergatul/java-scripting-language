@@ -33,15 +33,23 @@ public class SArrayType extends SReferenceType {
 
     @Override
     public boolean isAssignableFrom(SType other) {
-        // JVM array classes erase type arguments at every dimension.
-        SType element = underlying;
-        while (element instanceof SArrayType array) {
-            element = array.underlying;
-        }
-        if (element instanceof SClassType clazz && clazz.getSignature() != null) {
-            return other instanceof SArrayType array && array.underlying.isInstanceOf(underlying);
-        }
-        return super.isAssignableFrom(other);
+        // The JVM erases generic arguments and script classes may not be emitted yet.
+        return other instanceof SArrayType array && array.underlying.isInstanceOf(underlying);
+    }
+
+    @Override
+    public String getDescriptor() {
+        return "[" + underlying.getDescriptor();
+    }
+
+    @Override
+    public Type getAsmType() {
+        return Type.getType(getDescriptor());
+    }
+
+    @Override
+    public String getInternalName() {
+        return getDescriptor();
     }
 
     @Override

@@ -48,6 +48,11 @@ public class SClassType extends SReferenceType {
         return signature;
     }
 
+    public @Nullable SFuture asFuture() {
+        return signature != null && clazz == java.util.concurrent.CompletableFuture.class ?
+                (SFuture) JavaTypeContext.project(signature) : null;
+    }
+
     boolean hasProjectedCallableType() {
         return callableType != null;
     }
@@ -89,6 +94,9 @@ public class SClassType extends SReferenceType {
 
     @Override
     public boolean isAssignableFrom(SType other) {
+        if (other instanceof SArrayType) {
+            return clazz.isAssignableFrom(Object[].class);
+        }
         if (signature == null) {
             return super.isAssignableFrom(other);
         }
@@ -122,7 +130,7 @@ public class SClassType extends SReferenceType {
         for (int i = 0; i < signature.arguments().size(); i++) {
             TypeSignature expected = signature.arguments().get(i);
             TypeSignature actual = source.arguments().get(i);
-            if (expected.equals(actual)) {
+            if (sameArgument(expected, actual)) {
                 continue;
             }
             if (!(expected instanceof TypeSignature.Wildcard wildcard)) {
@@ -141,6 +149,32 @@ public class SClassType extends SReferenceType {
             }
         }
         return true;
+    }
+
+    // A Java class name and its script view (e.g. Integer and boxed int)
+    // expose different members, but represent the same invariant type argument.
+    private static boolean sameArgument(TypeSignature expected, TypeSignature actual) {
+        if (expected.equals(actual)) {
+            return true;
+        }
+        if (expected instanceof TypeSignature.Concrete a && actual instanceof TypeSignature.Concrete b) {
+            // A captured wildcard also has a JVM class, but only its upper bound is known.
+            return !(a.type() instanceof JavaTypeContext.CapturedType || b.type() instanceof JavaTypeContext.CapturedType) &&
+                    a.type().hasSameErasure(b.type());
+        }
+        if (expected instanceof TypeSignature.Array a && actual instanceof TypeSignature.Array b) {
+            return sameArgument(a.component(), b.component());
+        }
+        if (expected instanceof Parameterized a && actual instanceof Parameterized b &&
+                a.rawType() == b.rawType() && Objects.equals(a.owner(), b.owner())) {
+            for (int i = 0; i < a.arguments().size(); i++) {
+                if (!sameArgument(a.arguments().get(i), b.arguments().get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     // Each edge applies the current arguments before looking at the next declaration.

@@ -44,12 +44,14 @@ public class Binder {
     public static BinderOutput bind(ParserOutput input, CompilationParameters parameters) {
         Binder binder = new Binder(input.code(), input.diagnostics(), parameters);
         BoundCompilationUnitNode unit = binder.bindCompilationUnit(input.unit());
+        binder.javaTypes.validateBounds();
         return new BinderOutput(binder.code, unit, binder.context, binder.diagnostics);
     }
 
     public static BinderExpressionOutput bind(ParserExpressionOutput input, CompilationParameters parameters) {
         Binder binder = new Binder(input.code(), input.diagnostics(), parameters);
         BoundExpressionUnitNode unit = binder.bindExpressionUnit(input.unit());
+        binder.javaTypes.validateBounds();
         return new BinderExpressionOutput(binder.code, unit, binder.context, binder.diagnostics);
     }
 
@@ -511,7 +513,7 @@ public class Binder {
 
         pushStaticMethodScope(
                 returnType,
-                ((ExtensionUnaryOperation) unaryOperationDeclaration.getOperation()).getInternalName());
+                unaryOperationDeclaration.getOperation() instanceof ExtensionUnaryOperation operation ? operation.getInternalName() : "");
         addParametersToContext(unaryOperationDeclaration.getParameters());
 
         BoundStatementNode body;
@@ -553,7 +555,7 @@ public class Binder {
 
         pushStaticMethodScope(
                 returnType,
-                ((ExtensionBinaryOperation) binaryOperationDeclaration.getOperation()).getInternalName());
+                binaryOperationDeclaration.getOperation() instanceof ExtensionBinaryOperation operation ? operation.getInternalName() : "");
         addParametersToContext(binaryOperationDeclaration.getParameters());
 
         BoundStatementNode body;
@@ -1327,13 +1329,13 @@ public class Binder {
             }
             case TYPE_PATTERN -> {
                 TypePatternNode typePatternNode = (TypePatternNode) pattern;
-                BoundTypeNode typeNode = bindType(typePatternNode.typeNode);
+                BoundTypeNode typeNode = bindRuntimeType(typePatternNode.typeNode);
                 yield new PatternFlow(
                         new BoundTypePatternNode(typePatternNode, typeNode, typePatternNode.getRange()));
             }
             case DECLARATION_PATTERN -> {
                 DeclarationPatternNode declarationPatternNode = (DeclarationPatternNode) pattern;
-                BoundTypeNode typeNode = bindType(declarationPatternNode.typeNode);
+                BoundTypeNode typeNode = bindRuntimeType(declarationPatternNode.typeNode);
                 String name = declarationPatternNode.identifier.value;
 
                 SymbolRef symbolRef;
@@ -1370,7 +1372,7 @@ public class Binder {
 
     private BoundTypeCastExpressionNode bindTypeCastExpression(TypeCastExpressionNode test) {
         BoundExpressionNode expression = bindExpression(test.expression);
-        BoundTypeNode type = bindType(test.type);
+        BoundTypeNode type = bindRuntimeType(test.type);
         return new BoundTypeCastExpressionNode(test, expression, type);
     }
 
@@ -1844,12 +1846,14 @@ public class Binder {
 
     private BoundArrayCreationExpressionNode bindArrayCreationExpression(ArrayCreationExpressionNode expression) {
         BoundTypeNode typeNode = bindType(expression.typeNode);
+        checkArrayCreation(typeNode);
         BoundExpressionNode lengthExpression = convert(bindExpression(expression.lengthExpression), SInt.instance);
         return new BoundArrayCreationExpressionNode(expression, typeNode, lengthExpression);
     }
 
     private BoundExpressionNode bindArrayInitializerExpression(ArrayInitializerExpressionNode expression) {
         BoundTypeNode typeNode = bindType(expression.typeNode);
+        checkArrayCreation(typeNode);
         if (!(typeNode.type instanceof SArrayType type)) {
             if (typeNode.type != SUnknown.instance) {
                 addDiagnostic(BinderErrors.ArrayInitializerRequiresArrayType, expression.typeNode);
@@ -2405,7 +2409,12 @@ public class Binder {
         if (expression.type == SUnknown.instance) {
             return new BoundAwaitExpressionNode(node, expression, SUnknown.instance);
         }
-        if (expression.type instanceof SFuture future) {
+        SFuture future = switch (expression.type) {
+            case SFuture type -> type;
+            case SClassType type -> type.asFuture();
+            default -> null;
+        };
+        if (future != null) {
             return new BoundAwaitExpressionNode(node, expression, future.getUnderlying());
         } else {
             addDiagnostic(BinderErrors.CannotAwaitNonFuture, expression);
@@ -2613,6 +2622,28 @@ public class Binder {
         return new ExpressionPair(false, expression1, expression2);
     }
 
+    private BoundTypeNode bindRuntimeType(TypeNode syntax) {
+        BoundTypeNode node = bindType(syntax);
+        if (isParameterized(node.type)) {
+            addDiagnostic(BinderErrors.ErasedTypeCheck, node, node.type);
+        }
+        return node;
+    }
+
+    private void checkArrayCreation(BoundTypeNode node) {
+        if (isParameterized(node.type)) {
+            addDiagnostic(BinderErrors.GenericArrayCreation, node, node.type);
+        }
+    }
+
+    private boolean isParameterized(SType type) {
+        return switch (JavaTypeResolver.elementType(type)) {
+            case SClassType clazz -> clazz.getSignature() != null;
+            case SCustomType custom -> custom.javaType().getSignature() != null;
+            default -> false;
+        };
+    }
+
     private BoundTypeNode bindType(TypeNode type) {
         return switch (type.getNodeType()) {
             case INVALID_TYPE -> {
@@ -2660,6 +2691,13 @@ public class Binder {
                 }
                 addDiagnostic(BinderErrors.TypeNotDefined, type, custom.value);
                 yield new BoundInvalidTypeNode(custom);
+            }
+
+            case PARAMETERIZED_TYPE -> {
+                ParameterizedTypeNode node = (ParameterizedTypeNode) type;
+                BoundTypeNode base = bindType(node.base);
+                List<BoundTypeNode> arguments = node.arguments.getNodes().stream().map(this::bindType).toList();
+                yield new BoundParameterizedTypeNode(node, base, arguments, javaTypes.parameterize(node, base, arguments));
             }
 
             case ARRAY_TYPE -> {
@@ -2772,7 +2810,11 @@ public class Binder {
                 }
 
                 if (baseType.isInterface()) {
-                    classDeclaration.addInterface(baseTypeNode);
+                    if (classDeclaration.getDeclaredType().getInterfaces().stream().anyMatch(baseType::hasSameErasure)) {
+                        addDiagnostic(BinderErrors.DuplicateInterface, baseTypeNode, baseType);
+                    } else {
+                        classDeclaration.addInterface(baseTypeNode);
+                    }
                     continue;
                 }
 
@@ -2818,6 +2860,7 @@ public class Binder {
                     default -> throw new InternalException();
                 }
             }
+            validateInterfaceArguments(classNode, classDeclaration.getDeclaredType());
             validateInheritedMethods(classNode, classDeclaration);
         });
 
@@ -2976,7 +3019,7 @@ public class Binder {
 
         boolean isAsync = functionNode.modifiers.isAsync();
         BoundTypeNode returnTypeNode = bindType(functionNode.returnType);
-        SType actualReturnType = isAsync ? new SFuture(returnTypeNode.type) : returnTypeNode.type;
+        SType actualReturnType = isAsync ? SFuture.forScript(returnTypeNode.type) : returnTypeNode.type;
         BoundParameterListNode parameters = bindParameterList(functionNode.parameters);
         SStaticFunction functionType = new SStaticFunction(
                 actualReturnType,
@@ -2985,7 +3028,7 @@ public class Binder {
 
         boolean hasFunctionError = false;
         for (Function overload : groupDeclaration.getFunctionGroup().getFunctions()) {
-            if (overload.getFunctionType().signatureMatchesExactly(functionType)) {
+            if (overload.getFunctionType().hasSameErasedParameters(functionType)) {
                 hasFunctionError = true;
                 addDiagnostic(BinderErrors.FunctionAlreadyDeclared, functionNode.name);
                 break;
@@ -3034,6 +3077,36 @@ public class Binder {
 
         SymbolRef symbolRef = new ImmutableSymbolRef(new ClassPropertySymbol(fieldName, typeNode.type, TextRange.combine(classFieldNode.modifiers, classFieldNode.type)));
         classDeclaration.addField(classFieldNode, new ClassFieldDeclaration(fieldName, symbolRef, typeNode, propertyRef, hasError));
+    }
+
+    private void validateInterfaceArguments(ClassNode node, SDeclaredType type) {
+        if (type.getInterfaces().isEmpty()) {
+            return;
+        }
+
+        // Different inheritance paths must agree on the arguments of each Java interface.
+        Map<Class<?>, SType> seen = new HashMap<>();
+        Deque<SType> pending = new ArrayDeque<>();
+        // Repeating a raw interface already implemented by the base is legal.
+        // It adds no new typed view, including when a Java bridge implements it.
+        for (SType direct : type.getInterfaces()) {
+            if (!type.getBaseType().isInstanceOf(direct)) {
+                pending.add(direct);
+            }
+        }
+        for (SType base = type.getBaseType(); base != null; base = base.getBaseType()) {
+            pending.addAll(base.getInterfaces());
+        }
+        while (!pending.isEmpty()) {
+            SType current = pending.removeFirst();
+            SType previous = seen.putIfAbsent(current.getJavaClass(), current);
+            if (previous == null) {
+                pending.addAll(current.getInterfaces());
+            } else if (!previous.isInstanceOf(current) || !current.isInstanceOf(previous)) {
+                addDiagnostic(BinderErrors.ConflictingInterfaceArguments, node.name, previous, current);
+                return;
+            }
+        }
     }
 
     private void validateInheritedMethods(ClassNode classNode, ClassDeclaration classDeclaration) {
@@ -3123,7 +3196,7 @@ public class Binder {
 
         boolean isAsync = methodNode.modifiers.isAsync();
         BoundTypeNode typeNode = bindType(methodNode.type);
-        SType actualReturnType = isAsync ? new SFuture(typeNode.type) : typeNode.type;
+        SType actualReturnType = isAsync ? SFuture.forScript(typeNode.type) : typeNode.type;
         String methodName = methodNode.name.value;
         BoundParameterListNode parameters = bindParameterList(methodNode.parameters);
         SMethodFunction functionType = new SMethodFunction(actualReturnType, parameters.parameters.stream().map(pn -> new MethodParameter(pn.getName().value, pn.getType())).toArray(MethodParameter[]::new));
@@ -3144,9 +3217,19 @@ public class Binder {
                     .anyMatch(p -> p.getName().equals(methodName))) {
                 addDiagnostic(BinderErrors.BaseClassAlreadyHasMember, methodNode.name);
             }
-            List<MethodReference> overrideCandidates = getInheritedMethods(classDeclaration.getDeclaredType()).stream()
-                    .filter(m -> m.getName().equals(methodName) && m.matchesOverrideParameters(functionType.getParameterTypes()))
-                    .toList();
+            List<SType> parameterTypes = functionType.getParameterTypes();
+            List<MethodReference> overrideCandidates = new ArrayList<>();
+            for (MethodReference method : getInheritedMethods(classDeclaration.getDeclaredType())) {
+                if (!method.getName().equals(methodName)) {
+                    continue;
+                }
+                if (method.matchesOverrideParameters(parameterTypes)) {
+                    overrideCandidates.add(method);
+                } else if (method.hasSameErasedParameters(parameterTypes)) {
+                    addDiagnostic(BinderErrors.InheritedMethodErasureClash, methodNode.name, methodName);
+                    break;
+                }
+            }
             MethodReference overrideCandidateBaseMethod = overrideCandidates.stream().findFirst().orElse(null);
             if (overrideCandidateBaseMethod != null) {
                 if (!overrideCandidateBaseMethod.matchesOverrideReturn(actualReturnType)) {
@@ -3259,7 +3342,7 @@ public class Binder {
         validateVisibilityModifierNotAllowed(methodNode.modifiers);
         boolean isAsync = methodNode.modifiers.isAsync();
         BoundTypeNode typeNode = bindType(methodNode.type);
-        SType actualReturnType = isAsync ? new SFuture(typeNode.type) : typeNode.type;
+        SType actualReturnType = isAsync ? SFuture.forScript(typeNode.type) : typeNode.type;
         String methodName = methodNode.name.value;
         BoundParameterListNode parameters = bindParameterList(methodNode.parameters);
         SMethodFunction functionType = new SMethodFunction(actualReturnType, parameters.parameters.stream().map(pn -> new MethodParameter(pn.getName().value, pn.getType())).toArray(MethodParameter[]::new));

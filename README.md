@@ -626,7 +626,7 @@ Limitations:
 - access modifiers (private/public/etc.) are not supported
 - abstract classes not supported
 - static members are not supported
-- generics not supported
+- script classes cannot declare type parameters
 
 ### Extensions
 Extensions should be defined in the beginning of the script, before all script statements.
@@ -712,6 +712,29 @@ Imported classes follow the same Java access policy as fully qualified names. Fo
 For nested classes, use the binary name, as in `import java.util.Map$Entry;`, then refer to `Entry`.
 
 #### Generic Java APIs
+Use explicit type arguments with imported classes, qualified Java names and aliases.
+
+```ts
+import java.util.*;
+
+type Scores = Map<string, int>;
+let scores: Scores = new HashMap<string, int>();
+scores.put("Ada", 42);
+let groups = new Java::java.util.ArrayList<Scores>();
+groups.add(scores);
+let score = groups.get(0).get("Grace");
+if (score != null) {
+    let next: int = score + 1;
+}
+```
+
+An async script function returning `int` produces a value assignable to `CompletableFuture<int>`.
+An async function returning `void` uses `CompletableFuture<Java::java.lang.Void>`.
+
+A primitive type argument is boxed. `List<int>` stores Java `Integer` values and can contain
+`null`. The elements of `List<int[]>` are primitive arrays. Type arguments are invariant,
+so a `List<string>` cannot be assigned to a `List<Java::java.lang.Object>`.
+
 The compiler uses type arguments declared by Java APIs. For example, if `api.names()` returns
 `List<String>` and `api.scores()` returns `Map<String, Integer>`, the script can use their values directly.
 
@@ -731,7 +754,7 @@ A missing score can therefore be checked for `null`. Assigning it directly to `i
 `NullPointerException`. A raw Java collection still exposes its erased member types.
 
 #### Fully qualified names
-Use `Java::` followed by a fully qualified class name. Generic type syntax is not supported.
+Use `Java::` followed by a fully qualified class name.
 Dots belong to the Java name, so use `::` to access static members directly on a Java type.
 Named types and aliases support both `.` and `::` for static access.
 ```ts
@@ -899,8 +922,9 @@ value ??= throw new RuntimeException();
 ```
 
 ### Limitations
-- Scripts cannot yet specify type arguments. Generic method type inference and full wildcard compatibility are pending.
-- Raw collections cannot be passed to a parameter that requires specific type arguments. Obtain a typed collection from the Java API.
+- Supply all type arguments or use the raw type. Diamond syntax, explicit method type arguments, generic method inference and wildcard syntax are pending.
+- Raw collections require an explicit `#cast` to a parameterized type. This checks only the raw Java class at runtime. An incompatible element can fail when read.
+- Java erases type arguments. Use raw types for `is` and `as`. You can declare `List<int>[]` but cannot create it with `new` or overload methods solely by type arguments.
 - Script overrides that require a JVM bridge method produce diagnostic `B101`.
 
 ### Comparison Table

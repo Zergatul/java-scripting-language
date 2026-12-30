@@ -67,19 +67,7 @@ public class ExtensionDeclaration {
                 continue;
             }
 
-            if (declaration.getParameters().parameters.size() != parameters.size()) {
-                continue;
-            }
-
-            boolean sameParameters = true;
-            for (int i = 0; i < parameters.size(); i++) {
-                if (!parameters.get(i).getType().equals(declaration.getParameters().parameters.get(i).getType())) {
-                    sameParameters = false;
-                    break;
-                }
-            }
-
-            if (sameParameters) {
+            if (declaration.getParameters().hasSameErasedParameters(parameters)) {
                 return true;
             }
         }
@@ -113,11 +101,11 @@ public class ExtensionDeclaration {
                 continue;
             }
 
-            if (!declaration.getOperation().getLeft().equals(left)) {
+            if (!declaration.getOperation().getLeft().hasSameErasure(left)) {
                 continue;
             }
 
-            if (!declaration.getOperation().getRight().equals(right)) {
+            if (!declaration.getOperation().getRight().hasSameErasure(right)) {
                 continue;
             }
 
