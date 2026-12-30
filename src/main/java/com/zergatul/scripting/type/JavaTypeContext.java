@@ -52,7 +52,7 @@ final class JavaTypeContext {
     }
 
     private void completeBounds(TypeVariable<?>[] parameters) {
-        // Resolve dependent bounds (V extends K) before erasing recursive ones.
+        // Resolve dependent bounds (V extends K) before capturing recursive ones.
         int previous;
         do {
             previous = bindings.size();
@@ -65,8 +65,12 @@ final class JavaTypeContext {
                 }
             }
         } while (previous != bindings.size());
+        // A raw Comparable cannot satisfy V extends Comparable<V>. Keep an
+        // unknown V with its recursive bound. Its identity is shared by all
+        // occurrences, and callers cannot write arbitrary Comparables to it.
         for (var parameter : parameters) {
-            bindings.computeIfAbsent(parameter, p -> TypeSignature.fromJava(SType.eraseTypeVariableBound(p)));
+            bindings.computeIfAbsent(parameter, p -> TypeSignature.of(new CapturedType(
+                    p, new Wildcard(TypeSignature.of(SJavaObject.instance), null), bindings)));
         }
     }
 

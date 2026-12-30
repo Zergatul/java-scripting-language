@@ -766,15 +766,15 @@ let last = Collections::max(names).toUpper();
 let upper = names.stream().map(name => name.toUpper()).toList(); // List<string>
 let sizes = names.stream().map(name => name.length).toList(); // List<int>
 let scores = Map::of("Ada", 42); // Map<string, int>
-let empty = Java::java.util.Collections::emptyList<int>();
+let empty: List<int> = Collections::emptyList();
+let order = Collections::reverseOrder<string>();
 ```
 
 Primitive arguments follow the same boxing rules as class type arguments. Inference
 also follows arrays, nested generic types and inherited Java interfaces. For example,
 passing an `ArrayList<string>` to a method accepting `Collection<T>` supplies `string` for `T`.
 Once inferred, the parameter types must match. A raw collection may need an explicit
-`#cast` if another argument determines its element type. For a comparator factory with
-no arguments, specify the element type, as in `Collections::reverseOrder<string>()`.
+`#cast` if another argument determines its element type.
 
 Once the receiver or other arguments determine a lambda's parameter types, the compiler
 uses its expression or block returns to infer the result. In the example above, `name`
@@ -783,11 +783,23 @@ also supply the input type of another callback in the same call. When another ar
 has already fixed a type, the lambda result must convert to it. For example,
 `Objects::requireNonNullElseGet(5L, () => 0)` converts the fallback value to a boxed long.
 
-Neither `null` nor the assignment target supplies a type argument. If inference
-determines only some type arguments, the compiler uses the remaining bounds for
-both parameters and results. With no type information the method keeps its erased
-behavior. Specify a type explicitly for cases like `emptyList<int>()` or
-`map<string>(x => null)`.
+A declared variable type, assignment destination, return type or array element type
+can supply missing type arguments. For example,
+`let names: Collection<string> = Collections::emptyList();` infers `string`
+through the returned `List<T>`. The target also applies inside parentheses and to
+both branches of a conditional. Types inferred from arguments take precedence.
+For intermediate calls in a chain or calls nested inside another call's arguments,
+supply explicit type arguments when needed.
+
+For an overloaded Java call, a lambda that already returns a compatible value
+takes priority over one that needs the callback's return type for inference.
+If multiple overloads still tie after using that return type, specify the type
+inside the lambda, for example `() => Collections::emptyList<string>()`.
+
+`null` alone supplies no type information. If only some arguments are known, the
+compiler uses the remaining bounds for both parameters and results. With no type
+information the method keeps its erased behavior. For example, use
+`let empty = Collections::emptyList<int>();` to get a typed list without a declared target.
 
 When Java overloads require the same number of implicit conversions, the compiler
 prefers a more specific parameter list. This can change existing calls. For example,

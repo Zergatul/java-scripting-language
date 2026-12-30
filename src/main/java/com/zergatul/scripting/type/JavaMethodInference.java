@@ -9,7 +9,7 @@ import java.lang.reflect.TypeVariable;
 import java.util.*;
 import java.util.function.BiFunction;
 
-/** Argument constraints for one Java overload. Conversion and bound checks still
+/** Argument and result constraints for one Java overload. Conversion and bound checks still
  * run on the resulting signature before this candidate can be selected. */
 final class JavaMethodInference {
 
@@ -23,7 +23,7 @@ final class JavaMethodInference {
     }
 
     static Map<TypeVariable<?>, TypeSignature> infer(
-            Method method, JavaTypeContext owner, List<SType> arguments,
+            Method method, JavaTypeContext owner, List<SType> arguments, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
     ) {
         JavaMethodInference inference = new JavaMethodInference(method);
@@ -44,7 +44,7 @@ final class JavaMethodInference {
         // A supplier can determine the input of another callback, even when
         // the consumer occurs first. Never guess parameter types from a body.
         var bindings = inference.solve();
-        while (!pending.isEmpty()) {
+        while (true) {
             int before = pending.size();
             for (Iterator<LambdaTarget> it = pending.iterator(); it.hasNext();) {
                 LambdaTarget target = it.next();
@@ -70,7 +70,17 @@ final class JavaMethodInference {
                 }
             }
             if (pending.size() == before) {
-                break;
+                // Prefer evidence from the call. A target can fill remaining
+                // variables and thereby unlock another round of lambda inputs.
+                if (expected == null || expected.isSyntheticType() || expected == SVoidType.instance) {
+                    break;
+                }
+                TypeSignature result = owner.signature(method.getGenericReturnType()).substitute(bindings);
+                if (result.isClosed()) {
+                    break;
+                }
+                inference.collectResult(result, TypeSignature.asArgument(signature(expected.getInputType())), Relation.UPPER);
+                expected = null;
             }
             inference.solve().forEach(bindings::putIfAbsent);
         }
@@ -98,17 +108,8 @@ final class JavaMethodInference {
         Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>(type.bindings());
         bindings.replaceAll((key, value) -> value instanceof Wildcard wildcard ?
                 (wildcard.lowerBound() == null ? wildcard.upperBound() : wildcard.lowerBound()) : value);
-        while (type.rawType() != sam.getDeclaringClass()) {
-            Class<?>[] parents = type.rawType().getInterfaces();
-            int i = 0;
-            while (!sam.getDeclaringClass().isAssignableFrom(parents[i])) {
-                i++;
-            }
-            if (!(TypeSignature.fromJava(type.rawType().getGenericInterfaces()[i]).substitute(bindings) instanceof Parameterized parent)) {
-                return null;
-            }
-            type = parent;
-            bindings.putAll(parent.bindings());
+        if (!projectTo(type.rawType(), sam.getDeclaringClass(), bindings)) {
+            return null;
         }
         TypeSignature output = TypeSignature.fromJava(sam.getGenericReturnType()).substitute(bindings);
         if (output.isClosed()) {
@@ -118,6 +119,82 @@ final class JavaMethodInference {
                 .map(t -> TypeSignature.fromJava(t).substitute(bindings))
                 .toList();
         return new LambdaTarget(index, inputs, output);
+    }
+
+    // Results flow in the opposite direction from arguments. For example,
+    // match ArrayList<T> against Collection<string> by projecting the return
+    // declaration to Collection<T> while its method variables are still open.
+    private void collectResult(TypeSignature result, TypeSignature target, Relation relation) {
+        if (result.isClosed()) {
+            return;
+        }
+        if (target instanceof Wildcard wildcard) {
+            if (wildcard.lowerBound() != null) {
+                collectResult(result, wildcard.lowerBound(), Relation.LOWER);
+            } else if (!wildcard.isUnbounded()) {
+                collectResult(result, wildcard.upperBound(), Relation.UPPER);
+            }
+            return;
+        }
+        if (result instanceof Wildcard wildcard) {
+            if (relation == Relation.UPPER) {
+                collectResult(wildcard.upperBound(), target, relation);
+            } else if (relation == Relation.LOWER && wildcard.lowerBound() != null) {
+                collectResult(wildcard.lowerBound(), target, relation);
+            }
+            return;
+        }
+        // A lower wildcard bound flows towards the result just like an
+        // argument, e.g. Box<List<T>> against Box<? super ArrayList<String>>.
+        if (relation == Relation.LOWER) {
+            collect(result, target.toType(), relation);
+            return;
+        }
+        if (result instanceof Variable variable && variable.parameter().getGenericDeclaration().equals(method)) {
+            SType type = target.toType();
+            if (relation == Relation.UPPER && JavaTypeContext.project(variable).isInstanceOf(type)) {
+                return;
+            }
+            collect(variable, type, relation);
+        } else if (result instanceof Array array && target instanceof Array expected &&
+                !(expected.component() instanceof Concrete c && c.type() instanceof SValueType)) {
+            collectResult(array.component(), expected.component(), relation);
+        } else if (result instanceof Parameterized type && target instanceof Parameterized expected) {
+            Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>(type.bindings());
+            if (type.rawType() != expected.rawType() && (relation != Relation.UPPER ||
+                    !expected.rawType().isAssignableFrom(type.rawType()) ||
+                    !projectTo(type.rawType(), expected.rawType(), bindings))) {
+                return;
+            }
+            expected.bindings().forEach((parameter, argument) -> {
+                TypeSignature formal = bindings.get(parameter);
+                if (formal != null) {
+                    collectResult(formal, argument, Relation.EXACT);
+                }
+            });
+        }
+    }
+
+    private static boolean projectTo(Class<?> source, Class<?> target, Map<TypeVariable<?>, TypeSignature> bindings) {
+        while (source != target) {
+            if (bindings.values().stream().anyMatch(Wildcard.class::isInstance)) {
+                return false;
+            }
+            var parent = source.getGenericSuperclass();
+            Class<?>[] interfaces = source.getInterfaces();
+            for (int i = 0; i < interfaces.length; i++) {
+                if (target.isAssignableFrom(interfaces[i])) {
+                    parent = source.getGenericInterfaces()[i];
+                    break;
+                }
+            }
+            if (parent == null || !(TypeSignature.fromJava(parent).substitute(bindings) instanceof Parameterized type)) {
+                return false;
+            }
+            source = type.rawType();
+            bindings.putAll(type.bindings());
+        }
+        return true;
     }
 
     private void collect(TypeSignature formal, SType actual, Relation relation) {

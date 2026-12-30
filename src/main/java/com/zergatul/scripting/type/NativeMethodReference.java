@@ -74,7 +74,14 @@ public class NativeMethodReference extends MethodReference {
     }
 
     public Specialization infer(List<SType> arguments, BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns) {
-        return specialize(JavaMethodInference.infer(method, types, arguments, lambdaReturns), true);
+        return infer(arguments, null, lambdaReturns);
+    }
+
+    public Specialization infer(
+            List<SType> arguments, @Nullable SType expected,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+    ) {
+        return specialize(JavaMethodInference.infer(method, types, arguments, expected, lambdaReturns), true);
     }
 
     private Specialization specialize(Map<TypeVariable<?>, TypeSignature> bindings, boolean inferred) {

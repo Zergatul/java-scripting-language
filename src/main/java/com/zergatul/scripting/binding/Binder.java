@@ -34,6 +34,7 @@ public class Binder {
     private final @Nullable List<BoundExpressionNode> inferredReturns;
     private final Map<LambdaExpressionNode, LambdaTrials> lambdaTrials;
     private boolean failedNestedLambda;
+    private boolean targetDependentReturn;
 
     public Binder(String code, List<DiagnosticMessage> diagnostics, CompilationParameters parameters) {
         this.code = code;
@@ -123,7 +124,7 @@ public class Binder {
 
         BoundExpressionNode expression;
         if (staticVariableNode.expression != null) {
-            expression = convert(bindExpression(staticVariableNode.expression), variableType);
+            expression = bindAndConvert(staticVariableNode.expression, variableType);
         } else {
             if (variableType != SUnknown.instance && !variableType.hasDefaultValue()) {
                 addDiagnostic(BinderErrors.NoDefaultValue, staticVariableNode, variableType);
@@ -673,18 +674,16 @@ public class Binder {
             addDiagnostic(BinderErrors.ExpressionCannotBeSet, statement.left);
         }
 
-        BinaryOperator operator = operatorNode.operator.getBinaryOperator();
-
-        BoundExpressionNode right = operator != null && operator.isThrowOnTheRightSideAllowed() ?
-                bindExpressionOrThrow(statement.right) :
-                bindExpression(statement.right);
-
-        if (operatorNode.operator == AssignmentOperator.ASSIGNMENT) {
-            right = convert(right, left.getWriteType());
+        if (!compound) {
+            BoundExpressionNode right = bindAndConvert(statement.right, left.getWriteType());
             return new BoundAssignmentStatementNode(statement, left, operatorNode, right);
         }
 
+        BinaryOperator operator = operatorNode.operator.getBinaryOperator();
         assert operator != null;
+        BoundExpressionNode right = operator.isThrowOnTheRightSideAllowed() ?
+                bindExpressionOrThrow(statement.right, null) :
+                bindExpression(statement.right);
 
         BinaryOperationResolveResult result = resolveBinaryOperation(left.type, operator, right.type, false);
 
@@ -743,7 +742,7 @@ public class Binder {
         } else {
             variableType = bindType(variableDeclaration.type);
             if (variableDeclaration.expression != null) {
-                expression = convert(bindExpression(variableDeclaration.expression), variableType.type);
+                expression = bindAndConvert(variableDeclaration.expression, variableType.type);
             } else {
                 if (variableType.type != SUnknown.instance && !variableType.type.hasDefaultValue()) {
                     addDiagnostic(BinderErrors.NoDefaultValue, variableDeclaration, variableType.type);
@@ -855,8 +854,8 @@ public class Binder {
                 return new BoundReturnStatementNode(statement, new BoundInvalidExpressionNode(List.of(), statement.getRange().subRange(6)));
             }
         } else {
-            BoundExpressionNode expression = bindExpression(statement.expression);
             SType expected = context.getReturnType();
+            BoundExpressionNode expression = bindExpression(statement.expression, expected);
             return new BoundReturnStatementNode(statement, convertReturn(expression, expected));
         }
     }
@@ -1065,12 +1064,20 @@ public class Binder {
         }
     }
 
-    private BoundExpressionNode bindExpression(ExpressionNode expression) {
-        return bindExpression(expression, false);
+    private BoundExpressionNode bindAndConvert(ExpressionNode expression, SType expected) {
+        return convert(bindExpression(expression, expected), expected);
     }
 
-    private BoundExpressionNode bindExpression(ExpressionNode expression, boolean invocationContext) {
-        BoundExpressionNode result = bindExpressionAll(expression, invocationContext);
+    private BoundExpressionNode bindExpression(ExpressionNode expression) {
+        return bindExpression(expression, null);
+    }
+
+    private BoundExpressionNode bindExpression(ExpressionNode expression, @Nullable SType expected) {
+        return bindExpression(expression, false, expected);
+    }
+
+    private BoundExpressionNode bindExpression(ExpressionNode expression, boolean invocationContext, @Nullable SType expected) {
+        BoundExpressionNode result = bindExpressionAll(expression, invocationContext, expected);
 
         if (result.is(BoundNodeType.STATIC_REFERENCE)) {
             addDiagnostic(BinderErrors.TypeReferenceNotAllowed, expression, expression.getRange().extract(code));
@@ -1086,7 +1093,7 @@ public class Binder {
     }
 
     private BoundExpressionNode bindExpressionOrStaticRef(ExpressionNode expression) {
-        BoundExpressionNode result = bindExpressionAll(expression, false);
+        BoundExpressionNode result = bindExpressionAll(expression, false, null);
 
         if (result.is(BoundNodeType.THROW_EXPRESSION)) {
             addDiagnostic(BinderErrors.ThrowExpressionNotAllowed, expression, expression.getRange().extract(code));
@@ -1096,8 +1103,8 @@ public class Binder {
         return result;
     }
 
-    private BoundExpressionNode bindExpressionOrThrow(ExpressionNode expression) {
-        BoundExpressionNode result = bindExpressionAll(expression, false);
+    private BoundExpressionNode bindExpressionOrThrow(ExpressionNode expression, @Nullable SType expected) {
+        BoundExpressionNode result = bindExpressionAll(expression, false, expected);
 
         if (result.is(BoundNodeType.STATIC_REFERENCE)) {
             addDiagnostic(BinderErrors.TypeReferenceNotAllowed, expression, expression.getRange().extract(code));
@@ -1107,7 +1114,7 @@ public class Binder {
         return result;
     }
 
-    private BoundExpressionNode bindExpressionAll(ExpressionNode expression, boolean invocationContext) {
+    private BoundExpressionNode bindExpressionAll(ExpressionNode expression, boolean invocationContext, @Nullable SType expected) {
         return switch (expression.getNodeType()) {
             case NULL_EXPRESSION -> bindNullExpression((NullExpressionNode) expression);
             case BOOLEAN_LITERAL -> bindBooleanLiteralExpression((BooleanLiteralExpressionNode) expression);
@@ -1116,14 +1123,14 @@ public class Binder {
             case FLOAT_LITERAL -> bindFloatLiteralExpression((FloatLiteralExpressionNode) expression);
             case STRING_LITERAL -> bindStringLiteralExpression((StringLiteralExpressionNode) expression);
             case CHAR_LITERAL -> bindCharLiteralExpression((CharLiteralExpressionNode) expression);
-            case PARENTHESIZED_EXPRESSION -> bindParenthesizedExpression((ParenthesizedExpressionNode) expression);
+            case PARENTHESIZED_EXPRESSION -> bindParenthesizedExpression((ParenthesizedExpressionNode) expression, expected);
             case UNARY_EXPRESSION -> bindUnaryExpression((UnaryExpressionNode) expression);
             case BINARY_EXPRESSION -> bindBinaryExpression((BinaryExpressionNode) expression);
             case IS_EXPRESSION -> bindIsExpression((IsExpressionNode) expression);
             case TYPE_CAST_EXPRESSION -> bindTypeCastExpression((TypeCastExpressionNode) expression);
-            case CONDITIONAL_EXPRESSION -> bindConditionalExpression((ConditionalExpressionNode) expression);
+            case CONDITIONAL_EXPRESSION -> bindConditionalExpression((ConditionalExpressionNode) expression, expected);
             case INDEX_EXPRESSION -> bindIndexExpression((IndexExpressionNode) expression);
-            case INVOCATION_EXPRESSION -> bindInvocationExpression((InvocationExpressionNode) expression);
+            case INVOCATION_EXPRESSION -> bindInvocationExpression((InvocationExpressionNode) expression, expected);
             case NAME_EXPRESSION -> bindNameExpression((NameExpressionNode) expression, invocationContext);
             case THIS_EXPRESSION -> bindThisExpression((ThisExpressionNode) expression);
             case BASE_EXPRESSION -> bindBaseExpression((BaseExpressionNode) expression);
@@ -1156,8 +1163,8 @@ public class Binder {
         };
     }
 
-    private BoundParenthesizedExpressionNode bindParenthesizedExpression(ParenthesizedExpressionNode parenthesizedExpression) {
-        return new BoundParenthesizedExpressionNode(parenthesizedExpression, bindExpression(parenthesizedExpression.inner));
+    private BoundParenthesizedExpressionNode bindParenthesizedExpression(ParenthesizedExpressionNode parenthesizedExpression, @Nullable SType expected) {
+        return new BoundParenthesizedExpressionNode(parenthesizedExpression, bindExpression(parenthesizedExpression.inner, expected));
     }
 
     private BoundExpressionNode bindUnaryExpression(UnaryExpressionNode unary) {
@@ -1193,7 +1200,7 @@ public class Binder {
 
         BoundExpressionNode left = bindExpression(binary.left);
         BoundExpressionNode right = binary.operator.operator.isThrowOnTheRightSideAllowed() ?
-                bindExpressionOrThrow(binary.right) :
+                bindExpressionOrThrow(binary.right, null) :
                 bindExpression(binary.right);
 
         BinaryOperationResolveResult result = resolveBinaryOperation(left.type, binary.operator.operator, right.type, true);
@@ -1502,12 +1509,12 @@ public class Binder {
         return new BoundCharLiteralExpressionNode(literal);
     }
 
-    private BoundConditionalExpressionNode bindConditionalExpression(ConditionalExpressionNode expression) {
+    private BoundConditionalExpressionNode bindConditionalExpression(ConditionalExpressionNode expression, @Nullable SType expected) {
         BoundExpressionNode condition = convert(bindExpression(expression.condition), SBoolean.instance);
-        BoundExpressionNode whenTrue = bindExpressionOrThrow(expression.whenTrue);
-        BoundExpressionNode whenFalse = bindExpressionOrThrow(expression.whenFalse);
+        BoundExpressionNode whenTrue = bindExpressionOrThrow(expression.whenTrue, expected);
+        BoundExpressionNode whenFalse = bindExpressionOrThrow(expression.whenFalse, expected);
 
-        ExpressionPair pair = tryCastToCommon(whenTrue, whenFalse);
+        ExpressionPair pair = tryCastToCommon(whenTrue, whenFalse, expected);
         if (!pair.result) {
             addDiagnostic(
                     BinderErrors.CannotDetermineConditionalExpressionType,
@@ -1518,17 +1525,17 @@ public class Binder {
         return new BoundConditionalExpressionNode(expression, condition, pair.expression1, pair.expression2);
     }
 
-    private BoundExpressionNode bindInvocationExpression(InvocationExpressionNode invocation) {
+    private BoundExpressionNode bindInvocationExpression(InvocationExpressionNode invocation, @Nullable SType expected) {
         BoundTypeArgumentListNode typeArguments = invocation.typeArguments == null ? null :
                 new BoundTypeArgumentListNode(invocation.typeArguments,
                         invocation.typeArguments.arguments.getNodes().stream().map(this::bindType).toList());
         if (invocation.callee instanceof MemberAccessExpressionNode memberAccessNode &&
                 !memberAccessNode.isStaticAccess() && memberAccessNode.callee.is(ParserNodeType.BASE_EXPRESSION)) {
-            return bindBaseMethodCall(invocation, typeArguments);
+            return bindBaseMethodCall(invocation, typeArguments, expected);
         }
 
         // Only a direct call prefers methods. Parentheses in (obj.member)() select the property.
-        BoundExpressionNode callee = bindExpression(invocation.callee, true);
+        BoundExpressionNode callee = bindExpression(invocation.callee, true, null);
         if (typeArguments != null && !(callee instanceof BoundMethodGroupExpressionNode) && callee.type != SUnknown.instance) {
             addDiagnostic(BinderErrors.TypeArgumentsNotAllowed, typeArguments);
         }
@@ -1584,7 +1591,7 @@ public class Binder {
 
         if (callee.getNodeType() == BoundNodeType.METHOD_GROUP) {
             BoundMethodGroupExpressionNode methodGroup = (BoundMethodGroupExpressionNode) callee;
-            var result = bindMethodArguments(invocation, typeArguments, methodGroup.candidates, methodGroup.syntaxNode.name, methodGroup.callee.type);
+            var result = bindMethodArguments(invocation, typeArguments, methodGroup.candidates, methodGroup.syntaxNode.name, methodGroup.callee.type, expected);
             verifyMethodAccessible(result.invocable, methodGroup.syntaxNode.name, methodGroup.access);
 
             BoundMethodNode methodNode = new BoundMethodNode(methodGroup.syntaxNode.name, result.invocable);
@@ -1637,12 +1644,19 @@ public class Binder {
             @Nullable BoundTypeArgumentListNode typeArguments,
             List<MethodReference> methods,
             NameExpressionNode name,
-            SType owner
+            SType owner,
+            @Nullable SType expected
     ) {
         var arguments = bindArguments(invocation.arguments);
         List<MethodReference> candidates = typeArguments == null ?
                 javaTypes.infer(methods, arguments.types.size(), name,
-                        java -> java.infer(arguments.types, (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target))) :
+                        java -> {
+                            if (expected == SUnknown.instance && !(java.getUnderlying().getGenericReturnType() instanceof Class<?>)) {
+                                targetDependentReturn = true;
+                            }
+                            return java.infer(arguments.types, expected,
+                                    (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target));
+                        }) :
                 javaTypes.specialize(name.value, methods, typeArguments);
         var result = bindInvocableArguments(invocation.arguments, candidates, UnknownMethodReference.instance, arguments);
         if (result.noInvocables) {
@@ -1659,7 +1673,7 @@ public class Binder {
         return result;
     }
 
-    private BoundExpressionNode bindBaseMethodCall(InvocationExpressionNode invocation, @Nullable BoundTypeArgumentListNode typeArguments) {
+    private BoundExpressionNode bindBaseMethodCall(InvocationExpressionNode invocation, @Nullable BoundTypeArgumentListNode typeArguments, @Nullable SType expected) {
         MemberAccessExpressionNode memberAccessNode = (MemberAccessExpressionNode) invocation.callee;
         BaseExpressionNode baseNode = (BaseExpressionNode) memberAccessNode.callee;
 
@@ -1690,7 +1704,7 @@ public class Binder {
             return new BoundInvalidExpressionNode(List.of(), List.of(invocation), invocation.getRange());
         }
 
-        var result = bindMethodArguments(invocation, typeArguments, candidates, memberAccessNode.name, baseType);
+        var result = bindMethodArguments(invocation, typeArguments, candidates, memberAccessNode.name, baseType, expected);
         BoundMethodNode methodNode = new BoundMethodNode(memberAccessNode.name, result.invocable);
         verifyMethodAccessible(
                 result.invocable,
@@ -1709,13 +1723,15 @@ public class Binder {
                 invocation.getRange());
     }
 
-    private record LambdaTrial(List<BoundExpressionNode> returns, boolean failed) {}
+    private record LambdaTrial(List<BoundExpressionNode> returns, boolean failed, boolean targetDependent) {}
 
     // Nested overloaded calls revisit the same syntax under several possible
-    // outer lambdas. A result is reusable only with the same input types and
-    // the same outer locals referenced by the body.
+    // outer lambdas. Probes only use types and conversions, never emit code.
+    // Outer parameters get fresh symbols on each retry, so key by the types
+    // visible to the body, preserving capture identity and write restrictions.
     private static class LambdaTrials extends ParserTreeVisitor {
-        private record Key(List<SType> inputs, List<SType> writeTypes, boolean action, Map<String, Symbol> locals) {}
+        private record Local(Class<?> kind, SType read, SType write, boolean canSet) {}
+        private record Key(List<SType> inputs, List<SType> writeTypes, SType result, Map<String, Local> locals) {}
 
         private final Set<String> names = new HashSet<>();
         private final Map<Key, LambdaTrial> results = new HashMap<>();
@@ -1737,15 +1753,15 @@ public class Binder {
             names.add(node.value);
         }
 
-        Key key(CompilerContext context, SFunctionalInterface target) {
-            Map<String, Symbol> locals = new HashMap<>();
+        Key key(CompilerContext context, SFunctionalInterface target, SType result) {
+            Map<String, Local> locals = new HashMap<>();
             for (String name : names) {
                 SymbolRef ref = context.getLocalSymbol(name, false);
-                if (ref != null) {
-                    locals.put(name, ref.get());
+                if (ref != null && ref.get() instanceof Variable variable) {
+                    locals.put(name, new Local(variable.getClass(), variable.getType(), variable.getWriteType(), variable.canSet()));
                 }
             }
-            return new Key(List.of(target.getActualParameters()), target.getParameterTypes(), !target.isFunction(), locals);
+            return new Key(List.of(target.getActualParameters()), target.getParameterTypes(), result, locals);
         }
     }
 
@@ -1753,19 +1769,18 @@ public class Binder {
         if (!(argument instanceof BoundUnconvertedLambdaExpressionNode lambda)) {
             return List.of();
         }
-        return tryLambda(lambda, target).returns.stream().map(r -> r.type).toList();
+        return tryLambda(lambda, target, SUnknown.instance).returns.stream().map(r -> r.type).toList();
     }
 
-    private LambdaTrial tryLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target) {
+    private LambdaTrial tryLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target, SType result) {
         var trials = lambdaTrials.computeIfAbsent(lambda.syntaxNode, LambdaTrials::new);
-        var key = trials.key(context, target);
+        var key = trials.key(context, target, result);
         return trials.results.computeIfAbsent(key, ignored -> {
             // Only the final binding may lift variables or emit diagnostics.
             Binder trial = new Binder(this);
-            trial.bindLambdaExpression(lambda.syntaxNode, target, target.getRawReturnType(),
-                    target.isFunction() ? SUnknown.instance : SVoidType.instance,
+            trial.bindLambdaExpression(lambda.syntaxNode, target, target.getRawReturnType(), result,
                     target.getRawParameters(), target.getActualParameters());
-            return new LambdaTrial(trial.inferredReturns, trial.failedNestedLambda || !trial.diagnostics.isEmpty());
+            return new LambdaTrial(trial.inferredReturns, trial.failedNestedLambda || !trial.diagnostics.isEmpty(), trial.targetDependentReturn);
         });
     }
 
@@ -1940,7 +1955,7 @@ public class Binder {
 
         List<BoundExpressionNode> items = new ArrayList<>(expression.list.size());
         for (ExpressionNode e : expression.list.getNodes()) {
-            items.add(convert(bindExpression(e), type.getElementsType()));
+            items.add(bindAndConvert(e, type.getElementsType()));
         }
 
         return new BoundArrayInitializerExpressionNode(expression, typeNode, items);
@@ -1999,7 +2014,7 @@ public class Binder {
 
     private record InvocationArguments(List<BoundExpressionNode> expressions, List<SType> types) {}
 
-    private enum LambdaMatch { MATCH, DISCARD, FAILED }
+    private enum LambdaMatch { MATCH, TARGETED, DISCARD, FAILED }
 
     private LambdaMatch checkLambdas(List<BoundExpressionNode> arguments, List<SType> parameters) {
         LambdaMatch match = LambdaMatch.MATCH;
@@ -2011,17 +2026,23 @@ public class Binder {
             if (target == null) {
                 continue;
             }
-            var trial = tryLambda(lambda, target);
-            if (trial.failed) {
-                return LambdaMatch.FAILED;
-            }
-            if (target.isFunction()) {
-                for (var result : trial.returns) {
-                    if (result.type == SVoidType.instance || getConversionInfo(result, target.getReturnType()) == null) {
-                        return LambdaMatch.FAILED;
-                    }
+            // Reuse the inference probe. Rebinding at every level would
+            // double the work for each nested lambda that captures a local.
+            var trial = tryLambda(lambda, target, target.isFunction() ? SUnknown.instance : SVoidType.instance);
+            if (trial.failed || trial.returns.stream().anyMatch(result ->
+                    result.type == SVoidType.instance || getConversionInfo(result, target.getReturnType()) == null)) {
+                // A call such as () => Collections::emptyList() can become
+                // applicable once the SAM's return type is known.
+                if (!trial.targetDependent || tryLambda(lambda, target, target.getReturnType()).failed) {
+                    return LambdaMatch.FAILED;
                 }
-            } else if (lambda.syntaxNode.body instanceof ExpressionStatementNode) {
+                // Prefer an existing value match over one requiring a new
+                // target-dependent cast. Discarding a value still ranks last.
+                if (match == LambdaMatch.MATCH) {
+                    match = LambdaMatch.TARGETED;
+                }
+            }
+            if (!target.isFunction() && lambda.syntaxNode.body instanceof ExpressionStatementNode) {
                 // A value-producing expression should prefer Callable over Runnable.
                 match = LambdaMatch.DISCARD;
             }
@@ -2101,6 +2122,20 @@ public class Binder {
                     if (candidate.invocable instanceof NativeMethodReference method &&
                             overload.invocable instanceof NativeMethodReference best && isMoreSpecific(method, best)) {
                         overload = candidate;
+                    }
+                }
+                if (overload.lambdaMatch == LambdaMatch.TARGETED && overload.invocable instanceof NativeMethodReference best) {
+                    // A different target can insert a different JVM cast.
+                    // Do not choose between those casts in reflection order.
+                    for (var candidate : possibleArgumentsWithCasting) {
+                        if (candidate.lambdaMatch != overload.lambdaMatch || candidate.count != overload.count) {
+                            break;
+                        }
+                        if (candidate != overload && candidate.invocable instanceof NativeMethodReference other &&
+                                !isMoreSpecific(best, other)) {
+                            addDiagnostic(BinderErrors.AmbiguousLambdaTarget, argumentsListNode, best.getName());
+                            break;
+                        }
                     }
                 }
                 if (inferredReturns != null && overload.lambdaMatch == LambdaMatch.FAILED) {
@@ -2804,7 +2839,7 @@ public class Binder {
         return null;
     }
 
-    private ExpressionPair tryCastToCommon(BoundExpressionNode expression1, BoundExpressionNode expression2) {
+    private ExpressionPair tryCastToCommon(BoundExpressionNode expression1, BoundExpressionNode expression2, @Nullable SType expected) {
         if (expression1.type.equals(expression2.type)) {
             return new ExpressionPair(expression1, expression2);
         }
@@ -2819,6 +2854,14 @@ public class Binder {
         if (operation2 != null) {
             expression2 = new BoundImplicitCastExpressionNode(expression2, operation2, expression2.getRange());
             return new ExpressionPair(expression1, expression2);
+        }
+
+        // Sibling reference types can share the declared destination
+        // without either branch being assignable to the other.
+        if (expected != null && expression1.type.isInstanceOf(expected) && expression2.type.isInstanceOf(expected)) {
+            return new ExpressionPair(
+                    new BoundImplicitCastExpressionNode(expression1, new NoOpCastOperation(expression1.type, expected), expression1.getRange()),
+                    new BoundImplicitCastExpressionNode(expression2, new NoOpCastOperation(expression2.type, expected), expression2.getRange()));
         }
 
         expression1 = new BoundImplicitCastExpressionNode(expression1, UndefinedCastOperation.instance, expression1.getRange());
@@ -2948,7 +2991,7 @@ public class Binder {
     }
 
     private BoundReturnStatementNode rewriteAsReturnStatement(ExpressionStatementNode expressionStatement, SType returnType) {
-        BoundExpressionNode expression = bindExpressionOrThrow(expressionStatement.expression);
+        BoundExpressionNode expression = bindExpressionOrThrow(expressionStatement.expression, returnType);
         BoundExpressionNode converted = convertReturn(expression, returnType);
         Token semicolon = expressionStatement.semicolon;
         if (semicolon == null) {

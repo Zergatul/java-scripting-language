@@ -117,5 +117,7 @@ public class BinderErrors {
     public static final ErrorCode TypeArgumentsNotAllowed = new ErrorCode("B111", "Only generic Java methods accept type arguments");
     public static final ErrorCode GenericMethodArityMismatch = new ErrorCode("B112", "No overload of '%s' accepts %d type argument(s)");
 
+    public static final ErrorCode AmbiguousLambdaTarget = new ErrorCode("B113", "Cannot choose an overload of '%s' using the lambda return type. Specify the generic method type arguments in the lambda.");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

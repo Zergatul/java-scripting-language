@@ -320,6 +320,8 @@ public class HoverTests extends ComparatorTest {
         assertHover("import java.util.*; let list: <cursor>List<string>;", 4, List.of("java.util.List<string>"));
         assertHover("import java.util.Collections; Collections::<cursor>emptyList<string>();", 9,
                 List.of("java.util.Collections.emptyList(): java.util.List<string>"));
+        assertHover("import java.util.*; let names: List<string> = Collections::<cursor>emptyList();", 9,
+                List.of("java.util.Collections.emptyList(): java.util.List<string>"));
         assertHover("import java.lang.Math; <cursor>Math::abs(-1);", 4, List.of("java.lang.Math"));
         assertHover("import <cursor>java.util.ArrayList;", 19, List.of("java.util.ArrayList"));
         assertHover("import java.util.*; let list: <cursor>ArrayList;", 9, List.of("java.util.ArrayList"));
