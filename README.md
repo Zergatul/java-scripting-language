@@ -788,8 +788,35 @@ can supply missing type arguments. For example,
 `let names: Collection<string> = Collections::emptyList();` infers `string`
 through the returned `List<T>`. The target also applies inside parentheses and to
 both branches of a conditional. Types inferred from arguments take precedence.
-For intermediate calls in a chain or calls nested inside another call's arguments,
-supply explicit type arguments when needed.
+
+A parameter type can also supply the target for a nested Java method call.
+This works for constructors, script functions and Java methods. Other arguments
+can help determine the parameter type of a generic method.
+
+```ts
+import java.util.*;
+
+function count(names: List<string>): int = names.size();
+
+let size = count(Collections::emptyList()); // emptyList<string>()
+let names = new ArrayList<string>(List::of());
+let groups: List<List<string>> = List::of(Collections::emptyList());
+```
+
+An overload that accepts the original argument takes priority over one that needs
+a target for the nested call. If several targets fit equally well, specify the
+inner type arguments explicitly. A raw variable keeps its erased type, and a
+target does not flow backwards through the receiver in a method chain.
+To keep editor feedback responsive, the compiler tries up to 32 different
+targets per argument expression. If it reports B115, supply a type argument
+on the inner call to narrow the search.
+
+A sibling argument can now narrow a Java method result. For example, in
+`api.or(api.value(), "default")` with signatures `<T> T or(T, T)` and
+`<T> T value()`, the compiler can infer `string` for both calls. A Java
+implementation that returns an incompatible value through an unchecked cast
+will throw `ClassCastException`. Use `api.value<Java::java.lang.Object>()`
+to request an object explicitly.
 
 For an overloaded Java call, a lambda that already returns a compatible value
 takes priority over one that needs the callback's return type for inference.

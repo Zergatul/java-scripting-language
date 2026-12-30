@@ -45,6 +45,27 @@ public class SClassType extends SReferenceType {
         return signature != null && context.hasCaptures() ? new SClassType(signature) : this;
     }
 
+    // A retry observes the same argument expression. Preserve its independent
+    // wildcard captures, e.g. the accumulator in Collector<T, ?, List<T>>.
+    // A bound depending on another argument may have changed during inference.
+    public SClassType captureForRetry(SType previous) {
+        if (!context.hasCaptures() || signature == null || !(previous instanceof SClassType original) ||
+                original.signature == null || clazz != original.clazz) {
+            return capture();
+        }
+        var parameters = clazz.getTypeParameters();
+        var arguments = new ArrayList<>(signature.arguments());
+        for (int i = 0; i < parameters.length; i++) {
+            var bounds = parameters[i].getBounds();
+            if (arguments.get(i) instanceof TypeSignature.Wildcard wildcard && wildcard.isUnbounded() &&
+                    wildcard.equals(original.signature.arguments().get(i)) &&
+                    bounds.length == 1 && bounds[0] == Object.class) {
+                arguments.set(i, TypeSignature.of(original.context.argument(parameters[i])));
+            }
+        }
+        return new SClassType(new Parameterized(clazz, signature.owner(), arguments));
+    }
+
     JavaTypeContext context() {
         return context;
     }

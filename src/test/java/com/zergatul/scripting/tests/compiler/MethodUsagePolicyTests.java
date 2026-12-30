@@ -48,6 +48,25 @@ public class MethodUsagePolicyTests extends ComparatorTest {
     }
 
     @Test
+    public void nestedInferenceTest() {
+        List<String> checked = new ArrayList<>();
+        var diagnostics = getDiagnostics("""
+                import java.util.*;
+                function read(names: List<string>): int = names.size();
+                intStorage.add(read(Collections::emptyList()));
+                """, method -> {
+            if (method.getName().equals("emptyList")) {
+                checked.add(method.getName());
+                return Optional.of("Restricted method");
+            }
+            return Optional.empty();
+        });
+        Assertions.assertEquals(List.of("emptyList"), checked);
+        Assertions.assertEquals(List.of(BinderErrors.MethodUsageNotAllowed.code()),
+                diagnostics.stream().map(d -> d.code).toList());
+    }
+
+    @Test
     public void basicTest() {
         String code = """
                 boolStorage.add(true);

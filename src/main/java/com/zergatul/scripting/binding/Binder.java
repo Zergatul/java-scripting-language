@@ -32,8 +32,9 @@ public class Binder {
     private final Map<ImportNode, BoundImportNode> imports = new HashMap<>();
     private CompilerContext context;
     private final @Nullable List<BoundExpressionNode> inferredReturns;
-    private final Map<LambdaExpressionNode, LambdaTrials> lambdaTrials;
-    private boolean failedNestedLambda;
+    private final Map<LambdaExpressionNode, Trials<LambdaTrial>> lambdaTrials;
+    private final Map<ExpressionNode, Trials<ArgumentTrial>> argumentTrials;
+    private boolean failedNestedCall;
     private boolean targetDependentReturn;
 
     public Binder(String code, List<DiagnosticMessage> diagnostics, CompilationParameters parameters) {
@@ -45,6 +46,7 @@ public class Binder {
         this.javaTypes = new JavaTypeResolver(context, parameters, diagnostics);
         this.inferredReturns = null;
         this.lambdaTrials = new IdentityHashMap<>();
+        this.argumentTrials = new IdentityHashMap<>();
     }
 
     private Binder(Binder source) {
@@ -56,6 +58,7 @@ public class Binder {
         this.javaTypes = new JavaTypeResolver(source.javaTypes, diagnostics);
         this.inferredReturns = new ArrayList<>();
         this.lambdaTrials = source.lambdaTrials;
+        this.argumentTrials = source.argumentTrials;
     }
 
     public static BinderOutput bind(ParserOutput input, CompilationParameters parameters) {
@@ -1648,17 +1651,36 @@ public class Binder {
             @Nullable SType expected
     ) {
         var arguments = bindArguments(invocation.arguments);
+        Map<MethodReference, Original<MethodReference>> originals = new IdentityHashMap<>();
         List<MethodReference> candidates = typeArguments == null ?
                 javaTypes.infer(methods, arguments.types.size(), name,
                         java -> {
                             if (expected == SUnknown.instance && !(java.getUnderlying().getGenericReturnType() instanceof Class<?>)) {
                                 targetDependentReturn = true;
                             }
-                            return java.infer(arguments.types, expected,
-                                    (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target));
+                            BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
+                                    (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target);
+                            var candidate = java.infer(arguments.types, arguments.deferred, expected, returns);
+                            if (!arguments.deferred.isEmpty()) {
+                                var original = java.infer(arguments.types, expected, returns);
+                                if (original.violation() == null) {
+                                    if (candidate.violation() != null) {
+                                        return original;
+                                    }
+                                    SType before = original.method().getReturn();
+                                    SType after = candidate.method().getReturn();
+                                    // A raw Java CompletableFuture exposes get(), which
+                                    // the script Future view does not. Keep that API
+                                    // unless a target requests the typed result.
+                                    boolean preserve = before.equals(after) || before instanceof SClassType &&
+                                            after instanceof SFuture && (expected == null || expected.isSyntheticType());
+                                    originals.put(candidate.method(), new Original<>(original.method(), preserve));
+                                }
+                            }
+                            return candidate;
                         }) :
                 javaTypes.specialize(name.value, methods, typeArguments);
-        var result = bindInvocableArguments(invocation.arguments, candidates, UnknownMethodReference.instance, arguments);
+        var result = bindInvocableArguments(invocation.arguments, candidates, UnknownMethodReference.instance, arguments, originals);
         if (result.noInvocables) {
             if (methods.isEmpty()) {
                 addDiagnostic(BinderErrors.MemberDoesNotExist, name, owner, name.value);
@@ -1729,17 +1751,26 @@ public class Binder {
     // outer lambdas. Probes only use types and conversions, never emit code.
     // Outer parameters get fresh symbols on each retry, so key by the types
     // visible to the body, preserving capture identity and write restrictions.
-    private static class LambdaTrials extends ParserTreeVisitor {
+    private static class Trials<T> extends ParserTreeVisitor {
+        // Nested overloads can construct exponentially many distinct targets
+        // for a single expression. Bound retries at that site, not call depth.
+        private static final int MAX_ARGUMENT_TARGETS = 32;
+        private int argumentTargets;
+        private boolean exhausted;
         private record Local(Class<?> kind, SType read, SType write, boolean canSet) {}
         private record Key(List<SType> inputs, List<SType> writeTypes, SType result, Map<String, Local> locals) {}
 
         private final Set<String> names = new HashSet<>();
-        private final Map<Key, LambdaTrial> results = new HashMap<>();
+        private final Map<Key, T> results = new HashMap<>();
 
-        LambdaTrials(LambdaExpressionNode lambda) {
-            lambda.body.accept(this);
-            for (var parameter : lambda.parameters.getNodes()) {
-                names.remove(parameter.value);
+        Trials(ExpressionNode expression) {
+            if (expression instanceof LambdaExpressionNode lambda) {
+                lambda.body.accept(this);
+                for (var parameter : lambda.parameters.getNodes()) {
+                    names.remove(parameter.value);
+                }
+            } else {
+                expression.accept(this);
             }
         }
 
@@ -1753,7 +1784,7 @@ public class Binder {
             names.add(node.value);
         }
 
-        Key key(CompilerContext context, SFunctionalInterface target, SType result) {
+        Key key(CompilerContext context, @Nullable SFunctionalInterface target, SType result) {
             Map<String, Local> locals = new HashMap<>();
             for (String name : names) {
                 SymbolRef ref = context.getLocalSymbol(name, false);
@@ -1761,7 +1792,8 @@ public class Binder {
                     locals.put(name, new Local(variable.getClass(), variable.getType(), variable.getWriteType(), variable.canSet()));
                 }
             }
-            return new Key(List.of(target.getActualParameters()), target.getParameterTypes(), result, locals);
+            return target == null ? new Key(List.of(), List.of(), result, locals) :
+                    new Key(List.of(target.getActualParameters()), target.getParameterTypes(), result, locals);
         }
     }
 
@@ -1773,14 +1805,14 @@ public class Binder {
     }
 
     private LambdaTrial tryLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target, SType result) {
-        var trials = lambdaTrials.computeIfAbsent(lambda.syntaxNode, LambdaTrials::new);
+        var trials = lambdaTrials.computeIfAbsent(lambda.syntaxNode, Trials::new);
         var key = trials.key(context, target, result);
         return trials.results.computeIfAbsent(key, ignored -> {
             // Only the final binding may lift variables or emit diagnostics.
             Binder trial = new Binder(this);
             trial.bindLambdaExpression(lambda.syntaxNode, target, target.getRawReturnType(), result,
                     target.getRawParameters(), target.getActualParameters());
-            return new LambdaTrial(trial.inferredReturns, trial.failedNestedLambda || !trial.diagnostics.isEmpty(), trial.targetDependentReturn);
+            return new LambdaTrial(trial.inferredReturns, trial.failedNestedCall || !trial.diagnostics.isEmpty(), trial.targetDependentReturn);
         });
     }
 
@@ -2009,15 +2041,19 @@ public class Binder {
     }
 
     private <T extends Invocable> BindInvocableArgsResult<T> bindInvocableArguments(ArgumentsListNode argumentsListNode, List<T> candidates, @Nullable T unknown) {
-        return bindInvocableArguments(argumentsListNode, candidates, unknown, bindArguments(argumentsListNode));
+        return bindInvocableArguments(argumentsListNode, candidates, unknown, bindArguments(argumentsListNode), Map.of());
     }
 
-    private record InvocationArguments(List<BoundExpressionNode> expressions, List<SType> types) {}
+    private record ArgumentTrial(BoundExpressionNode expression, boolean failed, boolean targetDependent) {}
 
-    private enum LambdaMatch { MATCH, TARGETED, DISCARD, FAILED }
+    private record InvocationArguments(
+            List<BoundExpressionNode> expressions, List<SType> types, ArgumentTrial[] trials, Map<Integer, TypeSignature> deferred
+    ) {}
 
-    private LambdaMatch checkLambdas(List<BoundExpressionNode> arguments, List<SType> parameters) {
-        LambdaMatch match = LambdaMatch.MATCH;
+    private enum ArgumentMatch { MATCH, TARGETED, DISCARD, FAILED }
+
+    private ArgumentMatch checkLambdas(List<BoundExpressionNode> arguments, List<SType> parameters) {
+        ArgumentMatch match = ArgumentMatch.MATCH;
         for (int i = 0; i < arguments.size(); i++) {
             if (!(arguments.get(i) instanceof BoundUnconvertedLambdaExpressionNode lambda)) {
                 continue;
@@ -2034,34 +2070,167 @@ public class Binder {
                 // A call such as () => Collections::emptyList() can become
                 // applicable once the SAM's return type is known.
                 if (!trial.targetDependent || tryLambda(lambda, target, target.getReturnType()).failed) {
-                    return LambdaMatch.FAILED;
+                    return ArgumentMatch.FAILED;
                 }
                 // Prefer an existing value match over one requiring a new
                 // target-dependent cast. Discarding a value still ranks last.
-                if (match == LambdaMatch.MATCH) {
-                    match = LambdaMatch.TARGETED;
+                if (match == ArgumentMatch.MATCH) {
+                    match = ArgumentMatch.TARGETED;
                 }
             }
             if (!target.isFunction() && lambda.syntaxNode.body instanceof ExpressionStatementNode) {
                 // A value-producing expression should prefer Callable over Runnable.
-                match = LambdaMatch.DISCARD;
+                match = ArgumentMatch.DISCARD;
             }
         }
         return match;
     }
 
+    private static boolean canUseTarget(ExpressionNode expression) {
+        return switch (expression) {
+            case InvocationExpressionNode call -> call.typeArguments == null;
+            case ParenthesizedExpressionNode group -> canUseTarget(group.inner);
+            case ConditionalExpressionNode conditional -> canUseTarget(conditional.whenTrue) || canUseTarget(conditional.whenFalse);
+            default -> false;
+        };
+    }
+
+    private ArgumentTrial tryArgument(ExpressionNode node, SType expected) {
+        var trials = argumentTrials.computeIfAbsent(node, Trials::new);
+        var key = trials.key(context, null, expected);
+        if (expected != SUnknown.instance && !trials.results.containsKey(key) &&
+                ++trials.argumentTargets > Trials.MAX_ARGUMENT_TARGETS) {
+            trials.exhausted = true;
+            return new ArgumentTrial(new BoundInvalidExpressionNode(List.of(), node.getRange()), true, false);
+        }
+        return trials.results.computeIfAbsent(key, ignored -> {
+            Binder trial = new Binder(this);
+            BoundExpressionNode expression = trial.bindExpression(node, expected);
+            return new ArgumentTrial(expression, trial.failedNestedCall || !trial.diagnostics.isEmpty(), trial.targetDependentReturn);
+        });
+    }
+
+    private static @Nullable TypeSignature openResult(BoundExpressionNode expression) {
+        return switch (expression) {
+            case BoundMethodInvocationExpressionNode call when call.typeArguments == null &&
+                    call.method.method instanceof NativeMethodReference method -> method.getOpenResult();
+            case BoundParenthesizedExpressionNode group -> openResult(group.inner);
+            case BoundConditionalExpressionNode conditional -> {
+                TypeSignature first = openResult(conditional.whenTrue);
+                yield first != null && first.equals(openResult(conditional.whenFalse)) ? first : null;
+            }
+            default -> null;
+        };
+    }
+
     private InvocationArguments bindArguments(ArgumentsListNode node) {
         List<BoundExpressionNode> arguments = new ArrayList<>(node.arguments.size());
+        ArgumentTrial[] trials = new ArgumentTrial[node.arguments.size()];
+        Map<Integer, TypeSignature> deferred = new LinkedHashMap<>();
         for (ExpressionNode argument : node.arguments.getNodes()) {
-            arguments.add(bindExpression(argument));
+            if (canUseTarget(argument)) {
+                int index = arguments.size();
+                ArgumentTrial trial = tryArgument(argument, SUnknown.instance);
+                trials[index] = trial;
+                arguments.add(trial.expression);
+                TypeSignature open = trial.targetDependent ? openResult(trial.expression) : null;
+                if (open != null) {
+                    deferred.put(index, open);
+                }
+            } else {
+                arguments.add(bindExpression(argument));
+            }
         }
         // Give each argument its own wildcard captures, even for two variables
         // with the same declared type. Inference and conversion must share them.
-        return new InvocationArguments(arguments, arguments.stream().map(a -> a.type.capture()).toList());
+        return new InvocationArguments(arguments, arguments.stream().map(a -> a.type.capture()).toList(), trials, deferred);
+    }
+
+    private record Original<T>(T invocable, boolean preserveResult) {}
+
+    // Deferring an inner call can narrow a sibling's common type too far.
+    // Keep the original specialization if narrowing fails, and preserve its
+    // overload priority when it already accepted all the arguments.
+    private <T extends Invocable> @Nullable ArgumentsCast<T> matchCandidate(
+            ArgumentsListNode node, InvocationArguments bound, T candidate, @Nullable Original<T> original,
+            @Nullable T unknown, boolean overloaded
+    ) {
+        var refined = matchArguments(node, bound, candidate, unknown, overloaded);
+        if (original == null || refined != null && refined.match == ArgumentMatch.MATCH) {
+            return refined;
+        }
+        var fallback = matchArguments(node, bound, original.invocable, unknown, overloaded);
+        if (fallback == null) {
+            return refined;
+        }
+        if (refined == null || refined.match == ArgumentMatch.FAILED) {
+            return fallback;
+        }
+        if (fallback.match == ArgumentMatch.MATCH && refined.match == ArgumentMatch.TARGETED) {
+            if (original.preserveResult) {
+                return fallback;
+            }
+            return new ArgumentsCast<>(candidate, refined.conversions, refined.targets, fallback.match, fallback.count);
+        }
+        return refined;
+    }
+
+    private <T extends Invocable> @Nullable ArgumentsCast<T> matchArguments(
+            ArgumentsListNode argumentsListNode, InvocationArguments bound, T invocable, @Nullable T unknown, boolean overloaded
+    ) {
+        List<BoundExpressionNode> arguments = bound.expressions;
+        int argumentsSize = arguments.size();
+        if (invocable == unknown) {
+            return new ArgumentsCast<>(unknown, Collections.nCopies(argumentsSize, new ConversionInfo(ConversionType.IDENTITY)),
+                    new BitSet(), ArgumentMatch.MATCH, 0);
+        }
+
+        List<SType> parameterTypes = invocable.getParameterTypes();
+        List<ConversionInfo> conversions = new ArrayList<>();
+        BitSet targets = new BitSet();
+        boolean failed = false;
+        int count = 0;
+        for (int i = 0; i < parameterTypes.size(); i++) {
+            SType expected = parameterTypes.get(i);
+            BoundExpressionNode argument = arguments.get(i);
+            ConversionInfo conversion = getConversionInfo(argument, bound.types.get(i), expected);
+            ArgumentTrial trial = bound.trials[i];
+            // An already compatible call keeps its original specialization.
+            // Only this candidate may use its parameter as a new target.
+            if (trial != null && trial.targetDependent && (conversion == null || trial.failed)) {
+                var retry = tryArgument(argumentsListNode.arguments.getNodeAt(i), expected);
+                if (!retry.failed || trial.failed) {
+                    SType source = retry.expression.type instanceof SClassType type ?
+                            type.captureForRetry(bound.types.get(i)) : retry.expression.type.capture();
+                    conversion = getConversionInfo(retry.expression, source, expected);
+                    targets.set(i);
+                    failed |= retry.failed;
+                }
+            }
+            if (conversion == null) {
+                return null;
+            }
+            conversions.add(conversion);
+            if (conversion.type() == ConversionType.IMPLICIT_CAST) {
+                count++;
+            }
+        }
+        // Keep an erroneous lambda as a fallback so the normal
+        // binding pass can report the actual error in its body.
+        ArgumentMatch match = invocable instanceof NativeMethodReference &&
+                (overloaded || inferredReturns != null) ?
+                checkLambdas(arguments, parameterTypes) : ArgumentMatch.MATCH;
+        if (failed) {
+            match = ArgumentMatch.FAILED;
+        } else if (!targets.isEmpty() && match == ArgumentMatch.MATCH) {
+            match = ArgumentMatch.TARGETED;
+        }
+        return new ArgumentsCast<>(invocable, conversions, targets, match, count);
     }
 
     private <T extends Invocable> BindInvocableArgsResult<T> bindInvocableArguments(
-            ArgumentsListNode argumentsListNode, List<T> candidates, @Nullable T unknown, InvocationArguments bound
+            ArgumentsListNode argumentsListNode, List<T> candidates, @Nullable T unknown,
+            InvocationArguments bound, Map<T, Original<T>> originals
     ) {
         List<BoundExpressionNode> arguments = bound.expressions;
         int argumentsSize = arguments.size();
@@ -2070,6 +2239,7 @@ public class Binder {
         boolean noOverloads = false;
         boolean noArgumentConversions = false;
 
+        ArgumentsCast<T> selected = null;
         List<T> invocables = candidates.stream()
                 .filter(c -> c == unknown || c.getParameters().size() == argumentsSize)
                 .toList();
@@ -2078,36 +2248,9 @@ public class Binder {
         } else {
             List<ArgumentsCast<T>> possibleArgumentsWithCasting = invocables
                     .stream()
-                    .map(invocable -> {
-                        if (invocable == unknown) {
-                            return new ArgumentsCast<>(unknown, Collections.nCopies(argumentsSize, new ConversionInfo(ConversionType.IDENTITY)), LambdaMatch.MATCH, 0);
-                        }
-
-                        List<SType> parameterTypes = invocable.getParameterTypes();
-                        List<ConversionInfo> conversions = new ArrayList<>();
-                        int count = 0;
-                        for (int i = 0; i < parameterTypes.size(); i++) {
-                            SType expected = parameterTypes.get(i);
-                            BoundExpressionNode argument = arguments.get(i);
-                            ConversionInfo conversion = getConversionInfo(argument, bound.types.get(i), expected);
-                            if (conversion != null) {
-                                conversions.add(conversion);
-                                if (conversion.type() == ConversionType.IMPLICIT_CAST) {
-                                    count++;
-                                }
-                            } else {
-                                return null;
-                            }
-                        }
-                        // Keep an erroneous lambda as a fallback so the normal
-                        // binding pass can report the actual error in its body.
-                        LambdaMatch match = invocable instanceof NativeMethodReference &&
-                                (invocables.size() > 1 || inferredReturns != null) ?
-                                checkLambdas(arguments, parameterTypes) : LambdaMatch.MATCH;
-                        return new ArgumentsCast<>(invocable, conversions, match, count);
-                    })
+                    .map(invocable -> matchCandidate(argumentsListNode, bound, invocable, originals.get(invocable), unknown, invocables.size() > 1))
                     .filter(Objects::nonNull)
-                    .sorted(Comparator.comparing(ArgumentsCast<T>::lambdaMatch).thenComparingInt(ArgumentsCast::count))
+                    .sorted(Comparator.comparing(ArgumentsCast<T>::match).thenComparingInt(ArgumentsCast::count))
                     .toList();
 
             if (possibleArgumentsWithCasting.isEmpty()) {
@@ -2116,7 +2259,7 @@ public class Binder {
                 ArgumentsCast<T> overload = possibleArgumentsWithCasting.getFirst();
                 for (int i = 1; i < possibleArgumentsWithCasting.size(); i++) {
                     var candidate = possibleArgumentsWithCasting.get(i);
-                    if (candidate.lambdaMatch != overload.lambdaMatch || candidate.count != overload.count) {
+                    if (candidate.match != overload.match || candidate.count != overload.count) {
                         break;
                     }
                     if (candidate.invocable instanceof NativeMethodReference method &&
@@ -2124,39 +2267,69 @@ public class Binder {
                         overload = candidate;
                     }
                 }
-                if (overload.lambdaMatch == LambdaMatch.TARGETED && overload.invocable instanceof NativeMethodReference best) {
-                    // A different target can insert a different JVM cast.
+                if (overload.match == ArgumentMatch.TARGETED) {
+                    // Different targets can insert different JVM casts.
                     // Do not choose between those casts in reflection order.
                     for (var candidate : possibleArgumentsWithCasting) {
-                        if (candidate.lambdaMatch != overload.lambdaMatch || candidate.count != overload.count) {
+                        if (candidate.match != overload.match || candidate.count != overload.count) {
                             break;
                         }
-                        if (candidate != overload && candidate.invocable instanceof NativeMethodReference other &&
-                                !isMoreSpecific(best, other)) {
-                            addDiagnostic(BinderErrors.AmbiguousLambdaTarget, argumentsListNode, best.getName());
-                            break;
+                        if (candidate == overload || overload.invocable instanceof NativeMethodReference best &&
+                                candidate.invocable instanceof NativeMethodReference other && isMoreSpecific(best, other)) {
+                            continue;
                         }
+                        if (candidate.targets.isEmpty() && overload.targets.isEmpty() &&
+                                overload.invocable instanceof NativeMethodReference method) {
+                            addDiagnostic(BinderErrors.AmbiguousLambdaTarget, argumentsListNode, method.getName());
+                        } else {
+                            addDiagnostic(BinderErrors.AmbiguousArgumentTarget, argumentsListNode);
+                        }
+                        break;
                     }
                 }
-                if (inferredReturns != null && overload.lambdaMatch == LambdaMatch.FAILED) {
-                    failedNestedLambda = true;
+                if (inferredReturns != null && overload.match == ArgumentMatch.FAILED) {
+                    failedNestedCall = true;
                 }
-                for (int i = 0; i < argumentsSize; i++) {
-                    BoundExpressionNode argument = arguments.get(i);
-                    ConversionInfo conversion = overload.conversions.get(i);
-                    SType parameterType = overload.invocable != unknown ? overload.invocable.getParameterTypes().get(i) : SUnknown.instance;
-                    // A probe only needs this nested invocation's result type.
-                    // Rebinding the nested lambda here would double work at each depth.
-                    if (inferredReturns != null && overload.invocable instanceof NativeMethodReference &&
-                            argument instanceof BoundUnconvertedLambdaExpressionNode) {
-                        continue;
-                    }
-                    if (conversion.type() != ConversionType.IDENTITY) {
-                        arguments.set(i, convert(conversion, argument, parameterType));
-                    }
-                }
-
+                selected = overload;
                 matchedInvocable = overload.invocable;
+            }
+        }
+
+        // Only the winning candidate may capture locals, register references,
+        // check method policy or emit diagnostics. Also bind failed calls once
+        // so the IDE still receives the argument tree and its diagnostics.
+        List<SType> parameterTypes = selected != null && matchedInvocable != unknown ?
+                matchedInvocable.getParameterTypes() : Collections.nCopies(argumentsSize, SUnknown.instance);
+        for (int i = 0; i < argumentsSize; i++) {
+            SType parameter = parameterTypes.get(i);
+            if (bound.trials[i] != null) {
+                boolean targeted = selected != null && selected.targets.get(i);
+                if (inferredReturns != null) {
+                    failedNestedCall |= !targeted && bound.trials[i].failed;
+                    continue;
+                }
+                var node = argumentsListNode.arguments.getNodeAt(i);
+                if (argumentTrials.get(node).exhausted) {
+                    // Stop at this subtree instead of reporting the same
+                    // exhausted search again at every deeper invocation.
+                    addDiagnostic(BinderErrors.ArgumentInferenceLimit, node);
+                    arguments.set(i, new BoundInvalidExpressionNode(List.of(), node.getRange()));
+                    noArgumentConversions = false;
+                    continue;
+                }
+                arguments.set(i, bindExpression(node, targeted ? parameter : null));
+            }
+            if (selected == null) {
+                continue;
+            }
+            BoundExpressionNode argument = arguments.get(i);
+            if (inferredReturns != null && matchedInvocable instanceof NativeMethodReference &&
+                    argument instanceof BoundUnconvertedLambdaExpressionNode) {
+                continue;
+            }
+            ConversionInfo conversion = selected.conversions.get(i);
+            if (conversion.type() != ConversionType.IDENTITY) {
+                arguments.set(i, convert(conversion, argument, parameter));
             }
         }
 
@@ -2541,7 +2714,9 @@ public class Binder {
                 addDiagnostic(BinderErrors.RefTypeNotSupported, expression, boundExpressionNode.type);
                 return createInvalidRefArgumentExpression(expression, name);
             }
-            LocalVariable holder = context.addLocalVariable(null, type, null).asLocalVariable();
+            LocalVariable holder = inferredReturns == null ?
+                    context.addLocalVariable(null, type, null).asLocalVariable() :
+                    new LocalVariable(type);
             return new BoundRefArgumentExpressionNode(expression, name, holder, type);
         }
     }
@@ -3852,7 +4027,7 @@ public class Binder {
         }
     }
 
-    private record ArgumentsCast<T extends Invocable>(T invocable, List<ConversionInfo> conversions, LambdaMatch lambdaMatch, int count) {}
+    private record ArgumentsCast<T extends Invocable>(T invocable, List<ConversionInfo> conversions, BitSet targets, ArgumentMatch match, int count) {}
 
     private record BindInvocableArgsResult<T extends Invocable>(
             T invocable,

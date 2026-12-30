@@ -119,5 +119,9 @@ public class BinderErrors {
 
     public static final ErrorCode AmbiguousLambdaTarget = new ErrorCode("B113", "Cannot choose an overload of '%s' using the lambda return type. Specify the generic method type arguments in the lambda.");
 
+    public static final ErrorCode AmbiguousArgumentTarget = new ErrorCode("B114", "Multiple overloads match the nested call. Specify its generic method type arguments.");
+
+    public static final ErrorCode ArgumentInferenceLimit = new ErrorCode("B115", "Too many possible argument types. Specify the generic method type arguments in the nested call.");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

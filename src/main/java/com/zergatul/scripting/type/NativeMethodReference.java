@@ -26,6 +26,7 @@ public class NativeMethodReference extends MethodReference {
     private final @Nullable SType owner;
     private final JavaTypeContext types;
     private final @Nullable NativeMethodReference inferredFrom;
+    private final @Nullable TypeSignature openResult;
 
     public NativeMethodReference(Method method) {
         this(method, null);
@@ -40,13 +41,23 @@ public class NativeMethodReference extends MethodReference {
         this.types = types;
         this.method = method;
         this.inferredFrom = null;
+        this.openResult = null;
     }
 
-    private NativeMethodReference(NativeMethodReference original, JavaTypeContext types, boolean inferred) {
+    private NativeMethodReference(NativeMethodReference original, JavaTypeContext types, boolean inferred, @Nullable TypeSignature openResult) {
         this.method = original.method;
         this.owner = original.owner;
         this.types = types;
         this.inferredFrom = inferred ? original : null;
+        this.openResult = openResult;
+    }
+
+    public @Nullable TypeSignature getOpenResult() {
+        if (inferredFrom != null || method.getTypeParameters().length == 0) {
+            return openResult;
+        }
+        TypeSignature result = types.signature(method.getGenericReturnType());
+        return result.isClosed() ? null : result;
     }
 
     public NativeMethodReference beforeInference() {
@@ -66,7 +77,7 @@ public class NativeMethodReference extends MethodReference {
         for (int i = 0; i < parameters.length; i++) {
             bindings.put(parameters[i], TypeSignature.asArgument(TypeSignature.of(arguments.get(i))));
         }
-        return specialize(bindings, false);
+        return specialize(bindings, false, null);
     }
 
     public Specialization infer(List<SType> arguments) {
@@ -81,14 +92,22 @@ public class NativeMethodReference extends MethodReference {
             List<SType> arguments, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
     ) {
-        return specialize(JavaMethodInference.infer(method, types, arguments, expected, lambdaReturns), true);
+        return infer(arguments, Map.of(), expected, lambdaReturns);
     }
 
-    private Specialization specialize(Map<TypeVariable<?>, TypeSignature> bindings, boolean inferred) {
+    public Specialization infer(
+            List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+    ) {
+        var result = JavaMethodInference.infer(method, types, arguments, deferred, expected, lambdaReturns);
+        return specialize(result.bindings(), true, result.openResult());
+    }
+
+    private Specialization specialize(Map<TypeVariable<?>, TypeSignature> bindings, boolean inferred, @Nullable TypeSignature openResult) {
         if (bindings.isEmpty()) {
             return new Specialization(this, null);
         }
-        var candidate = new NativeMethodReference(this, types.forMethod(method, bindings), inferred);
+        var candidate = new NativeMethodReference(this, types.forMethod(method, bindings), inferred, openResult);
         return new Specialization(candidate, candidate.checkTypeArguments());
     }
 

@@ -283,8 +283,22 @@ public class BinderTreeGenerator {
     }
 
     private void rewriteAsync(BoundIfStatementNode node) {
+        rewriteBranches(node.condition,
+                () -> rewriteStatement(node.thenStatement),
+                node.elseStatement == null ? null : () -> rewriteStatement(node.elseStatement));
+    }
+
+    private BoundExpressionNode rewriteAsync(BoundConditionalExpressionNode node) {
+        LiftedVariable result = new LiftedVariable(new LocalVariable(node.type));
+        rewriteBranches(node.condition,
+                () -> storeExpressionValue(result, node.whenTrue),
+                () -> storeExpressionValue(result, node.whenFalse));
+        return new BoundNameExpressionNode(result);
+    }
+
+    private void rewriteBranches(BoundExpressionNode test, Runnable thenBranch, @Nullable Runnable elseBranch) {
         LiftedVariable condition = new LiftedVariable(new LocalVariable(null, SBoolean.instance, null));
-        storeExpressionValue(condition, node.condition);
+        storeExpressionValue(condition, test);
 
         StateBoundary original = currentBoundary;
         StateBoundary thenTempBoundary = newDetachedBoundary();
@@ -292,14 +306,14 @@ public class BinderTreeGenerator {
         StateBoundary end = newDetachedBoundary();
 
         currentBoundary = thenTempBoundary;
-        rewriteStatement(node.thenStatement);
+        thenBranch.run();
         add(new BoundSetGeneratorStateNode(end));
         BoundBlockStatementNode thenBlock = new BoundBlockStatementNode(thenTempBoundary.statements);
 
         BoundBlockStatementNode elseBlock;
-        if (node.elseStatement != null) {
+        if (elseBranch != null) {
             currentBoundary = elseTempBoundary;
-            rewriteStatement(node.elseStatement);
+            elseBranch.run();
             add(new BoundSetGeneratorStateNode(end));
             elseBlock = new BoundBlockStatementNode(elseTempBoundary.statements);
         } else {
@@ -639,6 +653,7 @@ public class BinderTreeGenerator {
         if (isAsync(node)) {
             return switch (node.getNodeType()) {
                 case AWAIT_EXPRESSION -> rewriteAsync((BoundAwaitExpressionNode) node);
+                case CONDITIONAL_EXPRESSION -> rewriteAsync((BoundConditionalExpressionNode) node);
                 case PARENTHESIZED_EXPRESSION -> rewriteAsync((BoundParenthesizedExpressionNode) node);
                 case BINARY_EXPRESSION -> rewriteAsync((BoundBinaryExpressionNode) node);
                 case METHOD_INVOCATION_EXPRESSION -> rewriteAsync((BoundMethodInvocationExpressionNode) node);
