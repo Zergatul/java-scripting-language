@@ -31,19 +31,94 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     }
 
     @Test
-    public void invocationArgumentTest() {
+    public void typeCheckAsArgumentTest() {
         compile(ApiRoot.class, """
                 function yes(value: boolean): boolean = value;
                 let value: Java::java.lang.Object = "hello";
-                if (yes(yes(value is string text))) { stringStorage.add("matched"); }
-                boolStorage.add(value is int number);
-                boolStorage.add(yes(value is not long other));
-                boolStorage.add(123L is long wide);
-                let text = "outside";
-                stringStorage.add(text);
+                if (yes(yes(value is string))) { stringStorage.add("matched"); }
+                boolStorage.add(value is int);
+                boolStorage.add(yes(value is not long));
+                boolStorage.add(123L is long);
                 """).run();
-        Assertions.assertEquals(List.of("matched", "outside"), ApiRoot.stringStorage.list);
+        Assertions.assertEquals(List.of("matched"), ApiRoot.stringStorage.list);
         Assertions.assertEquals(List.of(false, true, true), ApiRoot.boolStorage.list);
+    }
+
+    @Test
+    public void declarationWithoutScopeTest() {
+        for (String code : List.of(
+                "let result = 1 is int number;",
+                "boolStorage.add(1 is int number);",
+                "boolStorage.add(1 is not int number);",
+                "function yes(b: boolean): boolean = b; if (yes(yes(1 is int number))) {}",
+                "function check(): boolean { return 1 is int number; }",
+                "let check: () => boolean = () => 1 is int number;",
+                "if ((1 is int number) == true) {}",
+                "if (1 is not int number) {}",
+                "if (!(1 is int number)) {}",
+                "if (true && (1 is not int number)) {} else {}",
+                "if ((1 is int number && true) || false) {}",
+                "while (1 is int number) { break; }",
+                "let result = (1 is int number) ? 1 : 0;")) {
+            int position = code.indexOf("number");
+            comparator.assertEquals(
+                    List.of(new DiagnosticMessage(
+                            BinderErrors.PatternVariableWithoutScope,
+                            new SingleLineTextRange(1, position + 1, position, 6),
+                            "number")),
+                    getDiagnostics(ApiRoot.class, code));
+        }
+    }
+
+    @Test
+    public void invalidConditionReportsEachPatternOnceTest() {
+        var diagnostics = getDiagnostics(ApiRoot.class, "if ((1 is int a || 2 is int b) && 5) {}");
+        Assertions.assertEquals(
+                List.of(BinderErrors.PatternVariableWithoutScope.code(), BinderErrors.PatternVariableWithoutScope.code(),
+                        BinderErrors.BinaryOperatorNotDefined.code()),
+                diagnostics.stream().map(d -> d.code).toList());
+
+        diagnostics = getDiagnostics(ApiRoot.class, "if (!boolStorage.add(1 is int a)) {}");
+        Assertions.assertEquals(
+                List.of(BinderErrors.PatternVariableWithoutScope.code(), BinderErrors.UnaryOperatorNotDefined.code()),
+                diagnostics.stream().map(d -> d.code).toList());
+    }
+
+    @Test
+    public void boxedBooleanConditionTest() {
+        compile(ApiRoot.class, """
+                import java.lang.Boolean;
+                let value: Java::java.lang.Object = "hello";
+                if (value is string unused && Boolean::valueOf(true)) {}
+                if (value is string first && Boolean::valueOf(true)) {
+                    stringStorage.add(first);
+                }
+                if (Boolean::valueOf(false) || value is not string second) { return; }
+                stringStorage.add(second.toUpper());
+                """).run();
+        Assertions.assertEquals(List.of("hello", "HELLO"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void invalidOperandPreservesPatternScopeTest() {
+        for (String code : List.of(
+                "if (1 is int n && n > 0) { intStorage.add(n); }",
+                "if (!(1 is int n && missing)) {} else { intStorage.add(n); }")) {
+            var diagnostics = getDiagnostics(ApiRoot.class, code);
+            Assertions.assertEquals(List.of(BinderErrors.NameDoesNotExist.code()),
+                    diagnostics.stream().map(d -> d.code).toList(), code);
+        }
+    }
+
+    @Test
+    public void unusedDeclarationWithScopeTest() {
+        compile(ApiRoot.class, """
+                if (1 is int first && 2L is long second) {}
+                if (1 is not int third) {} else {}
+                if (1 is not int fourth || 2 is not int fifth) { return; }
+                boolStorage.add(true);
+                """).run();
+        Assertions.assertEquals(List.of(true), ApiRoot.boolStorage.list);
     }
 
     @Test
@@ -52,7 +127,9 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 function yes(value: boolean): boolean = value;
                 if (yes("hello" is string text)) { stringStorage.add(text); }
                 """);
-        Assertions.assertEquals(List.of(BinderErrors.NameDoesNotExist.code()), diagnostics.stream().map(d -> d.code).toList());
+        Assertions.assertEquals(
+                List.of(BinderErrors.PatternVariableWithoutScope.code(), BinderErrors.NameDoesNotExist.code()),
+                diagnostics.stream().map(d -> d.code).toList());
     }
 
     @Test
@@ -255,6 +332,14 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         comparator.assertEquals(
                 List.of(
                         new DiagnosticMessage(
+                                BinderErrors.PatternVariableWithoutScope,
+                                new SingleLineTextRange(5, 22, 108, 3),
+                                "str"),
+                        new DiagnosticMessage(
+                                BinderErrors.PatternVariableWithoutScope,
+                                new SingleLineTextRange(5, 43, 129, 1),
+                                "i"),
+                        new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
                                 new SingleLineTextRange(6, 23, 156, 3),
                                 "str"),
@@ -280,6 +365,14 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
 
         comparator.assertEquals(
                 List.of(
+                        new DiagnosticMessage(
+                                BinderErrors.PatternVariableWithoutScope,
+                                new SingleLineTextRange(5, 18, 104, 3),
+                                "str"),
+                        new DiagnosticMessage(
+                                BinderErrors.PatternVariableWithoutScope,
+                                new SingleLineTextRange(5, 35, 121, 1),
+                                "i"),
                         new DiagnosticMessage(
                                 BinderErrors.NameDoesNotExist,
                                 new SingleLineTextRange(6, 23, 148, 3),

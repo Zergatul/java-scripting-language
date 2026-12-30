@@ -436,7 +436,7 @@ if (o is string str) {
 } else {
     // but not here
 }
-if (o is int i) {
+if (o is not int i) {
     // i is not defined here
 } else {
     // i can be used here
@@ -447,7 +447,7 @@ if (o is not float f) {
 // f can be used here
 ```
 
-Multiple declaration patterns are support in single condition:
+A single condition can declare several variables.
 ```c#
 let o1: Object = func1();
 let o2: Object = func1();
@@ -457,7 +457,17 @@ if (o1 is string str && o2 is int x) {
 }
 ```
 
-However, pattern variables can't be used in the same expression:
+A pattern variable must have a scope in an `if` branch or after an early exit.
+You can leave the variable unused. If you only need a boolean, omit the name.
+
+```ts
+let result = o1 is string;
+check(o1 is string);
+check(o1 is string str); // B116 because the call only receives a boolean
+if (o1 is string str || o2 is int x) {} // B116 for both names
+```
+
+Pattern variables can't be used in the same expression.
 ```c#
 let o1: Object = func1();
 // will not work, str is not defined here

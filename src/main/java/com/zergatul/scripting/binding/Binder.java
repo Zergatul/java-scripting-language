@@ -841,6 +841,9 @@ public class Binder {
             fallthroughLocals = flow.whenTrueLocals();
         }
 
+        if (statement.elseStatement == null && !thenTerminates) {
+            reportUnscopedPatterns(flow.whenFalseLocals());
+        }
         addVariablesToContext(fallthroughLocals);
 
         return new BoundIfStatementNode(statement, condition, thenStatement, elseStatement, new FallthroughFlow(flow, fallthroughLocals));
@@ -1180,7 +1183,10 @@ public class Binder {
             return bindInteger64LiteralExpression(literal.withSign(unary.operator));
         }
 
-        BoundExpressionNode operand = bindExpression(unary.operand);
+        return bindUnaryExpression(unary, bindExpression(unary.operand));
+    }
+
+    private BoundUnaryExpressionNode bindUnaryExpression(UnaryExpressionNode unary, BoundExpressionNode operand) {
         UnaryOperation operation = resolveUnaryOperation(unary.operator.operator, operand.type);
         BoundUnaryOperatorNode operator;
         if (operation != null) {
@@ -1206,6 +1212,10 @@ public class Binder {
                 bindExpressionOrThrow(binary.right, null) :
                 bindExpression(binary.right);
 
+        return bindBinaryExpression(binary, left, right);
+    }
+
+    private BoundBinaryExpressionNode bindBinaryExpression(BinaryExpressionNode binary, BoundExpressionNode left, BoundExpressionNode right) {
         BinaryOperationResolveResult result = resolveBinaryOperation(left.type, binary.operator.operator, right.type, true);
         if (result == null) {
             addDiagnostic(
@@ -1229,10 +1239,19 @@ public class Binder {
         return new BoundBinaryExpressionNode(binary, left, operator, right);
     }
 
-    private BoundIsExpressionNode bindIsExpression(IsExpressionNode is) {
-        BoundExpressionNode expression = bindExpression(is.expression);
-        BoundPatternNode pattern = bindPattern(is.pattern).pattern;
-        return new BoundIsExpressionNode(is, expression, pattern);
+    private BoundExpressionNode bindIsExpression(IsExpressionNode is) {
+        // An ordinary expression consumes the boolean without introducing a scope.
+        ConditionFlow flow = bindIsExpressionAsCondition(is);
+        reportUnscopedPatterns(flow.allLocals());
+        return flow.expression();
+    }
+
+    private void reportUnscopedPatterns(List<SymbolRef> locals) {
+        for (SymbolRef ref : locals) {
+            Symbol variable = ref.get();
+            diagnostics.add(new DiagnosticMessage(
+                    BinderErrors.PatternVariableWithoutScope, variable.getDefinition(), variable.getName()));
+        }
     }
 
     private ConditionFlow bindParenthesizedExpressionAsCondition(ParenthesizedExpressionNode parenthesized) {
@@ -1255,23 +1274,16 @@ public class Binder {
     }
 
     private ConditionFlow bindUnaryExpressionAsCondition(UnaryExpressionNode unary) {
-        UnaryOperator operator = unary.operator.operator;
-        if (operator == UnaryOperator.NOT) {
-            ConditionFlow inner = bindExpressionAsConditionFlow(unary.operand);
-            if (inner.expression().type == SBoolean.instance) {
-                UnaryOperation operation = SBoolean.NOT.value();
-                BoundUnaryOperatorNode boundOperator = new BoundUnaryOperatorNode(unary.operator, operation);
-                return new ConditionFlow(
-                        new BoundUnaryExpressionNode(unary, boundOperator, inner.expression()),
-                        inner.whenFalseLocals(),
-                        inner.whenTrueLocals(),
-                        inner.allLocals());
-            }
+        if (unary.operator.operator != UnaryOperator.NOT) {
+            return new ConditionFlow(bindUnaryExpression(unary));
         }
 
-        // TODO: double binding when condition above fails?
-
-        return new ConditionFlow(bindUnaryExpression(unary));
+        ConditionFlow inner = bindExpressionAsConditionFlow(unary.operand);
+        return new ConditionFlow(
+                bindUnaryExpression(unary, inner.expression()),
+                inner.whenFalseLocals(),
+                inner.whenTrueLocals(),
+                inner.allLocals());
     }
 
     private ConditionFlow bindBinaryExpressionAsCondition(BinaryExpressionNode binary) {
@@ -1298,41 +1310,33 @@ public class Binder {
         };
 
         BinaryOperator operator = binary.operator.operator;
-        if (operator == BinaryOperator.BOOLEAN_AND || operator == BinaryOperator.BOOLEAN_OR) {
-            ConditionFlow left = bindExpressionAsConditionFlow(binary.left);
-            ConditionFlow right = bindExpressionAsConditionFlow(binary.right);
-            if (left.expression().type == SBoolean.instance && right.expression().type == SBoolean.instance) {
-                BinaryOperation operation = operator == BinaryOperator.BOOLEAN_AND ? SBoolean.BOOLEAN_AND.value() : SBoolean.BOOLEAN_OR.value();
-                if (operation == null) {
-                    throw new InternalException();
-                }
-                BoundBinaryOperatorNode boundOperator = new BoundBinaryOperatorNode(binary.operator, operation);
-
-                List<SymbolRef> whenTrueLocals;
-                if (operator == BinaryOperator.BOOLEAN_AND) {
-                    whenTrueLocals = merge.apply(left.whenTrueLocals(), right.whenTrueLocals());
-                } else {
-                    whenTrueLocals = List.of();
-                }
-
-                List<SymbolRef> whenFalseLocals;
-                if (operator == BinaryOperator.BOOLEAN_OR) {
-                    whenFalseLocals = merge.apply(left.whenFalseLocals(), right.whenFalseLocals());
-                } else {
-                    whenFalseLocals = List.of();
-                }
-
-                return new ConditionFlow(
-                        new BoundBinaryExpressionNode(binary, left.expression(), boundOperator, right.expression()),
-                        whenTrueLocals,
-                        whenFalseLocals,
-                        Stream.concat(left.allLocals().stream(), right.allLocals().stream()).toList());
-            }
+        if (operator != BinaryOperator.BOOLEAN_AND && operator != BinaryOperator.BOOLEAN_OR) {
+            return new ConditionFlow(bindBinaryExpression(binary));
         }
 
-        // TODO: double binding when condition above fails?
+        ConditionFlow left = bindExpressionAsConditionFlow(binary.left);
+        ConditionFlow right = bindExpressionAsConditionFlow(binary.right);
+        // Either operand can make && false or || true. Declarations
+        // depending on that outcome cannot reach an enclosing scope.
+        List<SymbolRef> whenTrueLocals;
+        List<SymbolRef> whenFalseLocals;
+        if (operator == BinaryOperator.BOOLEAN_AND) {
+            reportUnscopedPatterns(left.whenFalseLocals());
+            reportUnscopedPatterns(right.whenFalseLocals());
+            whenTrueLocals = merge.apply(left.whenTrueLocals(), right.whenTrueLocals());
+            whenFalseLocals = List.of();
+        } else {
+            reportUnscopedPatterns(left.whenTrueLocals());
+            reportUnscopedPatterns(right.whenTrueLocals());
+            whenTrueLocals = List.of();
+            whenFalseLocals = merge.apply(left.whenFalseLocals(), right.whenFalseLocals());
+        }
 
-        return new ConditionFlow(bindBinaryExpression(binary));
+        return new ConditionFlow(
+                bindBinaryExpression(binary, left.expression(), right.expression()),
+                whenTrueLocals,
+                whenFalseLocals,
+                Stream.concat(left.allLocals().stream(), right.allLocals().stream()).toList());
     }
 
     private PatternFlow bindPattern(PatternNode pattern) {
@@ -1375,7 +1379,7 @@ public class Binder {
                             declarationPatternNode.identifier,
                             name);
                 } else {
-                    LocalVariable variable = new LocalVariable(name, typeNode.type, pattern.getRange());
+                    LocalVariable variable = new LocalVariable(name, typeNode.type, declarationPatternNode.identifier.getRange());
                     symbolRef = new MutableSymbolRef(variable);
                     whenTrueLocals = List.of(symbolRef);
                 }
@@ -2427,6 +2431,10 @@ public class Binder {
     }
 
     private @Nullable UnaryOperation resolveUnaryOperation(UnaryOperator operator, SType type) {
+        if (type == SUnknown.instance) {
+            return UndefinedUnaryOperation.instance;
+        }
+
         for (UnaryOperation operation : declarationTable.appendExtensionUnaryOperations(type, type.getUnaryOperations())) {
             if (operation.getOperator() != operator) {
                 continue;

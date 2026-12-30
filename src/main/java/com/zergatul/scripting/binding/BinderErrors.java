@@ -123,5 +123,7 @@ public class BinderErrors {
 
     public static final ErrorCode ArgumentInferenceLimit = new ErrorCode("B115", "Too many possible argument types. Specify the type arguments in the nested call.");
 
+    public static final ErrorCode PatternVariableWithoutScope = new ErrorCode("B116", "Pattern variable '%s' is not available in any scope. Remove the variable name to use a type check.");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

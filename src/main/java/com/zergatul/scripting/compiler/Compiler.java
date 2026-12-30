@@ -3235,7 +3235,7 @@ public class Compiler {
         // at this stage 'current' cannot be BoundNotPattern
         switch (current.getNodeType()) {
             case CONSTANT_PATTERN -> compileConstantPatternCheck(visitor, is, not, (BoundConstantPatternNode) current);
-            case TYPE_PATTERN -> compileTypePatternCheck(visitor, is, not, ((BoundTypePatternNode) current).typeNode.type);
+            case TYPE_PATTERN -> compileTypePatternCheck(visitor, is, not, (BoundTypePatternNode) current);
             case DECLARATION_PATTERN -> compileDeclarationPatternCheck(visitor, context, is, not, (BoundDeclarationPatternNode) current);
             default -> throw new InternalException();
         }
@@ -3441,15 +3441,15 @@ public class Compiler {
         visitor.visitLabel(endLabel);
     }
 
-    private void compileTypePatternCheck(MethodVisitor visitor, BoundIsExpressionNode is, boolean not, SType type) {
+    private void compileTypePatternCheck(MethodVisitor visitor, BoundIsExpressionNode is, boolean not, BoundTypePatternNode pattern) {
         if (is.expression.type instanceof SValueType valueType) {
             valueType.compileBoxing(visitor);
         }
 
-        if (type instanceof SValueType valueType) {
+        if (pattern.typeNode.type instanceof SValueType valueType) {
             visitor.visitTypeInsn(INSTANCEOF, valueType.getBoxed().getInternalName());
         } else {
-            visitor.visitTypeInsn(INSTANCEOF, type.getInternalName());
+            visitor.visitTypeInsn(INSTANCEOF, pattern.typeNode.type.getInternalName());
         }
 
         if (not) {
@@ -3459,15 +3459,6 @@ public class Compiler {
     }
 
     private void compileDeclarationPatternCheck(MethodVisitor visitor, CompilerContext context, BoundIsExpressionNode is, boolean not, BoundDeclarationPatternNode pattern) {
-        // A declaration inside an argument produces only a boolean. No
-        // condition scope allocates a slot for that name. Lifted variables
-        // can still be read through a capture with a separate symbol ref.
-        SymbolRef ref = pattern.symbolNode.symbolRef;
-        if (ref.get() instanceof LocalVariable && ref.getReferences().isEmpty()) {
-            compileTypePatternCheck(visitor, is, not, pattern.typeNode.type);
-            return;
-        }
-
         if (is.expression.type instanceof SValueType valueType) {
             valueType.compileBoxing(visitor);
         }
@@ -3499,7 +3490,7 @@ public class Compiler {
         if (pattern.typeNode.type instanceof SValueType valueType) {
             valueType.compileUnboxing(visitor);
         }
-        ref.asVariable().compileStore(context, visitor);
+        pattern.symbolNode.symbolRef.asVariable().compileStore(context, visitor);
         // ..., <instanceof>
         visitor.visitJumpInsn(GOTO, endLabel);
 

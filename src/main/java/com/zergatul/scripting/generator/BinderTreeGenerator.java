@@ -283,6 +283,13 @@ public class BinderTreeGenerator {
     }
 
     private void rewriteAsync(BoundIfStatementNode node) {
+        // The test is stored before the generated if, outside the scope that
+        // normally allocates pattern locals. Its branches run in separate states.
+        for (SymbolRef ref : node.flow.allLocals()) {
+            if (ref.get() instanceof LocalVariable local) {
+                ref.set(new LiftedVariable(local));
+            }
+        }
         rewriteBranches(node.condition,
                 () -> rewriteStatement(node.thenStatement),
                 node.elseStatement == null ? null : () -> rewriteStatement(node.elseStatement));
