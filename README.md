@@ -763,6 +763,12 @@ An unconstrained type parameter defaults to its first declared bound, usually `J
 If no single default satisfies all bounds, the compiler keeps the parameter unknown and enforces its bounds.
 Omitting the angle brackets keeps the raw type.
 
+Java constructors can declare their own type parameters. The compiler infers them
+from the arguments to `new` and `base(...)`, even on a non-generic class. For example,
+if `Box<T>` has a constructor `<U extends T> Box(U value)`, then `new Box<string>("abc")`
+is valid and `new Box<string>(42)` fails the bound check.
+Using the raw class `Box` keeps the constructor parameter types erased.
+
 An async script function returning `int` produces a value assignable to `CompletableFuture<int>`.
 An async function returning `void` uses `CompletableFuture<Java::java.lang.Void>`.
 

@@ -271,31 +271,8 @@ public class Binder {
                         .filter(this::isConstructorAccessibleFromSubclass)
                         .toList();
             }
-            BindInvocableArgsResult<ConstructorReference> result = bindInvocableArguments(
-                    constructorNode.initializer.arguments,
-                    candidates,
-                    UnknownConstructorReference.instance);
-
-            if (result.noInvocables) {
-                addDiagnostic(
-                        BinderErrors.NoConstructors,
-                        constructorNode.initializer,
-                        constructorOwner.toString());
-            } else if (result.noOverload) {
-                addDiagnostic(
-                        BinderErrors.NoOverloadedConstructors,
-                        constructorNode.initializer,
-                        constructorOwner.toString(),
-                        constructorNode.initializer.arguments.arguments.size(),
-                        formatCandidates(candidates));
-            } else if (result.noArgumentConversions) {
-                addDiagnostic(
-                        BinderErrors.ConstructorInvalidArguments,
-                        constructorNode.initializer.arguments,
-                        constructorOwner,
-                        formatArgumentTypes(result.argumentsListNode),
-                        formatCandidates(candidates));
-            }
+            var result = bindConstructorArguments(constructorNode.initializer, constructorNode.initializer.arguments,
+                    constructorOwner, candidates, false, null);
 
             return new BoundConstructorInitializerNode(
                     constructorNode.initializer,
@@ -1814,10 +1791,18 @@ public class Binder {
     }
 
     private List<SType> inferLambdaReturns(BoundExpressionNode argument, SFunctionalInterface target) {
+        return inferLambdaReturns(argument, target, false);
+    }
+
+    private List<SType> inferLambdaReturns(BoundExpressionNode argument, SFunctionalInterface target, boolean deferOpenResults) {
         if (!(argument instanceof BoundUnconvertedLambdaExpressionNode lambda)) {
             return List.of();
         }
-        return tryLambda(lambda, target, SUnknown.instance).returns.stream().map(r -> r.type).toList();
+        var trial = tryLambda(lambda, target, SUnknown.instance);
+        return trial.returns.stream()
+                .filter(result -> !deferOpenResults || !trial.targetDependent || openResult(result) == null)
+                .map(result -> result.type)
+                .toList();
     }
 
     private LambdaTrial tryLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target, SType result) {
@@ -2023,36 +2008,7 @@ public class Binder {
         List<ConstructorReference> candidates = type.getConstructors().stream()
                 .filter(this::isConstructorAccessibleForObjectCreation)
                 .toList();
-        var arguments = bindArguments(expression.arguments);
-        Map<ConstructorReference, Original<ConstructorReference>> originals = Map.of();
-        if (diamond != null && type != SUnknown.instance) {
-            originals = new IdentityHashMap<>();
-            if (expected == SUnknown.instance) {
-                targetDependentReturn = true;
-            }
-            List<ConstructorReference> inferred = new ArrayList<>();
-            JavaInvocable.BoundViolation violation = null;
-            for (var candidate : candidates) {
-                if (candidate instanceof NativeConstructorReference constructor &&
-                        constructor.getParameterCount() == arguments.types.size()) {
-                    var specialization = inferDiamond(constructor, arguments, expected, originals);
-                    if (specialization.violation() == null) {
-                        inferred.add(specialization.constructor());
-                    } else {
-                        violation = specialization.violation();
-                    }
-                }
-            }
-            if (!inferred.isEmpty()) {
-                candidates = inferred;
-            } else if (violation != null) {
-                addDiagnostic(BinderErrors.InvalidTypeArgumentBound, diamond,
-                        violation.argument(), violation.bound(), violation.parameter());
-                candidates = List.of();
-                type = SUnknown.instance;
-            }
-        }
-        var result = bindInvocableArguments(expression.arguments, candidates, UnknownConstructorReference.instance, arguments, originals);
+        var result = bindConstructorArguments(expression, expression.arguments, type, candidates, diamond != null, expected);
         BoundTypeNode typeNode = base;
         if (diamond != null) {
             if (result.invocable instanceof NativeConstructorReference constructor) {
@@ -2063,22 +2019,6 @@ public class Binder {
                     result.invocable == UnknownConstructorReference.instance ? SUnknown.instance : type);
         }
 
-        if (result.noOverload) {
-            if (type != SUnknown.instance) {
-                addDiagnostic(
-                        BinderErrors.NoOverloadedConstructors,
-                        expression,
-                        type.toString(), expression.arguments.arguments.size(), formatCandidates(candidates));
-            }
-        } else if (result.noArgumentConversions) {
-            addDiagnostic(
-                    BinderErrors.ConstructorInvalidArguments,
-                    expression.arguments,
-                    type,
-                    formatArgumentTypes(result.argumentsListNode),
-                    formatCandidates(candidates));
-        }
-
         return new BoundObjectCreationExpressionNode(
                 expression,
                 typeNode,
@@ -2086,21 +2026,87 @@ public class Binder {
                 result.argumentsListNode);
     }
 
-    private NativeConstructorReference.Specialization inferDiamond(
-            NativeConstructorReference constructor, InvocationArguments arguments, @Nullable SType expected,
+    private BindInvocableArgsResult<ConstructorReference> bindConstructorArguments(
+            ParserNode call, ArgumentsListNode node, SType owner, List<ConstructorReference> candidates,
+            boolean diamond, @Nullable SType expected
+    ) {
+        var arguments = bindArguments(node);
+        int count = arguments.types.size();
+        if (diamond && owner != SUnknown.instance && expected == SUnknown.instance) {
+            targetDependentReturn = true;
+        }
+
+        Map<ConstructorReference, Original<ConstructorReference>> originals = Map.of();
+        JavaInvocable.BoundViolation violation = null;
+        if (diamond || candidates.stream().anyMatch(c -> c instanceof NativeConstructorReference java &&
+                java.getParameterCount() == count && java.canInferTypeArguments())) {
+            originals = new IdentityHashMap<>();
+            List<ConstructorReference> inferred = new ArrayList<>();
+            for (var candidate : candidates) {
+                if (!(candidate instanceof NativeConstructorReference constructor) || constructor.getParameterCount() != count) {
+                    continue;
+                }
+                if (diamond || constructor.canInferTypeArguments()) {
+                    var specialization = inferConstructor(constructor, arguments, diamond, expected, originals);
+                    if (specialization.violation() != null) {
+                        violation = specialization.violation();
+                        continue;
+                    }
+                    candidate = specialization.constructor();
+                }
+                inferred.add(candidate);
+            }
+            if (!inferred.isEmpty() || violation != null) {
+                candidates = inferred;
+            }
+        }
+
+        var result = bindInvocableArguments(node, candidates, UnknownConstructorReference.instance, arguments, originals);
+        if (result.noInvocables && violation != null) {
+            addDiagnostic(BinderErrors.InvalidTypeArgumentBound,
+                    call instanceof ObjectCreationExpressionNode creation ? creation.typeNode : call,
+                    violation.argument(), violation.bound(), violation.parameter());
+        } else if (result.noInvocables && call instanceof ConstructorInitializerNode) {
+            addDiagnostic(BinderErrors.NoConstructors, call, owner.toString());
+        } else if (result.noOverload) {
+            if (owner != SUnknown.instance) {
+                addDiagnostic(BinderErrors.NoOverloadedConstructors, call, owner.toString(), count, formatCandidates(candidates));
+            }
+        } else if (result.noArgumentConversions) {
+            addDiagnostic(BinderErrors.ConstructorInvalidArguments, node, owner,
+                    formatArgumentTypes(result.argumentsListNode), formatCandidates(candidates));
+        }
+        return result;
+    }
+
+    private NativeConstructorReference.Specialization inferConstructor(
+            NativeConstructorReference constructor, InvocationArguments arguments, boolean diamond, @Nullable SType expected,
             Map<ConstructorReference, Original<ConstructorReference>> originals
     ) {
         BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
                 (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target);
-        var refined = constructor.inferDiamond(arguments.types, arguments.deferred, expected, returns);
+        var refined = constructor.infer(diamond, arguments.types, arguments.deferred, expected, returns);
         if (!arguments.deferred.isEmpty()) {
-            var original = constructor.inferDiamond(arguments.types, Map.of(), expected, returns);
+            var original = constructor.infer(diamond, arguments.types, Map.of(), expected, returns);
             if (original.violation() == null) {
                 if (refined.violation() != null) {
                     return original;
                 }
                 boolean preserve = refined.constructor().getOwner().equals(original.constructor().getOwner());
                 originals.put(refined.constructor(), new Original<>(original.constructor(), preserve));
+            }
+        }
+        if (refined.violation() != null && (!arguments.deferred.isEmpty() ||
+                arguments.expressions.stream().anyMatch(BoundUnconvertedLambdaExpressionNode.class::isInstance))) {
+            // An open call such as List::of() can fail U extends T until T
+            // supplies its target. Retry without the open results, retaining
+            // all concrete evidence. Argument conversion checks the new targets.
+            var inputs = new ArrayList<>(arguments.types);
+            arguments.deferred.keySet().forEach(index -> inputs.set(index, SUnknown.instance));
+            var bounded = constructor.infer(diamond, inputs, Map.of(), expected,
+                    (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target, true));
+            if (bounded.violation() == null) {
+                return bounded;
             }
         }
         return refined;

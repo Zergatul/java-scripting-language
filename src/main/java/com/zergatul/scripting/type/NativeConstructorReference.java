@@ -36,7 +36,7 @@ public class NativeConstructorReference extends ConstructorReference implements 
     }
 
     private NativeConstructorReference(
-            NativeConstructorReference original, SClassType owner, JavaTypeContext types, @Nullable TypeSignature openResult
+            NativeConstructorReference original, @Nullable SClassType owner, JavaTypeContext types, @Nullable TypeSignature openResult
     ) {
         this.constructor = original.constructor;
         this.owner = owner;
@@ -53,11 +53,36 @@ public class NativeConstructorReference extends ConstructorReference implements 
         return constructor.getParameterCount();
     }
 
+    public boolean canInferTypeArguments() {
+        // A raw class erases its constructors' own type parameters too.
+        return constructor.getTypeParameters().length > 0 &&
+                (constructor.getDeclaringClass().getTypeParameters().length == 0 ||
+                        owner != null && owner.getSignature() != null);
+    }
+
     public @Nullable TypeSignature getOpenResult() {
         return openResult;
     }
 
     public record Specialization(NativeConstructorReference constructor, @Nullable BoundViolation violation) {}
+
+    public Specialization infer(
+            boolean diamond, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+    ) {
+        if (diamond) {
+            return inferDiamond(arguments, deferred, expected, lambdaReturns);
+        }
+
+        // The owner is already fixed. Only the constructor's own variables
+        // participate, but their bounds can refer to the owner's arguments.
+        var variables = constructor.getTypeParameters();
+        var result = JavaMethodInference.infer(constructor, variables, types, TypeSignature.of(getOwner()),
+                arguments, deferred, null, lambdaReturns);
+        var context = types.withArguments(variables, result.bindings());
+        return new Specialization(new NativeConstructorReference(this, owner, context, null),
+                context.checkTypeArguments(variables));
+    }
 
     public Specialization inferDiamond(
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,

@@ -64,7 +64,7 @@ final class JavaMethodInference {
         }
         // A supplier can determine the input of another callback, even when
         // the consumer occurs first. Never guess parameter types from a body.
-        var bindings = inference.solve();
+        var bindings = inference.solve(owner);
         TypeSignature openResult = null;
         boolean useFallback = !deferred.isEmpty();
         while (true) {
@@ -115,7 +115,7 @@ final class JavaMethodInference {
                     return new Result(bindings, result.isClosed() ? openResult : result);
                 }
             }
-            inference.solve().forEach(bindings::putIfAbsent);
+            inference.solve(owner).forEach(bindings::putIfAbsent);
         }
     }
 
@@ -320,7 +320,7 @@ final class JavaMethodInference {
         return SClassType.javaView(actual).asSupertype(target);
     }
 
-    private Map<TypeVariable<?>, TypeSignature> solve() {
+    private Map<TypeVariable<?>, TypeSignature> solve(JavaTypeContext owner) {
         // A bound such as U extends Iterable<T> can reveal T even when only
         // U occurs in the arguments. Expand each variable once for F-bounds.
         Set<TypeVariable<?>> expanded = new HashSet<>();
@@ -329,12 +329,19 @@ final class JavaMethodInference {
                 if (expanded.add(parameter)) {
                     Constraints bounds = constraints.get(parameter);
                     for (var bound : parameter.getBounds()) {
-                        if (bound instanceof Class<?> clazz) {
-                            if (clazz != Object.class) {
-                                bounds.add(SType.fromJavaType(clazz), Relation.UPPER);
-                            }
-                        } else {
-                            collect(TypeSignature.fromJava(bound), bounds.choose(), Relation.LOWER);
+                        if (bound == Object.class) {
+                            continue;
+                        }
+                        // For U extends T, a fixed T is also a possible common
+                        // type for U's arguments (e.g. Integer and Long). T can
+                        // come from the owner or an invariant diamond target.
+                        TypeSignature signature = owner.signature(bound);
+                        SType upper = fixedUpperBound(signature, owner);
+                        if (upper != null) {
+                            bounds.add(upper, Relation.UPPER);
+                        }
+                        if (!signature.isClosed()) {
+                            collect(signature, bounds.choose(), Relation.LOWER);
                         }
                     }
                 }
@@ -344,6 +351,19 @@ final class JavaMethodInference {
         Map<TypeVariable<?>, TypeSignature> result = new HashMap<>();
         constraints.forEach((parameter, bounds) -> result.put(parameter, signature(bounds.choose())));
         return result;
+    }
+
+    private @Nullable SType fixedUpperBound(TypeSignature signature, JavaTypeContext owner) {
+        // Follow U extends V extends T before propagating U's lower bound
+        // to V. Stop at a parameterized bound, including a recursive one.
+        for (int i = 0; i < variables.size() && signature instanceof Variable variable; i++) {
+            Constraints target = constraints.get(variable.parameter());
+            if (target != null && target.exact != null) {
+                return target.exact;
+            }
+            signature = owner.signature(variable.parameter().getBounds()[0]);
+        }
+        return signature.isClosed() ? JavaTypeContext.project(signature) : null;
     }
 
     // A projected callable or a raw future may have no recoverable arguments.
