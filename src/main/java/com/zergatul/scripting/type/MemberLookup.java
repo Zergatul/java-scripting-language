@@ -1,6 +1,7 @@
 package com.zergatul.scripting.type;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,13 +33,18 @@ public final class MemberLookup {
     }
 
     private static List<MethodReference> getMethods(SType type, boolean includeObject) {
-        Map<MethodKey, MethodReference> methods = new LinkedHashMap<>();
-        collectMethods(type, true, methods, new HashSet<>());
+        List<MethodReference> methods = new ArrayList<>();
+        Map<MethodKey, SType> owners = new HashMap<>();
+        collectMethods(type, true, methods, owners, new HashSet<>());
         // Interfaces have no Object base. Add these last so a more specific declaration always wins.
         if (includeObject && type instanceof SReferenceType && type != SJavaObject.instance) {
-            OBJECT_METHODS.forEach(methods::putIfAbsent);
+            OBJECT_METHODS.forEach((key, method) -> {
+                if (!owners.containsKey(key)) {
+                    methods.add(method);
+                }
+            });
         }
-        return new ArrayList<>(methods.values());
+        return methods;
     }
 
     public static List<PropertyReference> getProperties(SType type) {
@@ -50,7 +56,8 @@ public final class MemberLookup {
     private static void collectMethods(
             SType type,
             boolean root,
-            Map<MethodKey, MethodReference> methods,
+            List<MethodReference> methods,
+            Map<MethodKey, SType> owners,
             Set<SType> visited
     ) {
         if (type == null || (!root && type == SJavaObject.instance) || !visited.add(type)) {
@@ -59,13 +66,28 @@ public final class MemberLookup {
 
         for (MethodReference method : type.getDeclaredMethods()) {
             if (root || (!method.isStatic() && method.getVisibility() != Visibility.PRIVATE)) {
-                methods.putIfAbsent(new MethodKey(method), method);
+                // Substitution can give distinct Java overloads the same parameter
+                // types. Keep siblings for method type argument resolution, while
+                // still hiding signatures overridden by a more derived type.
+                MethodKey key = new MethodKey(method);
+                if (!root && key.arity > 0) {
+                    // A non-generic declaration can override a generic method
+                    // by implementing its erased signature.
+                    SType erasedOwner = owners.get(new MethodKey(key.name, key.parameters, key.isStatic, 0));
+                    if (erasedOwner != null && erasedOwner != type) {
+                        continue;
+                    }
+                }
+                SType owner = owners.putIfAbsent(key, type);
+                if (owner == null || owner == type && method instanceof NativeMethodReference) {
+                    methods.add(method);
+                }
             }
         }
 
-        collectMethods(type.getBaseType(), false, methods, visited);
+        collectMethods(type.getBaseType(), false, methods, owners, visited);
         for (SType interfaceType : type.getInterfaces()) {
-            collectMethods(interfaceType, false, methods, visited);
+            collectMethods(interfaceType, false, methods, owners, visited);
         }
     }
 
@@ -91,19 +113,20 @@ public final class MemberLookup {
         }
     }
 
-    private record MethodKey(String name, List<SType> parameters, boolean isStatic) {
+    private record MethodKey(String name, List<SType> parameters, boolean isStatic, int arity) {
 
         private MethodKey(MethodReference method) {
             // An inherited accept(T) and an overriding accept(String) have
             // different JVM descriptors but the same signature on Consumer<String>.
-            this(method.getName(), method.getParameterTypes(), method.isStatic());
+            this(method.getName(), method.getParameterTypes(), method.isStatic(),
+                    method instanceof NativeMethodReference java ? java.getUnderlying().getTypeParameters().length : 0);
         }
 
         @Override
         public int hashCode() {
             // Some SType implementations have semantic equals without a matching hashCode.
             // Keep the hash coarse and let List.equals compare the parameter types.
-            return Objects.hash(name, parameters.size(), isStatic);
+            return Objects.hash(name, parameters.size(), isStatic, arity);
         }
     }
 

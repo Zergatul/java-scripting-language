@@ -114,5 +114,8 @@ public class BinderErrors {
     public static final ErrorCode ConflictingInterfaceArguments = new ErrorCode("B109", "Cannot inherit both '%s' and '%s'");
     public static final ErrorCode InheritedMethodErasureClash = new ErrorCode("B110", "Method '%s' has the same erased parameters as an inherited method with a different signature");
 
+    public static final ErrorCode TypeArgumentsNotAllowed = new ErrorCode("B111", "Only generic Java methods accept type arguments");
+    public static final ErrorCode GenericMethodArityMismatch = new ErrorCode("B112", "No overload of '%s' accepts %d type argument(s)");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

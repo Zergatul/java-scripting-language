@@ -2,6 +2,7 @@ package com.zergatul.scripting.parser.nodes;
 
 public enum ParserNodeType {
     ARGUMENTS_LIST,
+    TYPE_ARGUMENT_LIST,
     ARRAY_TYPE,
     ASSIGNMENT_OPERATOR,
     ASSIGNMENT_STATEMENT,

@@ -36,6 +36,32 @@ public class NativeMethodReference extends MethodReference {
         this.method = method;
     }
 
+    public record BoundViolation(int index, String parameter, SType argument, SType bound) {}
+
+    public record Specialization(NativeMethodReference method, @Nullable BoundViolation violation) {}
+
+    public Specialization specialize(List<SType> arguments) {
+        var candidate = new NativeMethodReference(method, owner, types.forMethod(method, arguments));
+        return new Specialization(candidate, candidate.checkTypeArguments());
+    }
+
+    private @Nullable BoundViolation checkTypeArguments() {
+        var parameters = method.getTypeParameters();
+        for (int i = 0; i < parameters.length; i++) {
+            SType argument = types.argument(parameters[i]);
+            for (var constraint : parameters[i].getBounds()) {
+                if (constraint == Object.class) {
+                    continue;
+                }
+                SType bound = types.resolve(constraint);
+                if (!argument.isInstanceOf(bound)) {
+                    return new BoundViolation(i, parameters[i].getName(), argument, bound);
+                }
+            }
+        }
+        return null;
+    }
+
     public boolean requiresBridge() {
         return owner instanceof SClassType clazz && clazz.getSignature() != null &&
                 (!getReturn().hasErasure(method.getReturnType()) || !hasSameErasedParameters(getParameterTypes()));

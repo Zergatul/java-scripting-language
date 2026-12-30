@@ -1164,9 +1164,26 @@ public class Parser {
     private ExpressionNode parsePostFixExpression(ExpressionNode expression) {
         while (true) {
             switch (current.getTokenType()) {
-                case LEFT_PARENTHESES -> {
+                case LEFT_PARENTHESES -> expression = new InvocationExpressionNode(expression, parseArgumentsList());
+
+                case LESS -> {
+                    // Keep f(a < b, c > (d)) as two comparisons.
+                    if (!(expression instanceof NameExpressionNode || expression instanceof MemberAccessExpressionNode) ||
+                            expression.getRange().getPosition() + expression.getRange().getLength() != current.getRange().getPosition()) {
+                        return expression;
+                    }
+                    // Only commit to a generic call once the entire <...>( prefix
+                    // matches. Otherwise leave the comparison to parseExpression.
+                    LookAhead ahead = new LookAhead();
+                    TypeArgumentListNode types = parseTypeArguments(false);
+                    if (types.close.isMissing() || current.isNot(TokenType.LEFT_PARENTHESES) ||
+                            diagnostics.size() != ahead.diagnosticCount && types.arguments.getNodes().stream()
+                                    .noneMatch(t -> t instanceof InvalidTypeNode invalid && invalid.token.isMissing())) {
+                        ahead.rollback();
+                        return expression;
+                    }
                     ArgumentsListNode arguments = parseArgumentsList();
-                    expression = new InvocationExpressionNode(expression, arguments, TextRange.combine(expression, arguments));
+                    expression = new InvocationExpressionNode(expression, types, arguments, TextRange.combine(expression, arguments));
                 }
 
                 case LEFT_SQUARE_BRACKET -> {
@@ -1659,11 +1676,11 @@ public class Parser {
             // After 'as' and 'is', a less-than operator may start the next expression.
             // Even a complete argument list may span two comparisons: f(n as I < x, y > z).
             LookAhead ahead = context == TypeContext.NORMAL ? null : new LookAhead();
-            ParameterizedTypeNode parameterized = parseParameterizedType(type, context);
+            TypeArgumentListNode arguments = parseTypeArguments(context == TypeContext.NORMAL);
             if (ahead != null && (diagnostics.size() != ahead.diagnosticCount || !canFollowTypeArguments(context))) {
                 ahead.rollback();
             } else {
-                type = parameterized;
+                type = new ParameterizedTypeNode(type, arguments.open, arguments.arguments, arguments.close);
             }
         }
 
@@ -1697,7 +1714,7 @@ public class Parser {
         return !isPossibleExpression();
     }
 
-    private ParameterizedTypeNode parseParameterizedType(TypeNode base, TypeContext context) {
+    private TypeArgumentListNode parseTypeArguments(boolean splitGreaterEqual) {
         Token open = advance(TokenType.LESS);
         SeparatedList<TypeNode> arguments = new SeparatedList<>();
         arguments.add(parseTypeNode());
@@ -1708,7 +1725,7 @@ public class Parser {
 
         // In List<int>=... the lexer sees >=. Split it only when closing a
         // type argument list, without mutating the token queue during lookahead.
-        if (context == TypeContext.NORMAL && current.is(TokenType.GREATER_EQUAL)) {
+        if (splitGreaterEqual && current.is(TokenType.GREATER_EQUAL)) {
             TextRange range = current.getRange();
             Token close = new Token(TokenType.GREATER, current.getLeadingTrivia(), List.of(),
                     new SingleLineTextRange(range.getLine1(), range.getColumn1(), range.getPosition(), 1));
@@ -1721,9 +1738,9 @@ public class Parser {
                 current = new Token(TokenType.EQUAL, List.of(), current.getTrailingTrivia(), range.subRange(1));
             }
             last = close;
-            return new ParameterizedTypeNode(base, open, arguments, close);
+            return new TypeArgumentListNode(open, arguments, close);
         }
-        return new ParameterizedTypeNode(base, open, arguments, advance(TokenType.GREATER));
+        return new TypeArgumentListNode(open, arguments, advance(TokenType.GREATER));
     }
 
     private TypeNode parseParenthesizedOrFunctionType() {

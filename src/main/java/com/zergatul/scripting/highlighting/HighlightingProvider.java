@@ -32,6 +32,7 @@ public class HighlightingProvider {
     private void process(BoundNode node) {
         switch (node.getNodeType()) {
             case ALIASED_TYPE -> process((BoundAliasedTypeNode) node);
+            case TYPE_ARGUMENT_LIST -> process((BoundTypeArgumentListNode) node);
             case ARGUMENTS_LIST -> process((BoundArgumentsListNode) node);
             case ARRAY_CREATION_EXPRESSION -> process((BoundArrayCreationExpressionNode) node);
             case ARRAY_INITIALIZER_EXPRESSION -> process((BoundArrayInitializerExpressionNode) node);
@@ -204,6 +205,9 @@ public class HighlightingProvider {
         process(node.getBaseExpressionSyntaxNode().token);
         process(((MemberAccessExpressionNode) node.syntaxNode.callee).operator);
         process(node.method);
+        if (node.typeArguments != null) {
+            process(node.typeArguments);
+        }
         process(node.arguments);
     }
 
@@ -664,6 +668,9 @@ public class HighlightingProvider {
             process(memberAccess.operator);
         }
         process(node.method);
+        if (node.typeArguments != null) {
+            process(node.typeArguments);
+        }
         process(node.arguments);
     }
 
@@ -715,6 +722,12 @@ public class HighlightingProvider {
         process(node.syntaxNode.openParen);
         process(node.syntaxNode.parameters, node.parameters);
         process(node.syntaxNode.closeParen);
+    }
+
+    private void process(BoundTypeArgumentListNode node) {
+        process(node.syntaxNode.open);
+        process(node.syntaxNode.arguments, node.arguments);
+        process(node.syntaxNode.close);
     }
 
     private void process(BoundParameterizedTypeNode node) {

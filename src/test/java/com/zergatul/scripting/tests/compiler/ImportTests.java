@@ -168,13 +168,15 @@ public class ImportTests extends ComparatorTest {
         Compiler compiler = compiler(new Policy(true, getClass().getClassLoader()) {
             @Override
             public boolean isMethodVisible(Method method) {
-                return method.getDeclaringClass() != Math.class;
+                return method.getDeclaringClass() != Math.class && method.getDeclaringClass() != List.class;
             }
         });
-        var result = compiler.compileInstance("import java.lang.Math; Math::abs(-1);");
-        Assertions.assertFalse(result.isSuccess());
-        Assertions.assertEquals(List.of(BinderErrors.MemberDoesNotExist.code()),
-                result.getDiagnostics().stream().map(d -> d.code).toList());
+        for (String code : List.of("import java.lang.Math; Math::abs(-1);", "import java.util.List; List::of<string>();")) {
+            var result = compiler.compileInstance(code);
+            Assertions.assertFalse(result.isSuccess());
+            Assertions.assertEquals(List.of(BinderErrors.MemberDoesNotExist.code()),
+                    result.getDiagnostics().stream().map(d -> d.code).toList());
+        }
     }
 
     @Test

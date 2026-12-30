@@ -2,6 +2,7 @@ package com.zergatul.scripting.binding.nodes;
 
 public enum BoundNodeType {
     ARGUMENTS_LIST,
+    TYPE_ARGUMENT_LIST,
     ARRAY_TYPE,
     ASSIGNMENT_OPERATOR,
     ASSIGNMENT_STATEMENT,

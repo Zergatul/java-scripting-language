@@ -3,6 +3,7 @@ package com.zergatul.scripting.binding;
 import com.zergatul.scripting.DiagnosticMessage;
 import com.zergatul.scripting.binding.nodes.BoundCustomTypeNode;
 import com.zergatul.scripting.binding.nodes.BoundImportNode;
+import com.zergatul.scripting.binding.nodes.BoundTypeArgumentListNode;
 import com.zergatul.scripting.binding.nodes.BoundTypeNode;
 import com.zergatul.scripting.compiler.CompilationParameters;
 import com.zergatul.scripting.compiler.CompilerContext;
@@ -98,6 +99,51 @@ class JavaTypeResolver {
         }
         SClassType result = (SClassType) signature.toType();
         return base.type instanceof SCustomType ? new SCustomType(result) : result;
+    }
+
+    List<MethodReference> specialize(String name, List<MethodReference> methods, BoundTypeArgumentListNode arguments) {
+        List<SType> types = arguments.arguments.stream().map(argument -> argument.type).toList();
+        if (types.stream().anyMatch(type -> elementType(type) == SUnknown.instance)) {
+            return List.of();
+        }
+
+        boolean generic = false;
+        NativeMethodReference.BoundViolation violation = null;
+        List<MethodReference> candidates = new ArrayList<>();
+        for (MethodReference method : methods) {
+            if (!(method instanceof NativeMethodReference java)) {
+                continue;
+            }
+            int arity = java.getUnderlying().getTypeParameters().length;
+            if (arity == 0) {
+                continue;
+            }
+            generic = true;
+            if (arity != types.size()) {
+                continue;
+            }
+
+            var candidate = java.specialize(types);
+            if (candidate.violation() == null) {
+                candidates.add(candidate.method());
+            } else if (violation == null) {
+                violation = candidate.violation();
+            }
+        }
+
+        // A failed bound eliminates one overload. Report it only if every
+        // candidate of the requested generic arity failed.
+        if (candidates.isEmpty()) {
+            if (violation != null) {
+                diagnostics.add(new DiagnosticMessage(BinderErrors.InvalidTypeArgumentBound, arguments.arguments.get(violation.index()),
+                        violation.argument(), violation.bound(), violation.parameter()));
+            } else if (generic) {
+                diagnostics.add(new DiagnosticMessage(BinderErrors.GenericMethodArityMismatch, arguments, name, types.size()));
+            } else {
+                diagnostics.add(new DiagnosticMessage(BinderErrors.TypeArgumentsNotAllowed, arguments));
+            }
+        }
+        return candidates;
     }
 
     // Aliases and base types can mention script classes before their inheritance is known.

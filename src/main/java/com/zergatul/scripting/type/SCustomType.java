@@ -236,7 +236,13 @@ public class SCustomType extends SReferenceType {
     }
 
     private List<MethodReference> loadInstanceMethods() {
-        return Arrays.stream(this.clazz.getDeclaredMethods())
+        Method[] declared = clazz.getDeclaredMethods();
+        return Arrays.stream(declared)
+                // A covariant return can produce two methods with identical parameters.
+                // Keep visibility bridges that expose a method from a non-public base.
+                .filter(m -> !m.isBridge() || Arrays.stream(declared).noneMatch(other ->
+                        !other.isBridge() && other.getName().equals(m.getName()) &&
+                        Arrays.equals(other.getParameterTypes(), m.getParameterTypes())))
                 .filter(m -> Modifier.isPublic(m.getModifiers()))
                 .filter(m -> !Modifier.isStatic(m.getModifiers()))
                 .filter(m -> m.getDeclaringClass() != Object.class)

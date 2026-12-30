@@ -4,6 +4,11 @@ import com.zergatul.scripting.parser.nodes.*;
 
 public abstract class ParserTreeVisitor {
 
+    public void explicitVisit(TypeArgumentListNode node) {
+        visit(node);
+        node.acceptChildren(this);
+    }
+
     public void explicitVisit(ArgumentsListNode node) {
         visit(node);
         node.acceptChildren(this);
@@ -444,6 +449,7 @@ public abstract class ParserTreeVisitor {
         node.acceptChildren(this);
     }
 
+    public void visit(TypeArgumentListNode node) {}
     public void visit(ArgumentsListNode node) {}
     public void visit(ArrayCreationExpressionNode node) {}
     public void visit(ArrayInitializerExpressionNode node) {}

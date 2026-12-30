@@ -41,7 +41,8 @@ public class JavaTypeTests {
 
     @Test
     public void importedTypeTest() {
-        for (String usage : List.of("let m: Map<string, <cursor>>;", "let m: Map<<cursor>", "new Map<<cursor>")) {
+        for (String usage : List.of("let m: Map<string, <cursor>>;", "let m: Map<<cursor>", "new Map<<cursor>",
+                "Map::of<string, <cursor>>();", "Map::of<<cursor>, int>();")) {
             assertSuggestions("import java.util.Map; " + usage,
                     context -> Lists.of(types, new JavaTypeNameSuggestion(new ClassSuggestion("Map", ClassSuggestionType.CLASS))));
         }

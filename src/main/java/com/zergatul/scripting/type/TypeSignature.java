@@ -46,7 +46,7 @@ public sealed interface TypeSignature {
     }
 
     // Only a direct Java type argument is boxed. In particular, int[] stays int[].
-    private static TypeSignature asArgument(TypeSignature signature) {
+    static TypeSignature asArgument(TypeSignature signature) {
         if (signature instanceof Concrete concrete) {
             if (concrete.type instanceof SValueType value) {
                 return new Concrete(value.getBoxed());

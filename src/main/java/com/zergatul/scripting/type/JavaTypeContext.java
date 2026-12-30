@@ -35,6 +35,24 @@ final class JavaTypeContext {
         }
     }
 
+    private JavaTypeContext(JavaTypeContext owner, TypeVariable<?>[] parameters, List<SType> arguments) {
+        if (parameters.length != arguments.size()) {
+            throw new IllegalArgumentException("Invalid method type argument count");
+        }
+        // Method variables are keyed by declaration, even when they shadow a
+        // class variable with the same name. Preserve the receiver's captures.
+        signature = owner.signature;
+        hasCaptures = owner.hasCaptures;
+        bindings = new HashMap<>(owner.bindings);
+        for (int i = 0; i < parameters.length; i++) {
+            bindings.put(parameters[i], TypeSignature.asArgument(TypeSignature.of(arguments.get(i))));
+        }
+    }
+
+    JavaTypeContext forMethod(Method method, List<SType> arguments) {
+        return new JavaTypeContext(this, method.getTypeParameters(), arguments);
+    }
+
     static JavaTypeContext of(Parameterized signature) {
         return new JavaTypeContext(signature);
     }
@@ -164,7 +182,7 @@ final class JavaTypeContext {
 
     static SType project(TypeSignature signature) {
         // Unbound parameters of raw classes and generic methods retain their
-        // erased types until method type arguments can be supplied or inferred.
+        // erased types when no type arguments are supplied.
         return switch (signature) {
             case Variable variable -> SType.fromJavaType(SType.eraseTypeVariableBound(variable.parameter()));
             case Wildcard wildcard -> project(wildcard.upperBound());

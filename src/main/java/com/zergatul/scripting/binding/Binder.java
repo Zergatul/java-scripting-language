@@ -1503,13 +1503,19 @@ public class Binder {
     }
 
     private BoundExpressionNode bindInvocationExpression(InvocationExpressionNode invocation) {
+        BoundTypeArgumentListNode typeArguments = invocation.typeArguments == null ? null :
+                new BoundTypeArgumentListNode(invocation.typeArguments,
+                        invocation.typeArguments.arguments.getNodes().stream().map(this::bindType).toList());
         if (invocation.callee instanceof MemberAccessExpressionNode memberAccessNode &&
                 !memberAccessNode.isStaticAccess() && memberAccessNode.callee.is(ParserNodeType.BASE_EXPRESSION)) {
-            return bindBaseMethodCall(invocation);
+            return bindBaseMethodCall(invocation, typeArguments);
         }
 
         // Only a direct call prefers methods. Parentheses in (obj.member)() select the property.
         BoundExpressionNode callee = bindExpression(invocation.callee, true);
+        if (typeArguments != null && !(callee instanceof BoundMethodGroupExpressionNode) && callee.type != SUnknown.instance) {
+            addDiagnostic(BinderErrors.TypeArgumentsNotAllowed, typeArguments);
+        }
 
         if (callee.getNodeType() == BoundNodeType.FUNCTION_GROUP) {
             BoundFunctionGroupExpressionNode functionGroup = (BoundFunctionGroupExpressionNode) callee;
@@ -1562,31 +1568,7 @@ public class Binder {
 
         if (callee.getNodeType() == BoundNodeType.METHOD_GROUP) {
             BoundMethodGroupExpressionNode methodGroup = (BoundMethodGroupExpressionNode) callee;
-            BindInvocableArgsResult<MethodReference> result = bindInvocableArguments(
-                    invocation.arguments,
-                    methodGroup.candidates,
-                    UnknownMethodReference.instance);
-            if (result.noInvocables) {
-                addDiagnostic(
-                        BinderErrors.MemberDoesNotExist,
-                        methodGroup.method,
-                        methodGroup.callee.type, methodGroup.method.name);
-            } else if (result.noOverload) {
-                addDiagnostic(
-                        BinderErrors.NoOverloadedMethods,
-                        methodGroup.method,
-                        methodGroup.method.name,
-                        invocation.arguments.arguments.size(),
-                        formatCandidates(methodGroup.candidates));
-            } else if (result.noArgumentConversions) {
-                addDiagnostic(
-                        BinderErrors.MethodInvalidArguments,
-                        invocation.arguments,
-                        methodGroup.method.name,
-                        formatArgumentTypes(result.argumentsListNode),
-                        formatCandidates(methodGroup.candidates));
-            }
-
+            var result = bindMethodArguments(invocation, typeArguments, methodGroup.candidates, methodGroup.syntaxNode.name, methodGroup.callee.type);
             verifyMethodAccessible(result.invocable, methodGroup.syntaxNode.name, methodGroup.access);
 
             BoundMethodNode methodNode = new BoundMethodNode(methodGroup.syntaxNode.name, result.invocable);
@@ -1594,12 +1576,14 @@ public class Binder {
                     invocation,
                     methodGroup.callee,
                     methodNode,
+                    typeArguments,
                     result.argumentsListNode,
                     context.releaseRefVariables(),
                     new BoundCallTarget(
                             result.invocable,
                             BoundCallTarget.DispatchKind.NORMAL,
-                            methodGroup.access));
+                            methodGroup.access),
+                    invocation.getRange());
         }
 
         SFunction callableType = callee.type instanceof SClassType clazz ? clazz.getInvocationType() : callee.type.getCallableType();
@@ -1632,7 +1616,31 @@ public class Binder {
         return new BoundInvalidExpressionNode(List.of(callee), List.of(invocation.arguments), invocation.getRange());
     }
 
-    private BoundExpressionNode bindBaseMethodCall(InvocationExpressionNode invocation) {
+    private BindInvocableArgsResult<MethodReference> bindMethodArguments(
+            InvocationExpressionNode invocation,
+            @Nullable BoundTypeArgumentListNode typeArguments,
+            List<MethodReference> methods,
+            NameExpressionNode name,
+            SType owner
+    ) {
+        List<MethodReference> candidates = typeArguments == null ? methods :
+                javaTypes.specialize(name.value, methods, typeArguments);
+        var result = bindInvocableArguments(invocation.arguments, candidates, UnknownMethodReference.instance);
+        if (result.noInvocables) {
+            if (typeArguments == null) {
+                addDiagnostic(BinderErrors.MemberDoesNotExist, name, owner, name.value);
+            }
+        } else if (result.noOverload) {
+            addDiagnostic(BinderErrors.NoOverloadedMethods, name, name.value,
+                    invocation.arguments.arguments.size(), formatCandidates(candidates));
+        } else if (result.noArgumentConversions) {
+            addDiagnostic(BinderErrors.MethodInvalidArguments, invocation.arguments, name.value,
+                    formatArgumentTypes(result.argumentsListNode), formatCandidates(candidates));
+        }
+        return result;
+    }
+
+    private BoundExpressionNode bindBaseMethodCall(InvocationExpressionNode invocation, @Nullable BoundTypeArgumentListNode typeArguments) {
         MemberAccessExpressionNode memberAccessNode = (MemberAccessExpressionNode) invocation.callee;
         BaseExpressionNode baseNode = (BaseExpressionNode) memberAccessNode.callee;
 
@@ -1663,29 +1671,7 @@ public class Binder {
             return new BoundInvalidExpressionNode(List.of(), List.of(invocation), invocation.getRange());
         }
 
-        BindInvocableArgsResult<MethodReference> result = bindInvocableArguments(
-                invocation.arguments,
-                candidates,
-                UnknownMethodReference.instance);
-        if (result.noInvocables) {
-            addDiagnostic(
-                    BinderErrors.MemberDoesNotExist,
-                    memberAccessNode.name,
-                    baseType.toString(), methodName);
-        } else if (result.noOverload) {
-            addDiagnostic(
-                    BinderErrors.NoOverloadedMethods,
-                    memberAccessNode.name,
-                    methodName, invocation.arguments.arguments.size(), formatCandidates(candidates));
-        } else if (result.noArgumentConversions) {
-            addDiagnostic(
-                    BinderErrors.MethodInvalidArguments,
-                    invocation.arguments,
-                    methodName,
-                    formatArgumentTypes(result.argumentsListNode),
-                    formatCandidates(candidates));
-        }
-
+        var result = bindMethodArguments(invocation, typeArguments, candidates, memberAccessNode.name, baseType);
         BoundMethodNode methodNode = new BoundMethodNode(memberAccessNode.name, result.invocable);
         verifyMethodAccessible(
                 result.invocable,
@@ -1698,8 +1684,10 @@ public class Binder {
                         result.invocable,
                         BoundCallTarget.DispatchKind.BASE,
                         BoundCallTarget.AccessStrategy.DIRECT),
+                typeArguments,
                 result.argumentsListNode,
-                context.releaseRefVariables());
+                context.releaseRefVariables(),
+                invocation.getRange());
     }
 
     private BoundExpressionNode bindUnconvertedLambda(BoundUnconvertedLambdaExpressionNode node, SFunction target) {
@@ -1969,6 +1957,16 @@ public class Binder {
                 noArgumentConversions = true;
             } else {
                 ArgumentsCast<T> overload = possibleArgumentsWithCasting.getFirst();
+                for (int i = 1; i < possibleArgumentsWithCasting.size(); i++) {
+                    var candidate = possibleArgumentsWithCasting.get(i);
+                    if (candidate.count != overload.count) {
+                        break;
+                    }
+                    if (candidate.invocable instanceof NativeMethodReference method &&
+                            overload.invocable instanceof NativeMethodReference best && isMoreSpecific(method, best)) {
+                        overload = candidate;
+                    }
+                }
                 for (int i = 0; i < argumentsSize; i++) {
                     BoundExpressionNode argument = arguments.get(i);
                     ConversionInfo conversion = overload.conversions.get(i);
@@ -1984,6 +1982,21 @@ public class Binder {
 
         BoundArgumentsListNode boundArgumentsListNode = new BoundArgumentsListNode(argumentsListNode, arguments);
         return new BindInvocableArgsResult<>(matchedInvocable, boundArgumentsListNode, noInvocables, noOverloads, noArgumentConversions);
+    }
+
+    // Reference upcasts cost no implicit conversions. For tied Java overloads
+    // prefer a narrower signature over the order returned by reflection.
+    private boolean isMoreSpecific(NativeMethodReference method, NativeMethodReference other) {
+        List<SType> types = method.getParameterTypes();
+        List<SType> others = other.getParameterTypes();
+        boolean narrower = false;
+        for (int i = 0; i < types.size(); i++) {
+            if (!types.get(i).isInstanceOf(others.get(i))) {
+                return false;
+            }
+            narrower |= !others.get(i).isInstanceOf(types.get(i));
+        }
+        return narrower;
     }
 
     private @Nullable UnaryOperation resolveUnaryOperation(UnaryOperator operator, SType type) {

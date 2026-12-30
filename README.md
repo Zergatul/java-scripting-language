@@ -753,6 +753,33 @@ Java numeric wrappers stay boxed until an operation requires a primitive.
 A missing score can therefore be checked for `null`. Assigning it directly to `int` would throw
 `NullPointerException`. A raw Java collection still exposes its erased member types.
 
+#### Generic Java methods
+Write method type arguments immediately after the method name. This works for static and
+instance calls, including methods inherited from a Java base class.
+
+```ts
+import java.util.*;
+
+let names = List::of<string>("Ada", "Grace");
+let upper = names.stream().map<string>(name => name.toUpper()).toList();
+let scores = Map::of<string, int>("Ada", 42);
+let empty = Java::java.util.Collections::emptyList<int>();
+```
+
+Supply all method type arguments. The compiler checks their bounds for each overload
+and uses the selected types for parameters and results. Primitive arguments follow the
+same boxing rules as class type arguments. Without explicit method type arguments,
+the compiler uses the erased bounds of method type variables.
+
+When Java overloads require the same number of implicit conversions, the compiler
+prefers a more specific parameter list. This can change existing calls. For example,
+`List::of(new string[] { "a", "b" })` now selects the array overload and produces
+two elements. Use `List::of<string[]>(new string[] { "a", "b" })` for a single array element.
+If a method reference has multiple overloads after type substitution, give the variable
+an explicit function type.
+
+Keep the opening `<` next to the method name so `f(a < b, c > (d))` remains a pair of comparisons.
+
 #### Wildcards in Java APIs
 Scripts can use wildcard types returned by Java APIs and pass compatible values to Java methods.
 The compiler checks each use against the Java declaration.
@@ -933,7 +960,7 @@ value ??= throw new RuntimeException();
 ```
 
 ### Limitations
-- Supply all type arguments or use the raw type. Diamond syntax, explicit method type arguments, generic method inference and wildcard syntax are pending.
+- Supply all type arguments or use the raw type. Diamond syntax, generic method inference and wildcard syntax are pending.
 - Raw collections can be passed to `List<?>` and similar unbounded Java parameters. Converting a raw collection to a specific element type requires an explicit `#cast`. This checks only the raw Java class at runtime. An incompatible element can fail when read.
 - Java erases type arguments. Use raw types for `is` and `as`. You can declare `List<int>[]` but cannot create it with `new` or overload methods solely by type arguments.
 - Script overrides that require a JVM bridge method produce diagnostic `B101`.
