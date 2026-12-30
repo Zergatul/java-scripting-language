@@ -88,6 +88,12 @@ public class HoverTests extends ComparatorTest {
     }
 
     @Test
+    public void inferredJavaMethodTest() {
+        assertHover("import java.util.List; let <cursor>names = List::of(\"a\", \"b\");", 5,
+                List.of("(local variable) names: java.util.List<string>"));
+    }
+
+    @Test
     public void parameterTest() {
         assertHover("""
                 function func(a: int): void {

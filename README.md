@@ -754,22 +754,33 @@ A missing score can therefore be checked for `null`. Assigning it directly to `i
 `NullPointerException`. A raw Java collection still exposes its erased member types.
 
 #### Generic Java methods
-Write method type arguments immediately after the method name. This works for static and
-instance calls, including methods inherited from a Java base class.
+The compiler infers Java method type arguments from the values you pass. It checks
+each overload separately, including bounds that depend on the receiver. You can also
+supply all method type arguments explicitly.
 
 ```ts
 import java.util.*;
 
-let names = List::of<string>("Ada", "Grace");
+let names = List::of("Ada", "Grace"); // List<string>
+let last = Collections::max(names).toUpper();
 let upper = names.stream().map<string>(name => name.toUpper()).toList();
-let scores = Map::of<string, int>("Ada", 42);
+let scores = Map::of("Ada", 42); // Map<string, int>
 let empty = Java::java.util.Collections::emptyList<int>();
 ```
 
-Supply all method type arguments. The compiler checks their bounds for each overload
-and uses the selected types for parameters and results. Primitive arguments follow the
-same boxing rules as class type arguments. Without explicit method type arguments,
-the compiler uses the erased bounds of method type variables.
+Primitive arguments follow the same boxing rules as class type arguments. Inference
+also follows arrays, nested generic types and inherited Java interfaces. For example,
+passing an `ArrayList<string>` to a method accepting `Collection<T>` supplies `string` for `T`.
+Once inferred, the parameter types must match. A raw collection may need an explicit
+`#cast` if another argument determines its element type. For a comparator factory with
+no arguments, specify the element type, as in `Collections::reverseOrder<string>()`.
+
+A lambda can use a parameter type inferred from another argument. The compiler does
+not infer types from lambda bodies, `null` or the assignment target. When inference
+determines only some type arguments, the compiler uses the bounds of the remaining
+variables for both parameters and results. When it determines none, the method keeps
+its erased behavior. Use explicit arguments for calls like `map<string>(...)` and
+`emptyList<int>()` to retain their result types.
 
 When Java overloads require the same number of implicit conversions, the compiler
 prefers a more specific parameter list. This can change existing calls. For example,
@@ -960,7 +971,7 @@ value ??= throw new RuntimeException();
 ```
 
 ### Limitations
-- Supply all type arguments or use the raw type. Diamond syntax, generic method inference and wildcard syntax are pending.
+- Supply all class type arguments or use the raw type. Diamond syntax and wildcard syntax are pending.
 - Raw collections can be passed to `List<?>` and similar unbounded Java parameters. Converting a raw collection to a specific element type requires an explicit `#cast`. This checks only the raw Java class at runtime. An incompatible element can fail when read.
 - Java erases type arguments. Use raw types for `is` and `as`. You can declare `List<int>[]` but cannot create it with `new` or overload methods solely by type arguments.
 - Script overrides that require a JVM bridge method produce diagnostic `B101`.

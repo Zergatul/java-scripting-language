@@ -11,7 +11,10 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.TypeVariable;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.objectweb.asm.Opcodes.*;
@@ -21,6 +24,7 @@ public class NativeMethodReference extends MethodReference {
     private final Method method;
     private final @Nullable SType owner;
     private final JavaTypeContext types;
+    private final @Nullable NativeMethodReference inferredFrom;
 
     public NativeMethodReference(Method method) {
         this(method, null);
@@ -34,6 +38,18 @@ public class NativeMethodReference extends MethodReference {
         this.owner = owner;
         this.types = types;
         this.method = method;
+        this.inferredFrom = null;
+    }
+
+    private NativeMethodReference(NativeMethodReference original, JavaTypeContext types, boolean inferred) {
+        this.method = original.method;
+        this.owner = original.owner;
+        this.types = types;
+        this.inferredFrom = inferred ? original : null;
+    }
+
+    public NativeMethodReference beforeInference() {
+        return inferredFrom == null ? this : inferredFrom;
     }
 
     public record BoundViolation(int index, String parameter, SType argument, SType bound) {}
@@ -41,7 +57,26 @@ public class NativeMethodReference extends MethodReference {
     public record Specialization(NativeMethodReference method, @Nullable BoundViolation violation) {}
 
     public Specialization specialize(List<SType> arguments) {
-        var candidate = new NativeMethodReference(method, owner, types.forMethod(method, arguments));
+        var parameters = method.getTypeParameters();
+        if (parameters.length != arguments.size()) {
+            throw new IllegalArgumentException("Invalid method type argument count");
+        }
+        Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>();
+        for (int i = 0; i < parameters.length; i++) {
+            bindings.put(parameters[i], TypeSignature.asArgument(TypeSignature.of(arguments.get(i))));
+        }
+        return specialize(bindings, false);
+    }
+
+    public Specialization infer(List<SType> arguments) {
+        return specialize(JavaMethodInference.infer(method, arguments), true);
+    }
+
+    private Specialization specialize(Map<TypeVariable<?>, TypeSignature> bindings, boolean inferred) {
+        if (bindings.isEmpty()) {
+            return new Specialization(this, null);
+        }
+        var candidate = new NativeMethodReference(this, types.forMethod(method, bindings), inferred);
         return new Specialization(candidate, candidate.checkTypeArguments());
     }
 

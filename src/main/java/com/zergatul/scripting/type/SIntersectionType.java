@@ -5,6 +5,7 @@ import org.objectweb.asm.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /** The readable view of a capture with multiple independent upper bounds. */
@@ -69,9 +70,13 @@ final class SIntersectionType extends SReferenceType {
         this.interfaces = interfaces;
     }
 
+    SIntersectionType mapBounds(UnaryOperator<SType> mapper) {
+        return new SIntersectionType(mapper.apply(primary), interfaces.stream().map(mapper).toList());
+    }
+
     @Override
     public SType capture() {
-        return new SIntersectionType(primary.capture(), interfaces.stream().map(SType::capture).toList());
+        return mapBounds(SType::capture);
     }
 
     @Override

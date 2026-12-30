@@ -1623,11 +1623,13 @@ public class Binder {
             NameExpressionNode name,
             SType owner
     ) {
-        List<MethodReference> candidates = typeArguments == null ? methods :
+        var arguments = bindArguments(invocation.arguments);
+        List<MethodReference> candidates = typeArguments == null ?
+                javaTypes.infer(methods, arguments.types, name) :
                 javaTypes.specialize(name.value, methods, typeArguments);
-        var result = bindInvocableArguments(invocation.arguments, candidates, UnknownMethodReference.instance);
+        var result = bindInvocableArguments(invocation.arguments, candidates, UnknownMethodReference.instance, arguments);
         if (result.noInvocables) {
-            if (typeArguments == null) {
+            if (methods.isEmpty()) {
                 addDiagnostic(BinderErrors.MemberDoesNotExist, name, owner, name.value);
             }
         } else if (result.noOverload) {
@@ -1907,12 +1909,26 @@ public class Binder {
     }
 
     private <T extends Invocable> BindInvocableArgsResult<T> bindInvocableArguments(ArgumentsListNode argumentsListNode, List<T> candidates, @Nullable T unknown) {
-        int argumentsSize = argumentsListNode.arguments.size();
-        List<BoundExpressionNode> arguments = new ArrayList<>(argumentsSize);
-        for (ExpressionNode node : argumentsListNode.arguments.getNodes()) {
-            arguments.add(bindExpression(node));
-        }
+        return bindInvocableArguments(argumentsListNode, candidates, unknown, bindArguments(argumentsListNode));
+    }
 
+    private record InvocationArguments(List<BoundExpressionNode> expressions, List<SType> types) {}
+
+    private InvocationArguments bindArguments(ArgumentsListNode node) {
+        List<BoundExpressionNode> arguments = new ArrayList<>(node.arguments.size());
+        for (ExpressionNode argument : node.arguments.getNodes()) {
+            arguments.add(bindExpression(argument));
+        }
+        // Give each argument its own wildcard captures, even for two variables
+        // with the same declared type. Inference and conversion must share them.
+        return new InvocationArguments(arguments, arguments.stream().map(a -> a.type.capture()).toList());
+    }
+
+    private <T extends Invocable> BindInvocableArgsResult<T> bindInvocableArguments(
+            ArgumentsListNode argumentsListNode, List<T> candidates, @Nullable T unknown, InvocationArguments bound
+    ) {
+        List<BoundExpressionNode> arguments = bound.expressions;
+        int argumentsSize = arguments.size();
         T matchedInvocable = unknown == null ? candidates.getFirst() : unknown;
         boolean noInvocables = candidates.isEmpty();
         boolean noOverloads = false;
@@ -1937,7 +1953,7 @@ public class Binder {
                         for (int i = 0; i < parameterTypes.size(); i++) {
                             SType expected = parameterTypes.get(i);
                             BoundExpressionNode argument = arguments.get(i);
-                            ConversionInfo conversion = getConversionInfo(argument, expected);
+                            ConversionInfo conversion = getConversionInfo(argument, bound.types.get(i), expected);
                             if (conversion != null) {
                                 conversions.add(conversion);
                                 if (conversion.type() == ConversionType.IMPLICIT_CAST) {
@@ -1987,8 +2003,22 @@ public class Binder {
     // Reference upcasts cost no implicit conversions. For tied Java overloads
     // prefer a narrower signature over the order returned by reflection.
     private boolean isMoreSpecific(NativeMethodReference method, NativeMethodReference other) {
-        List<SType> types = method.getParameterTypes();
-        List<SType> others = other.getParameterTypes();
+        // Inferring T = string for f(T) must not make it beat f(CharSequence).
+        // Compare declarations after receiver substitution, then the inferred types.
+        if (method.beforeInference() != method || other.beforeInference() != other) {
+            var left = method.beforeInference().getParameterTypes();
+            var right = other.beforeInference().getParameterTypes();
+            if (narrower(left, right)) {
+                return true;
+            }
+            if (narrower(right, left)) {
+                return false;
+            }
+        }
+        return narrower(method.getParameterTypes(), other.getParameterTypes());
+    }
+
+    private boolean narrower(List<SType> types, List<SType> others) {
         boolean narrower = false;
         for (int i = 0; i < types.size(); i++) {
             if (!types.get(i).isInstanceOf(others.get(i))) {
@@ -2522,8 +2552,8 @@ public class Binder {
         return new BoundConversionNode(expression, info, type, expression.getRange());
     }
 
-    private boolean hasIdentityConversion(BoundExpressionNode expression, SType type) {
-        if (expression.type.isInstanceOf(type)) {
+    private boolean hasIdentityConversion(BoundExpressionNode expression, SType source, SType type) {
+        if (source.isInstanceOf(type)) {
             return true;
         }
         // A callback can return its own parameter even when reading it
@@ -2535,12 +2565,16 @@ public class Binder {
     }
 
     private @Nullable ConversionInfo getConversionInfo(BoundExpressionNode expression, SType type) {
-        if (hasIdentityConversion(expression, type)) {
+        return getConversionInfo(expression, expression.type, type);
+    }
+
+    private @Nullable ConversionInfo getConversionInfo(BoundExpressionNode expression, SType source, SType type) {
+        if (hasIdentityConversion(expression, source, type)) {
             return new ConversionInfo(ConversionType.IDENTITY);
         }
 
         type = type.getInputType();
-        CastOperation operation = SType.implicitCastTo(expression.type, type);
+        CastOperation operation = SType.implicitCastTo(source, type);
         if (operation != null) {
             return new ConversionInfo(ConversionType.IMPLICIT_CAST, operation);
         }

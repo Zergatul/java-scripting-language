@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.compile;
+import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.getDiagnostics;
 
 public class ComplexMethodParameterTests extends ComparatorTest {
 
@@ -72,7 +73,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
 
         String candidates = """
                 Candidates:
-                getValueOrElse(property: Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property, defaultValue: Java::java.lang.Comparable): Java::java.lang.Comparable
+                getValueOrElse(property: Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property<Boxed<int>>, defaultValue: Boxed<int>): Boxed<int>
                 """;
 
         comparator.assertDiagnostics(
@@ -87,6 +88,7 @@ public class ComplexMethodParameterTests extends ComparatorTest {
     public void recursiveComparableTypeParameterSuccessTest() {
         String code = """
                 type Comparable = Java::java.lang.Comparable;
+                type StringProperty = Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property<string>;
                 
                 class PropertyImpl : Java::com.zergatul.scripting.tests.compiler.ComplexMethodParameterTests$Property {
                     value: Comparable;
@@ -94,16 +96,19 @@ public class ComplexMethodParameterTests extends ComparatorTest {
                     override get(): Comparable = value;
                 }
                 
-                let value1 = test.getValueTarget().getValueOrElse(new PropertyImpl("go"), "x");
-                let value2 = test.getValueTarget().getValueOrElse(new PropertyImpl(null), "y");
-                stringStorage.add(#cast(value1, string));
-                stringStorage.add(#cast(value2, string));
+                let value1 = test.getValueTarget().getValueOrElse(#cast(new PropertyImpl("go"), StringProperty), "x");
+                let value2 = test.getValueTarget().getValueOrElse(#cast(new PropertyImpl(null), StringProperty), "y");
+                stringStorage.add(value1);
+                stringStorage.add(value2);
                 """;
 
         Runnable program = compile(ApiRoot.class, code);
         program.run();
 
         Assertions.assertIterableEquals(List.of("go", "y"), ApiRoot.stringStorage.list);
+
+        String raw = code.replace("#cast(new PropertyImpl(null), StringProperty)", "new PropertyImpl(null)");
+        Assertions.assertEquals(BinderErrors.MethodInvalidArguments.code(), getDiagnostics(ApiRoot.class, raw).getFirst().code);
     }
 
     public static class ApiRoot {

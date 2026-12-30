@@ -13,6 +13,7 @@ public class SFuture extends SReferenceType {
 
     private final SType underlying;
     private final @Nullable Parameterized signature;
+    private final SClassType javaType;
 
     public SFuture(SType underlying) {
         this(null, underlying);
@@ -25,6 +26,7 @@ public class SFuture extends SReferenceType {
 
     SFuture(@Nullable Parameterized signature, SType underlying) {
         this.signature = signature;
+        this.javaType = signature != null && signature.isClosed() ? new SClassType(signature) : SClassType.create(CompletableFuture.class);
         this.underlying = underlying;
     }
 
@@ -33,7 +35,13 @@ public class SFuture extends SReferenceType {
     }
 
     SClassType javaType() {
-        return signature != null && signature.isClosed() ? new SClassType(signature) : SClassType.create(CompletableFuture.class);
+        return javaType;
+    }
+
+    @Override
+    public SFuture capture() {
+        // Preserve one Java view across inference and conversion of this use.
+        return javaType.context().hasCaptures() ? new SFuture(signature, underlying) : this;
     }
 
     @Override

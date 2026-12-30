@@ -10,6 +10,7 @@ import com.zergatul.scripting.compiler.CompilerContext;
 import com.zergatul.scripting.parser.nodes.CustomTypeNode;
 import com.zergatul.scripting.parser.nodes.ImportNode;
 import com.zergatul.scripting.parser.nodes.JavaTypeNode;
+import com.zergatul.scripting.parser.nodes.NameExpressionNode;
 import com.zergatul.scripting.parser.nodes.ParameterizedTypeNode;
 import com.zergatul.scripting.type.*;
 import org.jspecify.annotations.Nullable;
@@ -99,6 +100,35 @@ class JavaTypeResolver {
         }
         SClassType result = (SClassType) signature.toType();
         return base.type instanceof SCustomType ? new SCustomType(result) : result;
+    }
+
+    List<MethodReference> infer(List<MethodReference> methods, List<SType> arguments, NameExpressionNode name) {
+        if (methods.stream().noneMatch(m -> m instanceof NativeMethodReference java &&
+                java.getUnderlying().getParameterCount() == arguments.size() && java.getUnderlying().getTypeParameters().length > 0)) {
+            return methods;
+        }
+
+        List<MethodReference> candidates = new ArrayList<>();
+        NativeMethodReference.BoundViolation violation = null;
+        for (MethodReference method : methods) {
+            if (method.getParameters().size() != arguments.size()) {
+                continue;
+            }
+            if (method instanceof NativeMethodReference java && java.getUnderlying().getTypeParameters().length > 0) {
+                var candidate = java.infer(arguments);
+                if (candidate.violation() != null) {
+                    violation = candidate.violation();
+                    continue;
+                }
+                method = candidate.method();
+            }
+            candidates.add(method);
+        }
+        if (candidates.isEmpty() && violation != null) {
+            diagnostics.add(new DiagnosticMessage(BinderErrors.InvalidTypeArgumentBound, name,
+                    violation.argument(), violation.bound(), violation.parameter()));
+        }
+        return candidates;
     }
 
     List<MethodReference> specialize(String name, List<MethodReference> methods, BoundTypeArgumentListNode arguments) {

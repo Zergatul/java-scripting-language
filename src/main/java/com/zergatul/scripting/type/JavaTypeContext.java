@@ -35,22 +35,43 @@ final class JavaTypeContext {
         }
     }
 
-    private JavaTypeContext(JavaTypeContext owner, TypeVariable<?>[] parameters, List<SType> arguments) {
-        if (parameters.length != arguments.size()) {
-            throw new IllegalArgumentException("Invalid method type argument count");
-        }
+    private JavaTypeContext(JavaTypeContext owner, Method method, Map<TypeVariable<?>, TypeSignature> arguments) {
         // Method variables are keyed by declaration, even when they shadow a
         // class variable with the same name. Preserve the receiver's captures.
         signature = owner.signature;
         hasCaptures = owner.hasCaptures;
         bindings = new HashMap<>(owner.bindings);
-        for (int i = 0; i < parameters.length; i++) {
-            bindings.put(parameters[i], TypeSignature.asArgument(TypeSignature.of(arguments.get(i))));
+        bindings.putAll(arguments);
+
+        // A partially inferred method must use the same fallback in parameters
+        // and results. A raw List<V> must not escape as a typed Map<K, List<V>>.
+        var parameters = method.getTypeParameters();
+        if (arguments.size() < parameters.length) {
+            completeBounds(parameters);
         }
     }
 
-    JavaTypeContext forMethod(Method method, List<SType> arguments) {
-        return new JavaTypeContext(this, method.getTypeParameters(), arguments);
+    private void completeBounds(TypeVariable<?>[] parameters) {
+        // Resolve dependent bounds (V extends K) before erasing recursive ones.
+        int previous;
+        do {
+            previous = bindings.size();
+            for (var parameter : parameters) {
+                if (!bindings.containsKey(parameter)) {
+                    TypeSignature bound = TypeSignature.fromJava(parameter.getBounds()[0]).substitute(bindings);
+                    if (bound.isClosed()) {
+                        bindings.put(parameter, bound);
+                    }
+                }
+            }
+        } while (previous != bindings.size());
+        for (var parameter : parameters) {
+            bindings.computeIfAbsent(parameter, p -> TypeSignature.fromJava(SType.eraseTypeVariableBound(p)));
+        }
+    }
+
+    JavaTypeContext forMethod(Method method, Map<TypeVariable<?>, TypeSignature> arguments) {
+        return new JavaTypeContext(this, method, arguments);
     }
 
     static JavaTypeContext of(Parameterized signature) {
@@ -89,6 +110,13 @@ final class JavaTypeContext {
     // A capture belongs to one expression. A let variable needs a stable
     // wildcard type so a later evaluation can be assigned to it again.
     static SType infer(SType type) {
+        return infer(type, new HashSet<>());
+    }
+
+    private static SType infer(SType type, Set<CapturedType> expanding) {
+        if (type instanceof SIntersectionType intersection) {
+            return intersection.mapBounds(bound -> infer(bound, expanding));
+        }
         Parameterized signature = switch (type) {
             case SClassType clazz -> clazz.getSignature();
             case SCustomType custom -> custom.javaType().getSignature();
@@ -98,7 +126,7 @@ final class JavaTypeContext {
         if (signature == null) {
             return type;
         }
-        Parameterized inferred = infer(signature, new HashSet<>());
+        Parameterized inferred = infer(signature, expanding);
         if (inferred == signature) {
             return type;
         }
@@ -114,9 +142,15 @@ final class JavaTypeContext {
                 if (capture.lower != null || !expanding.add(capture)) {
                     inferred = capture.wildcard;
                 } else {
-                    TypeSignature upper = TypeSignature.of(upperBound(capture));
-                    inferred = new Wildcard(upper instanceof Parameterized p ? infer(p, expanding) : upper, null);
+                    inferred = new Wildcard(TypeSignature.of(infer(upperBound(capture), expanding)), null);
                     expanding.remove(capture);
+                }
+            } else if (argument instanceof Concrete c && c.type() instanceof SIntersectionType intersection) {
+                // A recursive bound such as Number & Comparable<CAP> also
+                // carries an expression-local capture inside the intersection.
+                SType projected = infer(intersection, expanding);
+                if (!projected.equals(intersection)) {
+                    inferred = new Wildcard(TypeSignature.of(projected), null);
                 }
             } else if (argument instanceof Parameterized nested) {
                 Parameterized projected = infer(nested, expanding);
@@ -182,7 +216,7 @@ final class JavaTypeContext {
 
     static SType project(TypeSignature signature) {
         // Unbound parameters of raw classes and generic methods retain their
-        // erased types when no type arguments are supplied.
+        // erased types when no type arguments are supplied or inferred.
         return switch (signature) {
             case Variable variable -> SType.fromJavaType(SType.eraseTypeVariableBound(variable.parameter()));
             case Wildcard wildcard -> project(wildcard.upperBound());

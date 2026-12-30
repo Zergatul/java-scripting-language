@@ -111,13 +111,16 @@ public class SClassType extends SReferenceType {
         if (other.isSyntheticType() || !clazz.isAssignableFrom(other.getJavaClass())) {
             return false;
         }
-        SClassType source = switch (other) {
+        return accepts(javaView(other).asSupertype(clazz));
+    }
+
+    static SClassType javaView(SType other) {
+        return switch (other) {
             case SClassType type -> type;
             case SFuture future -> future.javaType();
             case SCustomType custom -> custom.javaType();
             default -> create(other.getJavaClass());
         };
-        return accepts(source.asSupertype(clazz));
     }
 
     // Concrete arguments are invariant. A wildcard accepts a range of arguments.
@@ -146,8 +149,14 @@ public class SClassType extends SReferenceType {
                 continue;
             }
             if (!(expected instanceof TypeSignature.Wildcard wildcard)) {
-                TypeSignature exact = context.argument(parameters[i]) instanceof JavaTypeContext.CapturedType capture ?
-                        capture.exactArgument() : null;
+                if (!(context.argument(parameters[i]) instanceof JavaTypeContext.CapturedType capture)) {
+                    return false;
+                }
+                // Invariant T can stand for this particular argument's capture.
+                if (expected instanceof TypeSignature.Concrete c && c.type() == capture) {
+                    continue;
+                }
+                TypeSignature exact = capture.exactArgument();
                 if (exact == null || !sameArgument(expected, exact)) {
                     return false;
                 }
