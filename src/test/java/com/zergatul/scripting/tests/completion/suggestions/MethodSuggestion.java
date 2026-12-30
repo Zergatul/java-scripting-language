@@ -47,7 +47,7 @@ public class MethodSuggestion extends Suggestion {
                 .filter(ref -> !ref.isStatic())
                 .filter(ref -> ref.getName().equals(method.getName()))
                 .filter(ref -> ref.getParameters().size() == method.getParameters().length)
-                .filter(ref -> ref.getReturn().equals(SType.fromJavaType(method.getReturnType())))
+                .filter(ref -> ref.getReturn().equals(SType.fromJavaType(method.getGenericReturnType())))
                 .findFirst()
                 .orElseThrow());
     }

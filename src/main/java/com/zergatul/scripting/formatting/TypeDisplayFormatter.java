@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public class TypeDisplayFormatter {
 
@@ -41,12 +42,12 @@ public class TypeDisplayFormatter {
     private String formatClassType(SClassType classType, Set<Class<?>> expanding, boolean groupFunction) {
         SFunction callable = classType.getCallableType();
         if (callable == null) {
-            return formatClassName(classType);
+            return formatClassName(classType, expanding);
         }
 
         Class<?> clazz = classType.getJavaClass();
         if (!expanding.add(clazz)) {
-            return formatClassName(classType);
+            return formatClassName(classType, expanding);
         }
 
         try {
@@ -56,8 +57,31 @@ public class TypeDisplayFormatter {
         }
     }
 
-    private String formatClassName(SClassType classType) {
-        return classNameFormatter.apply(classType.getJavaClass());
+    private String formatClassName(SClassType classType, Set<Class<?>> expanding) {
+        TypeSignature.Parameterized signature = classType.getSignature();
+        if (signature == null) {
+            return classNameFormatter.apply(classType.getJavaClass());
+        }
+        return formatParameterized(signature, expanding);
+    }
+
+    private String formatParameterized(TypeSignature.Parameterized type, Set<Class<?>> expanding) {
+        String name = type.owner() == null ? classNameFormatter.apply(type.rawType()) :
+                formatParameterized(type.owner(), expanding) + "$" + type.rawType().getSimpleName();
+        return type.arguments().isEmpty() ? name : name + type.arguments().stream()
+                .map(argument -> formatArgument(argument, expanding))
+                .collect(Collectors.joining(", ", "<", ">"));
+    }
+
+    private String formatArgument(TypeSignature argument, Set<Class<?>> expanding) {
+        if (argument instanceof TypeSignature.Wildcard wildcard) {
+            if (wildcard.lowerBound() != null) {
+                return "? super " + formatArgument(wildcard.lowerBound(), expanding);
+            }
+            return wildcard.upperBound().toType() == SJavaObject.instance ? "?" :
+                    "? extends " + formatArgument(wildcard.upperBound(), expanding);
+        }
+        return format(argument.toType(), expanding, false);
     }
 
     private String formatFunction(SFunction function, Set<Class<?>> expanding) {

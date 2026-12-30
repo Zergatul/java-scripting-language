@@ -69,6 +69,7 @@ public class AnnotatedPropertyReference extends PropertyReference {
                 getter.getName(),
                 Type.getMethodDescriptor(getter),
                 false);
+        JavaTypeContext.castResult(visitor, getter.getReturnType(), type);
     }
 
     @Override
@@ -102,6 +103,7 @@ public class AnnotatedPropertyReference extends PropertyReference {
                 getter.getName(),
                 Type.getMethodDescriptor(getter),
                 false);
+        JavaTypeContext.castResult(visitor, getter.getReturnType(), type);
 
         compileModify.run();
 

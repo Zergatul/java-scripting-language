@@ -1,6 +1,7 @@
 package com.zergatul.scripting.type;
 
 import com.zergatul.scripting.InterfaceHelper;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
 import java.lang.reflect.*;
@@ -16,59 +17,48 @@ public class SFunctionalInterface extends SFunction {
     private final SType[] actualParameters;
 
     public static SFunctionalInterface from(Class<?> clazz) {
-        Method method = InterfaceHelper.getFuncInterfaceMethod(clazz);
-        SType returnType = SType.fromJavaType(method.getReturnType());
-        SType[] parameters = Arrays.stream(method.getParameters())
-                .map(Parameter::getType)
-                .map(SType::fromJavaType)
-                .toArray(SType[]::new);
-        MethodParameter[] methodParameters = new MethodParameter[parameters.length];
-        for (int i = 0; i < methodParameters.length; i++) {
-            methodParameters[i] = new MethodParameter(method.getParameters()[i].getName(), parameters[i]);
-        }
-        return new SFunctionalInterface(
-                clazz,
-                method,
-                returnType,
-                returnType,
-                parameters,
-                parameters,
-                methodParameters);
+        return from(SClassType.create(clazz));
     }
 
     public static SFunctionalInterface from(ParameterizedType type) {
-        Class<?> clazz = (Class<?>) type.getRawType();
+        return from((SClassType) SType.fromJavaType(type));
+    }
+
+    static SFunctionalInterface from(SClassType owner) {
+        return from(owner, true);
+    }
+
+    static SFunctionalInterface from(SClassType owner, boolean lambdaTarget) {
+        Class<?> clazz = owner.getJavaClass();
         Method method = InterfaceHelper.getFuncInterfaceMethod(clazz);
-
-        TypeVariable<? extends Class<?>>[] classTypeParams = clazz.getTypeParameters();
-        java.lang.reflect.Type[] actualArgs = type.getActualTypeArguments();
-
+        JavaTypeContext context = owner.asSupertype(method.getDeclaringClass()).context();
         SType rawReturnType = SType.fromJavaType(method.getReturnType());
-        java.lang.reflect.Type genericReturnType = method.getGenericReturnType();
-        SType actualReturnType = SType.fromJavaType(resolveActualType(genericReturnType, classTypeParams, actualArgs));
-
-        SType[] rawParameters = Arrays.stream(method.getParameters())
-                .map(Parameter::getType)
-                .map(SType::fromJavaType)
-                .toArray(SType[]::new);
-        SType[] actualParameters = Arrays.stream(method.getGenericParameterTypes())
-                .map(t -> resolveActualType(t, classTypeParams, actualArgs))
-                .map(SType::fromJavaType)
-                .toArray(SType[]::new);
-
-        MethodParameter[] methodParameters = new MethodParameter[actualParameters.length];
-        for (int i = 0; i < methodParameters.length; i++) {
-            methodParameters[i] = new MethodParameter(method.getParameters()[i].getName(), actualParameters[i]);
+        SType actualReturnType = context.resolve(method.getGenericReturnType());
+        if (lambdaTarget) {
+            actualReturnType = lambdaType(actualReturnType);
         }
+        actualReturnType = JavaTypeContext.read(actualReturnType, method.getReturnType());
+        SType[] rawParameters = Arrays.stream(method.getParameterTypes()).map(SType::fromJavaType).toArray(SType[]::new);
+        SType[] actualParameters = Arrays.stream(method.getGenericParameterTypes())
+                .map(context::resolve)
+                .map(type -> lambdaTarget ? lambdaType(type) : type)
+                .toArray(SType[]::new);
+        MethodParameter[] parameters = new MethodParameter[actualParameters.length];
+        for (int i = 0; i < parameters.length; i++) {
+            if (lambdaTarget) {
+                actualParameters[i] = JavaTypeContext.read(actualParameters[i], method.getParameterTypes()[i]);
+            }
+            parameters[i] = new MethodParameter(method.getParameters()[i].getName(), actualParameters[i]);
+        }
+        return new SFunctionalInterface(clazz, method, rawReturnType, actualReturnType, rawParameters, actualParameters, parameters);
+    }
 
-        return new SFunctionalInterface(
-                clazz,
-                method,
-                rawReturnType,
-                actualReturnType,
-                rawParameters,
-                actualParameters,
-                methodParameters);
+    private static SType lambdaType(SType type) {
+        return type instanceof JavaTypeContext.CapturedType captured ? captured.lambdaType() : type;
+    }
+
+    public void compileReturnCast(MethodVisitor visitor) {
+        JavaTypeContext.castResult(visitor, method.getReturnType(), actualReturnType);
     }
 
     private SFunctionalInterface(
@@ -148,50 +138,5 @@ public class SFunctionalInterface extends SFunction {
         } else {
             return false;
         }
-    }
-
-    private static java.lang.reflect.Type resolveActualType(
-            java.lang.reflect.Type type,
-            TypeVariable<? extends Class<?>>[] classTypeParams,
-            java.lang.reflect.Type[] actualArgs
-    ) {
-        if (type instanceof TypeVariable<?> typeVariable) {
-            int index = findTypeParamIndex(classTypeParams, typeVariable.getName());
-            if (index != -1) {
-                return normalizeWildcard(actualArgs[index]);
-            }
-
-            return typeVariable.getBounds()[0];
-        }
-
-        return type;
-    }
-
-    private static int findTypeParamIndex(TypeVariable<? extends Class<?>>[] params, String name) {
-        int index = -1;
-        for (int i = 0; i < params.length; i++) {
-            if (params[i].getName().equals(name)) {
-                index = i;
-                break;
-            }
-        }
-        return index;
-    }
-
-    private static java.lang.reflect.Type normalizeWildcard(java.lang.reflect.Type type) {
-        if (type instanceof WildcardType wildcard) {
-            java.lang.reflect.Type[] lowerBounds = wildcard.getLowerBounds();
-            if (lowerBounds.length > 0) {
-                return normalizeWildcard(lowerBounds[0]);
-            }
-
-            return normalizeWildcard(wildcard.getUpperBounds()[0]);
-        }
-
-        if (type instanceof TypeVariable<?> typeVariable) {
-            return SType.eraseTypeVariableBound(typeVariable);
-        }
-
-        return type;
     }
 }

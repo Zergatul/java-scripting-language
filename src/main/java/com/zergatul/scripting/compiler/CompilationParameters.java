@@ -116,7 +116,7 @@ public class CompilationParameters {
     public void addFunctionalInterfaceParameters(CompilerContext context) {
         Parameter[] parameters = InterfaceHelper.getFuncInterfaceMethod(functionalInterface).getParameters();
         for (int i = 0; i < parameters.length; i++) {
-            context.addExternalParameter(parameters[i].getName(), SType.fromJavaType(parameters[i].getType()), i);
+            context.addExternalParameter(parameters[i].getName(), SType.fromJavaType(parameters[i].getParameterizedType()), i);
         }
     }
 
@@ -124,7 +124,7 @@ public class CompilationParameters {
         if (asyncReturnType != null) {
             return asyncReturnType;
         } else {
-            return SType.fromJavaType(InterfaceHelper.getFuncInterfaceMethod(functionalInterface).getReturnType());
+            return SType.fromJavaType(InterfaceHelper.getFuncInterfaceMethod(functionalInterface).getGenericReturnType());
         }
     }
 

@@ -711,6 +711,25 @@ There are no implicit imports, including `java.lang.*`.
 Imported classes follow the same Java access policy as fully qualified names. For example, `import java.lang.String;` makes `String` the Java class and leaves the built-in `string` unchanged.
 For nested classes, use the binary name, as in `import java.util.Map$Entry;`, then refer to `Entry`.
 
+#### Generic Java APIs
+The compiler uses type arguments declared by Java APIs. For example, if `api.names()` returns
+`List<String>` and `api.scores()` returns `Map<String, Integer>`, the script can use their values directly.
+
+```ts
+let names = api.names();
+let first = names.get(0).toUpper();
+let scores = api.scores();
+let score = scores.get(first);
+if (score != null) {
+    let next: int = score + 1;
+    scores.put(first, next);
+}
+```
+
+Java numeric wrappers stay boxed until an operation requires a primitive.
+A missing score can therefore be checked for `null`. Assigning it directly to `int` would throw
+`NullPointerException`. A raw Java collection still exposes its erased member types.
+
 #### Fully qualified names
 Use `Java::` followed by a fully qualified class name. Generic type syntax is not supported.
 Dots belong to the Java name, so use `::` to access static members directly on a Java type.
@@ -880,7 +899,9 @@ value ??= throw new RuntimeException();
 ```
 
 ### Limitations
-- Java interop with parameterized types (generics) is not supported
+- Scripts cannot yet specify type arguments. Generic method type inference and full wildcard compatibility are pending.
+- Raw collections cannot be passed to a parameter that requires specific type arguments. Obtain a typed collection from the Java API.
+- Script overrides that require a JVM bridge method produce diagnostic `B101`.
 
 ### Comparison Table
 | C#            | Scripting Language |

@@ -15,7 +15,7 @@ public class STypeTests {
         Method method = TestClass1.class.getMethod("getParts");
         MethodReference methodReference = new NativeMethodReference(method);
         SType returnType = methodReference.getReturn();
-        Assertions.assertEquals("Java::com.zergatul.scripting.tests.runtime.STypeTests$TestClass2[]", returnType.toString());
+        Assertions.assertEquals("Java::com.zergatul.scripting.tests.runtime.STypeTests$TestClass2<?>[]", returnType.toString());
     }
 
     @Test
@@ -23,7 +23,7 @@ public class STypeTests {
         Method method = TestClass3.class.getMethod("getPlayers", Predicate.class);
         MethodReference methodReference = new NativeMethodReference(method);
         SType parameterType = methodReference.getParameterTypes().getFirst();
-        Assertions.assertEquals("Java::java.util.function.Predicate", parameterType.toString());
+        Assertions.assertEquals("Java::java.util.function.Predicate<? super Java::com.zergatul.scripting.tests.runtime.STypeTests$ServerPlayer>", parameterType.toString());
         Assertions.assertEquals(
                 "Java::com.zergatul.scripting.tests.runtime.STypeTests$ServerPlayer => boolean",
                 parameterType.getCallableType().toString());

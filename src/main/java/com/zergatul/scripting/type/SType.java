@@ -1,6 +1,5 @@
 package com.zergatul.scripting.type;
 
-import com.zergatul.scripting.InterfaceHelper;
 import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.runtime.*;
 import com.zergatul.scripting.type.operation.*;
@@ -8,7 +7,6 @@ import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
-import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.TypeVariable;
 import java.lang.reflect.WildcardType;
@@ -185,115 +183,89 @@ public abstract class SType {
     }
 
     public static SType fromJavaType(java.lang.reflect.Type type) {
-        if (type instanceof TypeVariable<?> typeVariable) {
-            return fromJavaType(eraseTypeVariableBound(typeVariable));
+        return type instanceof Class<?> clazz ? fromJavaClass(clazz) : JavaTypeContext.EMPTY.resolve(type);
+    }
+
+    private static SType fromJavaClass(Class<?> clazz) {
+        if (clazz == void.class) {
+            return SVoidType.instance;
         }
-
-        if (type instanceof ParameterizedType parameterized) {
-            java.lang.reflect.Type[] arguments = parameterized.getActualTypeArguments();
-            if (parameterized.getRawType() == CompletableFuture.class) {
-                return new SFuture(fromJavaType(arguments[0]));
-            }
-
-            Class<?> clazz = (Class<?>) parameterized.getRawType();
-            if (InterfaceHelper.isFuncInterface(clazz)) {
-                return SClassType.create(clazz, SFunctionalInterface.from(parameterized));
-            }
-
-            return SClassType.create(clazz);
+        if (clazz == Void.class) {
+            return SVoidType.instance;
         }
-
-        if (type instanceof WildcardType wildcard) {
-            return fromJavaType(wildcard.getUpperBounds()[0]);
+        if (clazz == boolean.class) {
+            return SBoolean.instance;
         }
-
-        if (type instanceof GenericArrayType genericArray) {
-            return new SArrayType(fromJavaType(genericArray.getGenericComponentType()));
+        if (clazz == Boolean.class) {
+            return SBoolean.instance.getBoxed();
         }
-
-        if (type instanceof Class<?> clazz) {
-            if (clazz == void.class) {
-                return SVoidType.instance;
-            }
-            if (clazz == Void.class) {
-                return SVoidType.instance;
-            }
-            if (clazz == boolean.class) {
-                return SBoolean.instance;
-            }
-            if (clazz == Boolean.class) {
-                return SBoolean.instance.getBoxed();
-            }
-            if (clazz == byte.class) {
-                return SInt8.instance;
-            }
-            if (clazz == Byte.class) {
-                return SInt8.instance.getBoxed();
-            }
-            if (clazz == short.class) {
-                return SInt16.instance;
-            }
-            if (clazz == Short.class) {
-                return SInt16.instance.getBoxed();
-            }
-            if (clazz == int.class) {
-                return SInt.instance;
-            }
-            if (clazz == Integer.class) {
-                return SInt.instance.getBoxed();
-            }
-            if (clazz == long.class) {
-                return SInt64.instance;
-            }
-            if (clazz == Long.class) {
-                return SInt64.instance.getBoxed();
-            }
-            if (clazz == float.class) {
-                return SFloat32.instance;
-            }
-            if (clazz == Float.class) {
-                return SFloat32.instance.getBoxed();
-            }
-            if (clazz == double.class) {
-                return SFloat.instance;
-            }
-            if (clazz == Double.class) {
-                return SFloat.instance.getBoxed();
-            }
-            if (clazz == char.class) {
-                return SChar.instance;
-            }
-            if (clazz == Character.class) {
-                return SChar.instance.getBoxed();
-            }
-            if (clazz == String.class) {
-                return SString.instance;
-            }
-            if (clazz == IntReference.class) {
-                return SByReference.INT;
-            }
-            if (clazz == Int64Reference.class) {
-                return SByReference.INT64;
-            }
-            if (clazz == FloatReference.class) {
-                return SByReference.FLOAT;
-            }
-            if (clazz.isArray()) {
-                return new SArrayType(fromJavaType(clazz.getComponentType()));
-            }
-            if (clazz == Object.class) {
-                return SJavaObject.instance;
-            }
-            if (clazz == CompletableFuture.class) {
-                return new SFuture(SVoidType.instance);
-            }
-            if (clazz.isAnnotationPresent(CustomType.class)) {
-                return new SCustomType(clazz);
-            }
-            return new SClassType(clazz);
+        if (clazz == byte.class) {
+            return SInt8.instance;
         }
-
-        throw new InternalException();
+        if (clazz == Byte.class) {
+            return SInt8.instance.getBoxed();
+        }
+        if (clazz == short.class) {
+            return SInt16.instance;
+        }
+        if (clazz == Short.class) {
+            return SInt16.instance.getBoxed();
+        }
+        if (clazz == int.class) {
+            return SInt.instance;
+        }
+        if (clazz == Integer.class) {
+            return SInt.instance.getBoxed();
+        }
+        if (clazz == long.class) {
+            return SInt64.instance;
+        }
+        if (clazz == Long.class) {
+            return SInt64.instance.getBoxed();
+        }
+        if (clazz == float.class) {
+            return SFloat32.instance;
+        }
+        if (clazz == Float.class) {
+            return SFloat32.instance.getBoxed();
+        }
+        if (clazz == double.class) {
+            return SFloat.instance;
+        }
+        if (clazz == Double.class) {
+            return SFloat.instance.getBoxed();
+        }
+        if (clazz == char.class) {
+            return SChar.instance;
+        }
+        if (clazz == Character.class) {
+            return SChar.instance.getBoxed();
+        }
+        if (clazz == String.class) {
+            return SString.instance;
+        }
+        if (clazz == IntReference.class) {
+            return SByReference.INT;
+        }
+        if (clazz == Int64Reference.class) {
+            return SByReference.INT64;
+        }
+        if (clazz == FloatReference.class) {
+            return SByReference.FLOAT;
+        }
+        if (clazz.isArray()) {
+            return new SArrayType(fromJavaType(clazz.getComponentType()));
+        }
+        if (clazz == Object.class) {
+            return SJavaObject.instance;
+        }
+        if (clazz == CompletableFuture.class) {
+            return new SFuture(SVoidType.instance);
+        }
+        if (clazz.isAnnotationPresent(CustomType.class)) {
+            return new SCustomType(clazz);
+        }
+        return new SClassType(clazz);
     }
 
     protected static java.lang.reflect.Type eraseTypeVariableBound(TypeVariable<?> typeVariable) {

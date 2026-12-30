@@ -1,7 +1,6 @@
 package com.zergatul.scripting.type;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,14 +94,9 @@ public final class MemberLookup {
     private record MethodKey(String name, List<SType> parameters, boolean isStatic) {
 
         private MethodKey(MethodReference method) {
-            this(
-                    method.getName(),
-                    method instanceof NativeMethodReference nativeMethod
-                            ? Arrays.stream(nativeMethod.getUnderlying().getParameterTypes())
-                                    .map(SType::fromJavaType)
-                                    .toList()
-                            : method.getParameterTypes(),
-                    method.isStatic());
+            // An inherited accept(T) and an overriding accept(String) have
+            // different JVM descriptors but the same signature on Consumer<String>.
+            this(method.getName(), method.getParameterTypes(), method.isStatic());
         }
 
         @Override

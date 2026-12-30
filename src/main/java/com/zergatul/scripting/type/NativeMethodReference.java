@@ -3,14 +3,14 @@ package com.zergatul.scripting.type;
 import com.zergatul.scripting.MethodDescription;
 import com.zergatul.scripting.compiler.CompilerContext;
 import com.zergatul.scripting.compiler.MethodHandleCache;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Parameter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,9 +19,25 @@ import static org.objectweb.asm.Opcodes.*;
 public class NativeMethodReference extends MethodReference {
 
     private final Method method;
+    private final @Nullable SType owner;
+    private final JavaTypeContext types;
 
     public NativeMethodReference(Method method) {
+        this(method, null);
+    }
+
+    NativeMethodReference(Method method, @Nullable SClassType owner) {
+        this(method, owner, owner == null ? JavaTypeContext.EMPTY : owner.context());
+    }
+
+    NativeMethodReference(Method method, @Nullable SType owner, JavaTypeContext types) {
+        this.owner = owner;
+        this.types = types;
         this.method = method;
+    }
+
+    public boolean requiresBridge() {
+        return owner instanceof SClassType clazz && clazz.getSignature() != null && !Type.getMethodDescriptor(method).equals(getDescriptor());
     }
 
     public Method getUnderlying() {
@@ -30,7 +46,7 @@ public class NativeMethodReference extends MethodReference {
 
     @Override
     public SType getOwner() {
-        return SType.fromJavaType(method.getDeclaringClass());
+        return owner != null ? owner : SType.fromJavaType(method.getDeclaringClass());
     }
 
     @Override
@@ -40,18 +56,12 @@ public class NativeMethodReference extends MethodReference {
 
     @Override
     public SType getReturn() {
-        return SType.fromJavaType(method.getGenericReturnType());
+        return types.read(method.getGenericReturnType(), method.getReturnType());
     }
 
     @Override
     public List<MethodParameter> getParameters() {
-        Parameter[] parameters = method.getParameters();
-        java.lang.reflect.Type[] types = method.getGenericParameterTypes();
-        List<MethodParameter> list = new ArrayList<>(parameters.length);
-        for (int i = 0; i < parameters.length; i++) {
-            list.add(new MethodParameter(parameters[i].getName(), SType.fromJavaType(types[i])));
-        }
-        return list;
+        return types.parameters(method);
     }
 
     @Override
@@ -116,28 +126,17 @@ public class NativeMethodReference extends MethodReference {
                 Type.getDescriptor(MethodHandle.class));
         compileArguments.run();
 
-        if (isStatic()) {
-            visitor.visitMethodInsn(
-                    INVOKEVIRTUAL,
-                    Type.getInternalName(MethodHandle.class),
-                    "invokeExact",
-                    getDescriptor(),
-                    false);
-        } else {
-            List<SType> types = getParameterTypes();
-            Type[] argumentTypes = new Type[types.size() + 1];
-            argumentTypes[0] = getOwner().getAsmType();
-            for (int i = 1; i < argumentTypes.length; i++) {
-                argumentTypes[i] = types.get(i - 1).getAsmType();
-            }
-
-            visitor.visitMethodInsn(
-                    INVOKEVIRTUAL,
-                    Type.getInternalName(MethodHandle.class),
-                    "invokeExact",
-                    Type.getMethodDescriptor(getReturn().getAsmType(), argumentTypes),
-                    false);
+        MethodType erased = MethodType.methodType(method.getReturnType(), method.getParameterTypes());
+        if (!isStatic()) {
+            erased = erased.insertParameterTypes(0, method.getDeclaringClass());
         }
+        visitor.visitMethodInsn(
+                INVOKEVIRTUAL,
+                Type.getInternalName(MethodHandle.class),
+                "invokeExact",
+                erased.toMethodDescriptorString(),
+                false);
+        JavaTypeContext.castResult(visitor, method.getReturnType(), getReturn());
     }
 
     @Override
@@ -157,5 +156,6 @@ public class NativeMethodReference extends MethodReference {
                 method.getName(),
                 Type.getMethodDescriptor(method),
                 method.getDeclaringClass().isInterface());
+        JavaTypeContext.castResult(visitor, method.getReturnType(), getReturn());
     }
 }

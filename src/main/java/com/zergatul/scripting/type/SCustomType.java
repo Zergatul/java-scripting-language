@@ -16,6 +16,7 @@ import static org.objectweb.asm.Opcodes.*;
 public class SCustomType extends SReferenceType {
 
     private final Class<?> clazz;
+    private final SClassType javaType;
     private final CustomType annotation;
     private final Lazy<List<UnaryOperation>> unaryOperations = new Lazy<>(this::getUnaryOperationsInternal);
     private final Lazy<List<BinaryOperation>> binaryOperations = new Lazy<>(this::getBinaryOperationsInternal);
@@ -26,6 +27,12 @@ public class SCustomType extends SReferenceType {
     private final Lazy<List<PropertyReference>> staticProperties;
 
     public SCustomType(Class<?> clazz) {
+        this(SClassType.create(clazz));
+    }
+
+    SCustomType(SClassType javaType) {
+        this.javaType = javaType;
+        Class<?> clazz = javaType.getJavaClass();
         CustomType annotation = clazz.getAnnotation(CustomType.class);
         if (annotation == null) {
             throw new InternalException("Custom type should annotated with @CustomType.");
@@ -40,15 +47,24 @@ public class SCustomType extends SReferenceType {
         this.staticProperties = new Lazy<>(this::loadStaticProperties);
     }
 
+    SClassType javaType() {
+        return javaType;
+    }
+
+    @Override
+    public boolean isAssignableFrom(SType other) {
+        return javaType.isAssignableFrom(other);
+    }
+
     @Override
     public int hashCode() {
-        return clazz.hashCode();
+        return javaType.hashCode();
     }
 
     @Override
     public boolean equals(Object obj) {
         if (obj instanceof SCustomType other) {
-            return other.clazz == clazz;
+            return other.javaType.equals(javaType);
         } else {
             return false;
         }
@@ -61,13 +77,12 @@ public class SCustomType extends SReferenceType {
 
     @Override
     public @Nullable SType getBaseType() {
-        Class<?> superclass = clazz.getSuperclass();
-        return superclass != null ? SType.fromJavaType(superclass) : null;
+        return javaType.getBaseType();
     }
 
     @Override
     public List<SType> getInterfaces() {
-        return Arrays.stream(clazz.getInterfaces()).map(SType::fromJavaType).toList();
+        return javaType.getInterfaces();
     }
 
     @Override
@@ -118,7 +133,7 @@ public class SCustomType extends SReferenceType {
     public List<ConstructorReference> getConstructors() {
         return Arrays.stream(clazz.getDeclaredConstructors())
                 .filter(c -> !c.isSynthetic())
-                .map(NativeConstructorReference::new)
+                .map(c -> new NativeConstructorReference(c, javaType))
                 .map(c -> (ConstructorReference) c)
                 .toList();
     }
@@ -144,7 +159,13 @@ public class SCustomType extends SReferenceType {
 
     @Override
     public String toString() {
-        return annotation.name();
+        TypeSignature.Parameterized signature = javaType.getSignature();
+        if (signature == null || signature.arguments().isEmpty()) {
+            return annotation.name();
+        }
+        return annotation.name() + signature.arguments().stream()
+                .map(Object::toString)
+                .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
     }
 
     private List<PropertyReference> loadInstanceProperties() {
@@ -157,7 +178,7 @@ public class SCustomType extends SReferenceType {
             if (!Modifier.isPublic(field.getModifiers())) {
                 continue;
             }
-            list.add(new FieldPropertyReference(field));
+            list.add(new FieldPropertyReference(field, javaType.context()));
         }
 
         Map<String, Method> getters = new HashMap<>();
@@ -196,7 +217,13 @@ public class SCustomType extends SReferenceType {
             Method getter = entry.getValue();
             Method setter = setters.get(name);
             validateProperty(getter, setter);
-            list.add(new AnnotatedPropertyReference(name, SType.fromJavaType(getter.getReturnType()), getter, setter));
+            JavaTypeContext context = javaType.asSupertype(getter.getDeclaringClass()).context();
+            SType resolved = context.resolve(getter.getGenericReturnType());
+            SType type = JavaTypeContext.read(resolved, getter.getReturnType());
+            if (type != resolved) {
+                setter = null;
+            }
+            list.add(new AnnotatedPropertyReference(name, type, getter, setter));
         }
 
         return list;
@@ -211,7 +238,7 @@ public class SCustomType extends SReferenceType {
                 .filter(m -> !m.isAnnotationPresent(Setter.class))
                 .filter(m -> !m.isAnnotationPresent(IndexGetter.class))
                 .filter(m -> !m.isAnnotationPresent(IndexSetter.class))
-                .map(NativeMethodReference::new)
+                .map(m -> new NativeMethodReference(m, this, javaType.context()))
                 .map(r -> (MethodReference) r)
                 .toList();
     }
@@ -239,8 +266,9 @@ public class SCustomType extends SReferenceType {
             if (getterMethod.getReturnType() == void.class) {
                 throw new InternalException(String.format("Method %s has invalid @IndexGetter. It cannot return void.", getterMethod.getName()));
             }
-            SType indexType = SType.fromJavaType(getterMethod.getParameters()[0].getType());
-            SType returnType = SType.fromJavaType(getterMethod.getReturnType());
+            JavaTypeContext context = javaType.asSupertype(getterMethod.getDeclaringClass()).context();
+            SType indexType = context.resolve(getterMethod.getGenericParameterTypes()[0]);
+            SType returnType = context.read(getterMethod.getGenericReturnType(), getterMethod.getReturnType());
             if (operations.stream().anyMatch(o -> o.indexType.equals(indexType))) {
                 throw new InternalException(String.format("Method %s has invalid @IndexGetter. @IndexGetter for type %s already defined.", getterMethod.getName(), indexType));
             }
@@ -255,8 +283,9 @@ public class SCustomType extends SReferenceType {
                         if (m.getParameterCount() != 2) {
                             return false;
                         }
-                        Class<?>[] parameters = m.getParameterTypes();
-                        return SType.fromJavaType(parameters[0]).equals(indexType) && SType.fromJavaType(parameters[1]).equals(returnType);
+                        java.lang.reflect.Type[] parameters = m.getGenericParameterTypes();
+                        JavaTypeContext setter = javaType.asSupertype(m.getDeclaringClass()).context();
+                        return setter.resolve(parameters[0]).equals(indexType) && setter.resolve(parameters[1]).equals(returnType);
                     })
                     .findFirst()
                     .orElse(null);
@@ -275,7 +304,7 @@ public class SCustomType extends SReferenceType {
                 .filter(m -> !m.isAnnotationPresent(Getter.class))
                 .filter(m -> !m.isAnnotationPresent(Setter.class))
                 .filter(m -> !m.isAnnotationPresent(BinaryOperatorMethod.class))
-                .map(NativeMethodReference::new)
+                .map(m -> new NativeMethodReference(m, this, javaType.context()))
                 .map(r -> (MethodReference) r)
                 .toList();
     }
@@ -316,7 +345,7 @@ public class SCustomType extends SReferenceType {
         }
 
         if (getter != null && setter != null) {
-            if (getter.getReturnType() != setter.getParameterTypes()[0]) {
+            if (!getter.getGenericReturnType().equals(setter.getGenericParameterTypes()[0])) {
                 throw new InternalException();
             }
         }
@@ -358,6 +387,7 @@ public class SCustomType extends SReferenceType {
                     getterMethod.getName(),
                     Type.getMethodDescriptor(getterMethod),
                     false);
+            JavaTypeContext.castResult(visitor, getterMethod.getReturnType(), returnType);
         }
 
         @Override

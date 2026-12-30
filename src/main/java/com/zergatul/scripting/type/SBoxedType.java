@@ -2,6 +2,7 @@ package com.zergatul.scripting.type;
 
 import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.Lazy;
+import com.zergatul.scripting.parser.BinaryOperator;
 import com.zergatul.scripting.compiler.BufferedMethodVisitor;
 import com.zergatul.scripting.compiler.CompilerContext;
 import com.zergatul.scripting.type.operation.BinaryOperation;
@@ -61,6 +62,11 @@ public class SBoxedType extends SReferenceType {
     @Override
     public List<BinaryOperation> getBinaryOperations() {
         List<BinaryOperation> operations = new ArrayList<>();
+        for (BinaryOperation operation : super.getBinaryOperations()) {
+            if (operation.getOperator() == BinaryOperator.NULL_COALESCING) {
+                operations.add(operation);
+            }
+        }
         for (BinaryOperation operation : underlying.getBinaryOperations()) {
             if (operation.getLeft() instanceof SValueType leftValueType && operation.getRight() instanceof SValueType rightValueType) {
                 // convert <value1> <op> <value2> to <boxed1> <op> <boxed2>

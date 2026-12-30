@@ -997,12 +997,18 @@ public class Compiler {
     }
 
     private void compileAugmentedAssignmentStatement(MethodVisitor visitor, CompilerContext context, BoundAugmentedAssignmentStatementNode assignment) {
+        Runnable modify = () -> {
+            BufferedMethodVisitor buffer = new BufferedMethodVisitor();
+            compileExpression(buffer, context, assignment.right);
+            assignment.operation.apply(visitor, buffer, context, assignment.left.type, assignment.right.type);
+            if (assignment.left.type instanceof SBoxedType && assignment.operation.getResultType() instanceof SValueType value) {
+                value.compileBoxing(visitor);
+            }
+        };
         switch (assignment.left.getNodeType()) {
             case NAME_EXPRESSION -> {
-                BufferedMethodVisitor buffer = new BufferedMethodVisitor();
                 compileExpression(visitor, context, assignment.left);
-                compileExpression(buffer, context, assignment.right);
-                assignment.operation.apply(visitor, buffer, context, assignment.left.type, assignment.right.type);
+                modify.run();
 
                 BoundNameExpressionNode name = (BoundNameExpressionNode) assignment.left;
                 Variable variable = name.symbolRef.asVariable();
@@ -1014,10 +1020,8 @@ public class Compiler {
                 compileExpression(visitor, context, indexExpression.index);
                 StackHelper.duplicate2(visitor, indexExpression.callee.type, indexExpression.index.type);
 
-                BufferedMethodVisitor buffer = new BufferedMethodVisitor();
                 indexExpression.operation.compileGet(visitor);
-                compileExpression(buffer, context, assignment.right);
-                assignment.operation.apply(visitor, buffer, context, assignment.left.type, assignment.right.type);
+                modify.run();
 
                 indexExpression.operation.compileSet(visitor);
             }
@@ -1027,11 +1031,7 @@ public class Compiler {
                         visitor, context,
                         propertyAccess.target,
                         () -> compileExpression(visitor, context, propertyAccess.callee),
-                        () -> {
-                            BufferedMethodVisitor buffer = new BufferedMethodVisitor();
-                            compileExpression(buffer, context, assignment.right);
-                            assignment.operation.apply(visitor, buffer, context, assignment.left.type, assignment.right.type);
-                        });
+                        modify);
             }
             default -> throw new InternalException("Not implemented.");
         }
@@ -3695,19 +3695,14 @@ public class Compiler {
                         + "Ljava/lang/invoke/CallSite;",
                 false);
 
-        Handle impl = new Handle(
-                H_INVOKEVIRTUAL,
-                method.getOwner().getInternalName(),
-                method.getName(),
-                method.getDescriptor(),
-                false);
-
-        compileExpression(visitor, context, methodGroupNode.callee);
+        Type[] captures = method.isStatic() ? new Type[0] : new Type[] { methodGroupNode.callee.type.getAsmType() };
+        if (!method.isStatic()) {
+            compileExpression(visitor, context, methodGroupNode.callee);
+        }
+        Handle impl = getMethodReferenceHandle(context, methodGroupNode, method, captures);
         visitor.visitInvokeDynamicInsn(
                 functionalInterface.getMethodName(),
-                Type.getMethodDescriptor(
-                        Type.getObjectType(functionalInterface.getInternalName()),
-                        Type.getObjectType(method.getOwner().getInternalName())),
+                Type.getMethodDescriptor(functionalInterface.getAsmType(), captures),
                 bsm,
                 Type.getType(functionalInterface.getRawMethodDescriptor()),
                 impl,
@@ -4260,6 +4255,7 @@ public class Compiler {
                     functionalInterface.getMethodName(),
                     functionalInterface.getRawMethodDescriptor(),
                     true);
+            functionalInterface.compileReturnCast(visitor);
         } else {
             throw new InternalException();
         }

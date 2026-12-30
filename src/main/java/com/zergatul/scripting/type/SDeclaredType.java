@@ -470,8 +470,8 @@ public class SDeclaredType extends SReferenceType {
 
     private static boolean signatureMatches(MethodReference method, MethodReference contract) {
         return method.getName().equals(contract.getName()) &&
-                method.getReturn().equals(contract.getReturn()) &&
-                method.getParameterTypes().equals(contract.getParameterTypes());
+                contract.matchesOverrideReturn(method.getReturn()) &&
+                contract.matchesOverrideParameters(method.getParameterTypes());
     }
 
     private static boolean reducesVisibility(Visibility visibility, Visibility contractVisibility) {

@@ -25,6 +25,12 @@ public class DisplayFormatterTests {
     }
 
     @Test
+    public void parameterizedTypeTest() throws Exception {
+        SType type = SType.fromJavaType(JavaType.class.getField("items").getGenericType());
+        Assertions.assertEquals("Map<string, List<? extends JavaType[]>>", typeFormatter.format(type));
+    }
+
+    @Test
     public void functionPrecedenceTest() {
         SType mapper = new SGenericFunction(SInt.instance, new SType[] { SInt.instance });
         SType higherOrder = new SGenericFunction(mapper, new SType[] { mapper });
@@ -80,6 +86,8 @@ public class DisplayFormatterTests {
 
     @SuppressWarnings("unused")
     public static class JavaType {
+        public java.util.Map<String, java.util.List<? extends JavaType[]>> items;
+
         public JavaType convert(JavaType value) {
             return value;
         }

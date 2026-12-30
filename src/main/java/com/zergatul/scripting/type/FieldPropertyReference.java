@@ -17,8 +17,14 @@ import static org.objectweb.asm.Opcodes.*;
 public final class FieldPropertyReference extends PropertyReference {
 
     private final Field field;
+    private final JavaTypeContext types;
 
     public FieldPropertyReference(Field field) {
+        this(field, JavaTypeContext.EMPTY);
+    }
+
+    FieldPropertyReference(Field field, JavaTypeContext types) {
+        this.types = types;
         this.field = field;
     }
 
@@ -33,7 +39,7 @@ public final class FieldPropertyReference extends PropertyReference {
 
     @Override
     public SType getType() {
-        return SType.fromJavaType(field.getType());
+        return types.read(field.getGenericType(), field.getType());
     }
 
     @Override
@@ -59,7 +65,8 @@ public final class FieldPropertyReference extends PropertyReference {
 
     @Override
     public boolean canStore() {
-        return !Modifier.isFinal(field.getModifiers());
+        SType type = types.resolve(field.getGenericType());
+        return !Modifier.isFinal(field.getModifiers()) && JavaTypeContext.read(type, field.getType()) == type;
     }
 
     @Override
@@ -84,6 +91,7 @@ public final class FieldPropertyReference extends PropertyReference {
                     field.getName(),
                     Type.getDescriptor(field.getType()));
         }
+        JavaTypeContext.castResult(visitor, field.getType(), getType());
     }
 
     @Override
@@ -112,6 +120,7 @@ public final class FieldPropertyReference extends PropertyReference {
                             Type.getType(field.getDeclaringClass())),
                     false);
         }
+        JavaTypeContext.castResult(visitor, field.getType(), getType());
     }
 
     @Override
@@ -173,6 +182,7 @@ public final class FieldPropertyReference extends PropertyReference {
                     Type.getInternalName(field.getDeclaringClass()),
                     field.getName(),
                     Type.getDescriptor(field.getType()));
+            JavaTypeContext.castResult(visitor, field.getType(), getType());
             compileModify.run();
             visitor.visitFieldInsn(
                     PUTSTATIC,
@@ -187,6 +197,7 @@ public final class FieldPropertyReference extends PropertyReference {
                     Type.getInternalName(field.getDeclaringClass()),
                     field.getName(),
                     Type.getDescriptor(field.getType()));
+            JavaTypeContext.castResult(visitor, field.getType(), getType());
             compileModify.run();
             visitor.visitFieldInsn(
                     PUTFIELD,
@@ -212,6 +223,7 @@ public final class FieldPropertyReference extends PropertyReference {
                     "get",
                     Type.getMethodDescriptor(Type.getType(field.getType())),
                     false);
+            JavaTypeContext.castResult(visitor, field.getType(), getType());
             compileModify.run();
             visitor.visitMethodInsn(
                     INVOKEVIRTUAL,
@@ -234,6 +246,7 @@ public final class FieldPropertyReference extends PropertyReference {
                             Type.getType(field.getType()),
                             Type.getType(field.getDeclaringClass())),
                     false);
+            JavaTypeContext.castResult(visitor, field.getType(), getType());
             compileModify.run();
             LocalVariable valueVariable = new LocalVariable(null, SType.fromJavaType(field.getType()), null);
             context.setStackIndex(valueVariable);

@@ -102,5 +102,7 @@ public class BinderErrors {
 
     public static final ErrorCode AmbiguousImport = new ErrorCode("B100", "Ambiguous type '%s' matches both '%s' and '%s'");
 
+    public static final ErrorCode GenericOverrideRequiresBridge = new ErrorCode("B101", "Overriding '%s' requires a generic Java bridge method, which is not supported yet");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

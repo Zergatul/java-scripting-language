@@ -16,7 +16,7 @@ public class StaticFieldConstantStaticVariable extends ConstantStaticVariable {
     private final Field field;
 
     public StaticFieldConstantStaticVariable(String name, Field field) {
-        super(name, SType.fromJavaType(field.getType()));
+        super(name, SType.fromJavaType(field.getGenericType()));
 
         if (!Modifier.isStatic(field.getModifiers())) {
             throw new InternalException();

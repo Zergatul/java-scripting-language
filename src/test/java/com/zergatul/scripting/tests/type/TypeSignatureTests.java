@@ -191,13 +191,21 @@ public class TypeSignatureTests {
     }
 
     @Test
-    public void legacyProjectionTest() throws Exception {
-        for (String name : List.of("future", "callback")) {
-            var type = TypeSignatureTests.class.getDeclaredField(name).getGenericType();
-            SType projected = SType.fromJavaType(type);
-            assertThrows(IllegalArgumentException.class, () -> of(projected));
-            assertEquals(fromJava(type), of(fromJava(type).toType()));
-        }
+    public void interopProjectionTest() throws Exception {
+        SType future = SType.fromJavaType(TypeSignatureTests.class.getDeclaredField("future").getGenericType());
+        assertThrows(IllegalArgumentException.class, () -> of(future));
+        assertEquals(field("callback"), of(SType.fromJavaType(TypeSignatureTests.class.getDeclaredField("callback").getGenericType())));
+    }
+
+    @Test
+    public void recursiveGenericCallbackTest() throws Exception {
+        SType type = SType.fromJavaType(RecursiveCallback.class.getMethod("next", Object.class).getGenericReturnType());
+        assertEquals(RecursiveCallback.class, type.getJavaClass());
+        assertEquals(RecursiveCallback.class, type.getCallableType().getReturnType().getJavaClass());
+    }
+
+    private interface RecursiveCallback<T> {
+        <R> RecursiveCallback<R> next(T input);
     }
 
     @Test

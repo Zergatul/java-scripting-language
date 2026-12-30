@@ -12,6 +12,7 @@ import java.util.*;
 public class SClassType extends SReferenceType {
 
     private final Class<?> clazz;
+    private final JavaTypeContext context;
     private final @Nullable SFunctionalInterface callableType;
     private final @Nullable Parameterized signature;
 
@@ -23,12 +24,24 @@ public class SClassType extends SReferenceType {
         this.clazz = clazz;
         this.callableType = callableType;
         this.signature = null;
+        this.context = JavaTypeContext.EMPTY;
     }
 
     SClassType(Parameterized signature) {
+        this(signature, false);
+    }
+
+    // An open Java signature still provides bounds for member and callback
+    // lookup. Keep raw identity until type arguments have been inferred.
+    SClassType(Parameterized signature, boolean erased) {
         this.clazz = signature.rawType();
-        this.signature = signature;
+        this.signature = erased ? null : signature;
+        this.context = JavaTypeContext.of(signature);
         this.callableType = null;
+    }
+
+    JavaTypeContext context() {
+        return context;
     }
 
     public @Nullable Parameterized getSignature() {
@@ -76,9 +89,72 @@ public class SClassType extends SReferenceType {
 
     @Override
     public boolean isAssignableFrom(SType other) {
-        // Until generic supertype projection is available, erasure alone cannot
-        // prove assignment to a parameterized type.
-        return signature == null ? super.isAssignableFrom(other) : equals(other);
+        if (signature == null) {
+            return super.isAssignableFrom(other);
+        }
+        if (other instanceof SDeclaredType declared) {
+            return declared.isInstanceOf(this);
+        }
+        if (other.isSyntheticType() || !clazz.isAssignableFrom(other.getJavaClass())) {
+            return false;
+        }
+        SClassType source = switch (other) {
+            case SClassType type -> type;
+            case SFuture future -> future.javaType();
+            case SCustomType custom -> custom.javaType();
+            default -> create(other.getJavaClass());
+        };
+        return accepts(source.asSupertype(clazz).signature);
+    }
+
+    // Concrete arguments are invariant. A wildcard accepts a range of arguments.
+    private boolean accepts(@Nullable Parameterized source) {
+        if (signature == null || signature.equals(source)) {
+            return true;
+        }
+        if (source == null) {
+            return signature.owner() == null && signature.arguments().stream().allMatch(a ->
+                    a instanceof TypeSignature.Wildcard w && w.lowerBound() == null && w.upperBound().toType() == SJavaObject.instance);
+        }
+        if (!Objects.equals(signature.owner(), source.owner())) {
+            return false;
+        }
+        for (int i = 0; i < signature.arguments().size(); i++) {
+            TypeSignature expected = signature.arguments().get(i);
+            TypeSignature actual = source.arguments().get(i);
+            if (expected.equals(actual)) {
+                continue;
+            }
+            if (!(expected instanceof TypeSignature.Wildcard wildcard)) {
+                return false;
+            }
+            if (wildcard.lowerBound() != null) {
+                TypeSignature lower = actual instanceof TypeSignature.Wildcard w ? w.lowerBound() : actual;
+                if (lower == null || !wildcard.lowerBound().toType().isInstanceOf(lower.toType())) {
+                    return false;
+                }
+            } else {
+                TypeSignature upper = actual instanceof TypeSignature.Wildcard w ? w.upperBound() : actual;
+                if (!upper.toType().isInstanceOf(wildcard.upperBound().toType())) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // Each edge applies the current arguments before looking at the next declaration.
+    SClassType asSupertype(Class<?> target) {
+        if (clazz == target) {
+            return this;
+        }
+        Class<?>[] interfaces = clazz.getInterfaces();
+        for (int i = 0; i < interfaces.length; i++) {
+            if (target.isAssignableFrom(interfaces[i])) {
+                return context.parent(interfaces[i], clazz.getGenericInterfaces()[i]).asSupertype(target);
+            }
+        }
+        return context.parent(clazz.getSuperclass(), clazz.getGenericSuperclass()).asSupertype(target);
     }
 
     @Override
@@ -86,7 +162,7 @@ public class SClassType extends SReferenceType {
         if (clazz.isInterface()) {
             return null;
         } else {
-            return SType.fromJavaType(clazz.getSuperclass());
+            return context.resolve(clazz.getGenericSuperclass());
         }
     }
 
@@ -94,7 +170,7 @@ public class SClassType extends SReferenceType {
     public List<ConstructorReference> getConstructors() {
         return Arrays.stream(clazz.getDeclaredConstructors())
                 .filter(c -> !c.isSynthetic())
-                .map(NativeConstructorReference::new)
+                .map(c -> new NativeConstructorReference(c, this))
                 .map(c -> (ConstructorReference) c)
                 .toList();
     }
@@ -103,7 +179,7 @@ public class SClassType extends SReferenceType {
     public List<PropertyReference> getDeclaredProperties() {
         return Arrays.stream(clazz.getDeclaredFields())
                 .filter(f -> !f.isSynthetic())
-                .map(FieldPropertyReference::new)
+                .map(f -> new FieldPropertyReference(f, context))
                 .map(f -> (PropertyReference) f)
                 .toList();
     }
@@ -115,16 +191,25 @@ public class SClassType extends SReferenceType {
                 .filter(m -> !m.isBridge())
                 .filter(m -> !Modifier.isStatic(m.getModifiers()) ||
                         (!m.isAnnotationPresent(Getter.class) && !m.isAnnotationPresent(Setter.class)))
-                .map(NativeMethodReference::new)
+                .map(m -> new NativeMethodReference(m, this))
                 .map(r -> (MethodReference) r)
                 .toList();
     }
 
     @Override
     public List<SType> getInterfaces() {
-        return Arrays.stream(clazz.getInterfaces())
-                .map(SType::fromJavaType)
+        return Arrays.stream(clazz.getGenericInterfaces())
+                .map(context::resolve)
                 .toList();
+    }
+
+    // A lambda targeting Consumer<? super T> can take T. Invoking an existing
+    // Consumer<? extends T> instead requires its actual captured parameter.
+    public @Nullable SFunction getInvocationType() {
+        if (signature != null && InterfaceHelper.isFuncInterface(clazz)) {
+            return SFunctionalInterface.from(this, false);
+        }
+        return getCallableType();
     }
 
     @Override
@@ -133,7 +218,7 @@ public class SClassType extends SReferenceType {
             return callableType;
         }
         if (InterfaceHelper.isFuncInterface(clazz)) {
-            return SFunctionalInterface.from(clazz);
+            return SFunctionalInterface.from(this);
         } else {
             return null;
         }

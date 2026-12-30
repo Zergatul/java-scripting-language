@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -61,23 +62,27 @@ public sealed interface TypeSignature {
      * Unbound method variables survive substitution of the declaring class.
      */
     default TypeSignature substitute(Map<TypeVariable<?>, TypeSignature> bindings) {
+        return substitute(variable -> bindings.getOrDefault(variable.parameter, variable));
+    }
+
+    default TypeSignature substitute(Function<Variable, TypeSignature> replace) {
         return switch (this) {
             case Concrete concrete -> concrete;
             case Variable variable -> {
-                TypeSignature replacement = bindings.getOrDefault(variable.parameter, variable);
+                TypeSignature replacement = replace.apply(variable);
                 if (replacement instanceof Wildcard) {
                     throw new IllegalArgumentException("Wildcard requires capture before substitution.");
                 }
                 yield asArgument(replacement);
             }
-            case Array array -> new Array(array.component.substitute(bindings));
+            case Array array -> new Array(array.component.substitute(replace));
             case Parameterized type -> new Parameterized(
                     type.rawType,
-                    type.owner == null ? null : (Parameterized) type.owner.substitute(bindings),
-                    type.arguments.stream().map(a -> a.substitute(bindings)).toList());
+                    type.owner == null ? null : (Parameterized) type.owner.substitute(replace),
+                    type.arguments.stream().map(a -> a.substitute(replace)).toList());
             case Wildcard wildcard -> new Wildcard(
-                    wildcard.upperBound.substitute(bindings),
-                    wildcard.lowerBound == null ? null : wildcard.lowerBound.substitute(bindings));
+                    wildcard.upperBound.substitute(replace),
+                    wildcard.lowerBound == null ? null : wildcard.lowerBound.substitute(replace));
         };
     }
 

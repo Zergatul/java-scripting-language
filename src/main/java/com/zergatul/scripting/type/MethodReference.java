@@ -62,7 +62,7 @@ public abstract class MethodReference extends MemberReference implements Invocab
         if (parameters1.size() != parameters2.size()) {
             return false;
         }
-        if (!SBoxedType.match(this.getReturn(), other.getReturnType())) {
+        if (!SBoxedType.match(getReturn(), other.getReturnType()) && !getReturn().isInstanceOf(other.getReturnType())) {
             return false;
         }
         for (int i = 0; i < parameters1.size(); i++) {
@@ -71,6 +71,39 @@ public abstract class MethodReference extends MemberReference implements Invocab
             }
         }
         return true;
+    }
+
+    public boolean matchesOverrideParameters(List<SType> parameters) {
+        List<SType> expected = getParameterTypes();
+        if (expected.size() != parameters.size()) {
+            return false;
+        }
+        for (int i = 0; i < expected.size(); i++) {
+            if (!matchesOverrideType(expected.get(i), parameters.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean matchesOverrideReturn(SType actual) {
+        return matchesOverrideType(getReturn(), actual);
+    }
+
+    private boolean matchesOverrideType(SType expected, SType actual) {
+        // A script may override a Java declaration using its raw signature.
+        // This exception applies only to declarations, never to call arguments.
+        if (this instanceof NativeMethodReference) {
+            while (expected instanceof SArrayType left && actual instanceof SArrayType right) {
+                expected = left.getElementsType();
+                actual = right.getElementsType();
+            }
+            if (expected instanceof SClassType parameterized && parameterized.getSignature() != null &&
+                    actual instanceof SClassType raw && raw.getSignature() == null) {
+                return parameterized.getJavaClass() == raw.getJavaClass();
+            }
+        }
+        return expected.equals(actual);
     }
 
     public boolean signatureMatchesExactly(SFunction other) {

@@ -1,6 +1,8 @@
 package com.zergatul.scripting.type;
 
 import com.zergatul.scripting.InternalException;
+import com.zergatul.scripting.type.TypeSignature.Parameterized;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.MethodVisitor;
 
 import java.lang.reflect.Method;
@@ -10,9 +12,24 @@ import java.util.concurrent.CompletableFuture;
 public class SFuture extends SReferenceType {
 
     private final SType underlying;
+    private final @Nullable Parameterized signature;
 
     public SFuture(SType underlying) {
+        this(null, underlying);
+    }
+
+    SFuture(@Nullable Parameterized signature, SType underlying) {
+        this.signature = signature;
         this.underlying = underlying;
+    }
+
+    SClassType javaType() {
+        return signature != null && signature.isClosed() ? new SClassType(signature) : SClassType.create(CompletableFuture.class);
+    }
+
+    @Override
+    public boolean isAssignableFrom(SType other) {
+        return signature == null || !signature.isClosed() ? super.isAssignableFrom(other) : javaType().isAssignableFrom(other);
     }
 
     public SType getUnderlying() {

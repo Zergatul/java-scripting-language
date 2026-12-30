@@ -669,7 +669,8 @@ public class Binder {
 
         BinaryOperationResolveResult result = resolveBinaryOperation(left.type, operator, right.type, false);
 
-        if (result == null) {
+        if (result == null || left.type instanceof SBoxedType &&
+                result.operation.getResultType() instanceof SValueType value && value.getBoxed() != left.type) {
             addDiagnostic(
                     BinderErrors.BinaryOperatorNotDefined,
                     operatorNode,
@@ -1598,7 +1599,7 @@ public class Binder {
                             methodGroup.access));
         }
 
-        SFunction callableType = callee.type.getCallableType();
+        SFunction callableType = callee.type instanceof SClassType clazz ? clazz.getInvocationType() : callee.type.getCallableType();
         if (callableType != null) {
             InvocableObject invocable = new InvocableObject(callableType);
             BindInvocableArgsResult<InvocableObject> result = bindInvocableArguments(
@@ -2044,6 +2045,13 @@ public class Binder {
     private @Nullable BinaryOperation resolveDirectBinaryOperation(SType left, BinaryOperator operator, SType right) {
         if (left == SUnknown.instance || right == SUnknown.instance) {
             return UndefinedBinaryOperation.instance;
+        }
+
+        // Boxed equality normally unboxes both operands. A literal null must
+        // instead use reference equality, including when it is on the left.
+        if ((operator == BinaryOperator.EQUALS || operator == BinaryOperator.NOT_EQUALS) &&
+                (left == SNull.instance && right instanceof SBoxedType || right == SNull.instance && left instanceof SBoxedType)) {
+            return resolveDirectBinaryOperation(SJavaObject.instance, operator, SJavaObject.instance);
         }
 
         for (BinaryOperation operation : left.getBinaryOperations()) {
@@ -3137,15 +3145,17 @@ public class Binder {
                 addDiagnostic(BinderErrors.BaseClassAlreadyHasMember, methodNode.name);
             }
             List<MethodReference> overrideCandidates = getInheritedMethods(classDeclaration.getDeclaredType()).stream()
-                    .filter(m -> m.getName().equals(methodName) && m.signatureMatchesExactly(functionType))
+                    .filter(m -> m.getName().equals(methodName) && m.matchesOverrideParameters(functionType.getParameterTypes()))
                     .toList();
             MethodReference overrideCandidateBaseMethod = overrideCandidates.stream().findFirst().orElse(null);
             if (overrideCandidateBaseMethod != null) {
-                if (!overrideCandidateBaseMethod.getReturn().equals(actualReturnType)) {
+                if (!overrideCandidateBaseMethod.matchesOverrideReturn(actualReturnType)) {
                     addDiagnostic(BinderErrors.MethodOverrideReturnMismatch, methodNode.name);
+                } else if (overrideCandidates.stream().anyMatch(m -> m instanceof NativeMethodReference nativeMethod && nativeMethod.requiresBridge())) {
+                    addDiagnostic(BinderErrors.GenericOverrideRequiresBridge, methodNode.name, methodName);
                 } else {
                     if (overrideCandidates.stream()
-                            .filter(candidate -> candidate.getReturn().equals(actualReturnType))
+                            .filter(candidate -> candidate.matchesOverrideReturn(actualReturnType))
                             .anyMatch(candidate -> reducesVisibility(
                                     methodNode.modifiers.getVisibility(),
                                     candidate.getVisibility()))) {

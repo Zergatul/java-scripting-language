@@ -1,12 +1,11 @@
 package com.zergatul.scripting.type;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Parameter;
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.objectweb.asm.Opcodes.INVOKESPECIAL;
@@ -14,14 +13,22 @@ import static org.objectweb.asm.Opcodes.INVOKESPECIAL;
 public class NativeConstructorReference extends ConstructorReference {
 
     private final Constructor<?> constructor;
+    private final @Nullable SClassType owner;
+    private final JavaTypeContext types;
 
     public NativeConstructorReference(Constructor<?> constructor) {
+        this(constructor, null);
+    }
+
+    NativeConstructorReference(Constructor<?> constructor, @Nullable SClassType owner) {
+        this.owner = owner;
+        this.types = owner == null ? JavaTypeContext.EMPTY : owner.context();
         this.constructor = constructor;
     }
 
     @Override
     public SType getOwner() {
-        return SType.fromJavaType(constructor.getDeclaringClass());
+        return owner != null ? owner : SType.fromJavaType(constructor.getDeclaringClass());
     }
 
     @Override
@@ -45,13 +52,7 @@ public class NativeConstructorReference extends ConstructorReference {
     }
 
     public List<MethodParameter> getParameters() {
-        Parameter[] parameters = constructor.getParameters();
-        java.lang.reflect.Type[] types = constructor.getGenericParameterTypes();
-        List<MethodParameter> list = new ArrayList<>(parameters.length);
-        for (int i = 0; i < parameters.length; i++) {
-            list.add(new MethodParameter(parameters[i].getName(), SType.fromJavaType(types[i])));
-        }
-        return list;
+        return types.parameters(constructor);
     }
 
     public List<SType> getParameterTypes() {
