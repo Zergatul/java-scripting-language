@@ -41,6 +41,11 @@ public class SCustomType extends SReferenceType {
     }
 
     @Override
+    public int hashCode() {
+        return clazz.hashCode();
+    }
+
+    @Override
     public boolean equals(Object obj) {
         if (obj instanceof SCustomType other) {
             return other.clazz == clazz;

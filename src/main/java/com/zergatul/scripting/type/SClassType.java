@@ -3,6 +3,7 @@ package com.zergatul.scripting.type;
 import com.zergatul.scripting.Getter;
 import com.zergatul.scripting.InterfaceHelper;
 import com.zergatul.scripting.Setter;
+import com.zergatul.scripting.type.TypeSignature.Parameterized;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.*;
@@ -12,6 +13,7 @@ public class SClassType extends SReferenceType {
 
     private final Class<?> clazz;
     private final @Nullable SFunctionalInterface callableType;
+    private final @Nullable Parameterized signature;
 
     protected SClassType(Class<?> clazz) {
         this(clazz, null);
@@ -20,6 +22,21 @@ public class SClassType extends SReferenceType {
     private SClassType(Class<?> clazz, @Nullable SFunctionalInterface callableType) {
         this.clazz = clazz;
         this.callableType = callableType;
+        this.signature = null;
+    }
+
+    SClassType(Parameterized signature) {
+        this.clazz = signature.rawType();
+        this.signature = signature;
+        this.callableType = null;
+    }
+
+    public @Nullable Parameterized getSignature() {
+        return signature;
+    }
+
+    boolean hasProjectedCallableType() {
+        return callableType != null;
     }
 
     public static SClassType create(Class<?> clazz) {
@@ -55,6 +72,13 @@ public class SClassType extends SReferenceType {
             return false;
         }
         return super.isInstanceOf(other);
+    }
+
+    @Override
+    public boolean isAssignableFrom(SType other) {
+        // Until generic supertype projection is available, erasure alone cannot
+        // prove assignment to a parameterized type.
+        return signature == null ? super.isAssignableFrom(other) : equals(other);
     }
 
     @Override
@@ -118,14 +142,19 @@ public class SClassType extends SReferenceType {
     @Override
     public boolean equals(Object obj) {
         if (obj instanceof SClassType other) {
-            return other.clazz == clazz;
+            return other.clazz == clazz && Objects.equals(signature, other.signature);
         } else {
             return false;
         }
     }
 
     @Override
+    public int hashCode() {
+        return signature == null ? clazz.hashCode() : signature.hashCode();
+    }
+
+    @Override
     public String toString() {
-        return "Java::" + clazz.getName();
+        return signature == null ? "Java::" + clazz.getName() : signature.toString();
     }
 }

@@ -32,6 +32,19 @@ public class SArrayType extends SReferenceType {
     }
 
     @Override
+    public boolean isAssignableFrom(SType other) {
+        // JVM array classes erase type arguments at every dimension.
+        SType element = underlying;
+        while (element instanceof SArrayType array) {
+            element = array.underlying;
+        }
+        if (element instanceof SClassType clazz && clazz.getSignature() != null) {
+            return other instanceof SArrayType array && array.underlying.isInstanceOf(underlying);
+        }
+        return super.isAssignableFrom(other);
+    }
+
+    @Override
     public boolean isSyntheticType() {
         return underlying.isSyntheticType();
     }
@@ -54,6 +67,11 @@ public class SArrayType extends SReferenceType {
     @Override
     public List<IndexOperation> getIndexOperations() {
         return List.of(new ArrayIndexOperation(getElementsType()));
+    }
+
+    @Override
+    public int hashCode() {
+        return underlying.hashCode();
     }
 
     @Override
