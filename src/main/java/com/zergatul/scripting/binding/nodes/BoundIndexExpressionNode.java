@@ -4,6 +4,7 @@ import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderTreeVisitor;
 import com.zergatul.scripting.parser.SyntaxFactory;
 import com.zergatul.scripting.parser.nodes.IndexExpressionNode;
+import com.zergatul.scripting.type.SType;
 import com.zergatul.scripting.type.operation.IndexOperation;
 
 import java.util.List;
@@ -40,6 +41,11 @@ public class BoundIndexExpressionNode extends BoundExpressionNode {
     public void acceptChildren(BinderTreeVisitor visitor) {
         callee.accept(visitor);
         index.accept(visitor);
+    }
+
+    @Override
+    public SType getWriteType() {
+        return operation.writeType;
     }
 
     @Override

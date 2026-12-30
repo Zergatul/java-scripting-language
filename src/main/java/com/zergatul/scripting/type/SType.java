@@ -28,6 +28,20 @@ public abstract class SType {
     public abstract boolean isReference();
     public abstract int getReturnInst();
 
+    // A variable can be reassigned between member accesses. Its existential
+    // type is stable, but each use must introduce fresh wildcard captures.
+    public SType capture() {
+        return this;
+    }
+
+    public SType getInferredType() {
+        return JavaTypeContext.infer(this);
+    }
+
+    public SType getInputType() {
+        return this;
+    }
+
     public boolean isPredefined() {
         return false;
     }

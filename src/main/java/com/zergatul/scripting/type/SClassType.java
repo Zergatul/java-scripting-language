@@ -40,6 +40,11 @@ public class SClassType extends SReferenceType {
         this.callableType = null;
     }
 
+    @Override
+    public SClassType capture() {
+        return signature != null && context.hasCaptures() ? new SClassType(signature) : this;
+    }
+
     JavaTypeContext context() {
         return context;
     }
@@ -112,40 +117,53 @@ public class SClassType extends SReferenceType {
             case SCustomType custom -> custom.javaType();
             default -> create(other.getJavaClass());
         };
-        return accepts(source.asSupertype(clazz).signature);
+        return accepts(source.asSupertype(clazz));
     }
 
     // Concrete arguments are invariant. A wildcard accepts a range of arguments.
-    private boolean accepts(@Nullable Parameterized source) {
+    private boolean accepts(SClassType type) {
+        Parameterized source = type.signature;
         if (signature == null || signature.equals(source)) {
             return true;
         }
         if (source == null) {
             return signature.owner() == null && signature.arguments().stream().allMatch(a ->
-                    a instanceof TypeSignature.Wildcard w && w.lowerBound() == null && w.upperBound().toType() == SJavaObject.instance);
+                    a instanceof TypeSignature.Wildcard w && w.isUnbounded());
         }
-        if (!Objects.equals(signature.owner(), source.owner())) {
+        return containsArguments(signature, source, type.context);
+    }
+
+    private static boolean containsArguments(Parameterized target, Parameterized source, JavaTypeContext context) {
+        if (target.owner() == null ? source.owner() != null :
+                source.owner() == null || !containsArguments(target.owner(), source.owner(), context)) {
             return false;
         }
-        for (int i = 0; i < signature.arguments().size(); i++) {
-            TypeSignature expected = signature.arguments().get(i);
+        var parameters = target.rawType().getTypeParameters();
+        for (int i = 0; i < parameters.length; i++) {
+            TypeSignature expected = target.arguments().get(i);
             TypeSignature actual = source.arguments().get(i);
             if (sameArgument(expected, actual)) {
                 continue;
             }
             if (!(expected instanceof TypeSignature.Wildcard wildcard)) {
-                return false;
+                TypeSignature exact = context.argument(parameters[i]) instanceof JavaTypeContext.CapturedType capture ?
+                        capture.exactArgument() : null;
+                if (exact == null || !sameArgument(expected, exact)) {
+                    return false;
+                }
+                continue;
             }
-            if (wildcard.lowerBound() != null) {
-                TypeSignature lower = actual instanceof TypeSignature.Wildcard w ? w.lowerBound() : actual;
-                if (lower == null || !wildcard.lowerBound().toType().isInstanceOf(lower.toType())) {
-                    return false;
-                }
-            } else {
-                TypeSignature upper = actual instanceof TypeSignature.Wildcard w ? w.upperBound() : actual;
-                if (!upper.toType().isInstanceOf(wildcard.upperBound().toType())) {
-                    return false;
-                }
+            if (wildcard.isUnbounded()) {
+                continue;
+            }
+            // Use the source capture, including substituted declaration bounds.
+            // A lower bound must be writable, an upper bound must be readable.
+            SType argument = context.argument(parameters[i]);
+            boolean compatible = wildcard.lowerBound() == null ?
+                    argument.isInstanceOf(wildcard.upperBound().toType()) :
+                    wildcard.lowerBound().toType().isInstanceOf(argument);
+            if (!compatible) {
+                return false;
             }
         }
         return true;
@@ -160,6 +178,7 @@ public class SClassType extends SReferenceType {
         if (expected instanceof TypeSignature.Concrete a && actual instanceof TypeSignature.Concrete b) {
             // A captured wildcard also has a JVM class, but only its upper bound is known.
             return !(a.type() instanceof JavaTypeContext.CapturedType || b.type() instanceof JavaTypeContext.CapturedType) &&
+                    !(a.type() instanceof SIntersectionType || b.type() instanceof SIntersectionType) &&
                     a.type().hasSameErasure(b.type());
         }
         if (expected instanceof TypeSignature.Array a && actual instanceof TypeSignature.Array b) {
@@ -241,7 +260,7 @@ public class SClassType extends SReferenceType {
     // Consumer<? extends T> instead requires its actual captured parameter.
     public @Nullable SFunction getInvocationType() {
         if (signature != null && InterfaceHelper.isFuncInterface(clazz)) {
-            return SFunctionalInterface.from(this, false);
+            return SFunctionalInterface.from(capture(), false);
         }
         return getCallableType();
     }

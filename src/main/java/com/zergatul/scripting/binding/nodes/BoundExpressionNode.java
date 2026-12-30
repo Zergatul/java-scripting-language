@@ -12,6 +12,10 @@ public abstract class BoundExpressionNode extends BoundNode {
         this.type = type;
     }
 
+    public SType getWriteType() {
+        return type;
+    }
+
     public boolean canGet() {
         return true;
     }

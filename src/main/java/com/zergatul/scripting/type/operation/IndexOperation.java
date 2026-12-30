@@ -8,8 +8,14 @@ public abstract class IndexOperation {
 
     public final SType indexType;
     public final SType returnType;
+    public final SType writeType;
 
     protected IndexOperation(SType indexType, SType returnType) {
+        this(indexType, returnType, returnType);
+    }
+
+    protected IndexOperation(SType indexType, SType returnType, SType writeType) {
+        this.writeType = writeType;
         this.indexType = indexType;
         this.returnType = returnType;
     }

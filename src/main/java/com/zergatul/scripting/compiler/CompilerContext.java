@@ -159,7 +159,11 @@ public class CompilerContext {
     }
 
     public SymbolRef addLocalParameter2(String name, SType type, TextRange definition) {
-        LocalVariable variable = new LocalParameter(name, type, definition);
+        return addLocalParameter2(name, type, type, definition);
+    }
+
+    public SymbolRef addLocalParameter2(String name, SType type, SType writeType, TextRange definition) {
+        LocalVariable variable = new LocalParameter(name, type, writeType, definition);
         SymbolRef symbolRef = new MutableSymbolRef(variable);
         addLocalVariable(symbolRef);
         return symbolRef;

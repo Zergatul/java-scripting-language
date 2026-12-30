@@ -13,6 +13,10 @@ public abstract class Variable extends Symbol {
         super(name, type, definition);
     }
 
+    public SType getWriteType() {
+        return getType();
+    }
+
     public SFunction asFunction() {
         return (SFunction) getType();
     }

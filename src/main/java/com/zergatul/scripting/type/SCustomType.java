@@ -47,6 +47,12 @@ public class SCustomType extends SReferenceType {
         this.staticProperties = new Lazy<>(this::loadStaticProperties);
     }
 
+    @Override
+    public SCustomType capture() {
+        SClassType captured = javaType.capture();
+        return captured == javaType ? this : new SCustomType(captured);
+    }
+
     public SClassType javaType() {
         return javaType;
     }
@@ -220,10 +226,10 @@ public class SCustomType extends SReferenceType {
             JavaTypeContext context = javaType.asSupertype(getter.getDeclaringClass()).context();
             SType resolved = context.resolve(getter.getGenericReturnType());
             SType type = JavaTypeContext.read(resolved, getter.getReturnType());
-            if (type != resolved) {
+            if (type != resolved && !(resolved instanceof JavaTypeContext.CapturedType)) {
                 setter = null;
             }
-            list.add(new AnnotatedPropertyReference(name, type, getter, setter));
+            list.add(new AnnotatedPropertyReference(name, type, resolved, getter, setter));
         }
 
         return list;
@@ -268,7 +274,8 @@ public class SCustomType extends SReferenceType {
             }
             JavaTypeContext context = javaType.asSupertype(getterMethod.getDeclaringClass()).context();
             SType indexType = context.resolve(getterMethod.getGenericParameterTypes()[0]);
-            SType returnType = context.read(getterMethod.getGenericReturnType(), getterMethod.getReturnType());
+            SType writeType = context.resolve(getterMethod.getGenericReturnType());
+            SType returnType = JavaTypeContext.read(writeType, getterMethod.getReturnType());
             if (operations.stream().anyMatch(o -> o.indexType.equals(indexType))) {
                 throw new InternalException(String.format("Method %s has invalid @IndexGetter. @IndexGetter for type %s already defined.", getterMethod.getName(), indexType));
             }
@@ -285,12 +292,12 @@ public class SCustomType extends SReferenceType {
                         }
                         java.lang.reflect.Type[] parameters = m.getGenericParameterTypes();
                         JavaTypeContext setter = javaType.asSupertype(m.getDeclaringClass()).context();
-                        return setter.resolve(parameters[0]).equals(indexType) && setter.resolve(parameters[1]).equals(returnType);
+                        return setter.resolve(parameters[0]).equals(indexType) && setter.resolve(parameters[1]).equals(writeType);
                     })
                     .findFirst()
                     .orElse(null);
 
-            operations.add(new MethodIndexOperation(getterMethod, setterMethod, indexType, returnType));
+            operations.add(new MethodIndexOperation(getterMethod, setterMethod, indexType, returnType, writeType));
         }
 
         return operations;
@@ -362,9 +369,10 @@ public class SCustomType extends SReferenceType {
                 Method getterMethod,
                 @Nullable Method setterMethod,
                 SType indexType,
-                SType returnType
+                SType returnType,
+                SType writeType
         ) {
-            super(indexType, returnType);
+            super(indexType, returnType, writeType);
             this.getterMethod = getterMethod;
             this.setterMethod = setterMethod;
         }

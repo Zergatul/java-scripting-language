@@ -28,6 +28,10 @@ public class SFuture extends SReferenceType {
         this.underlying = underlying;
     }
 
+    @Nullable Parameterized getSignature() {
+        return signature;
+    }
+
     SClassType javaType() {
         return signature != null && signature.isClosed() ? new SClassType(signature) : SClassType.create(CompletableFuture.class);
     }

@@ -7,6 +7,7 @@ import com.zergatul.scripting.parser.BinaryOperator;
 import com.zergatul.scripting.runtime.ArrayUtils;
 import com.zergatul.scripting.type.operation.BinaryOperation;
 import com.zergatul.scripting.type.operation.IndexOperation;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
@@ -24,6 +25,22 @@ public class SArrayType extends SReferenceType {
 
     public SType getElementsType() {
         return underlying;
+    }
+
+    // An empty array still has a runtime component class. A lower bound
+    // supplies a safe component, whereas an upper bound alone cannot.
+    public @Nullable SArrayType getCreationType() {
+        SType component = underlying.getInputType();
+        if (component instanceof JavaTypeContext.CapturedType) {
+            return null;
+        }
+        if (component instanceof SArrayType array) {
+            component = array.getCreationType();
+            if (component == null) {
+                return null;
+            }
+        }
+        return component == underlying ? this : new SArrayType(component);
     }
 
     @Override
@@ -188,7 +205,7 @@ public class SArrayType extends SReferenceType {
     private static class ArrayIndexOperation extends IndexOperation {
 
         public ArrayIndexOperation(SType type) {
-            super(SInt.instance, type);
+            super(SInt.instance, JavaTypeContext.upperBound(type), type);
         }
 
         @Override

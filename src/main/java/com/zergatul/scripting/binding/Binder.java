@@ -651,11 +651,12 @@ public class Binder {
 
     private BoundStatementNode bindAssignmentStatement(AssignmentStatementNode statement) {
         BoundExpressionNode left = bindExpression(statement.left);
-        if (!left.canSet()) {
+        BoundAssignmentOperatorNode operatorNode = new BoundAssignmentOperatorNode(statement.operator);
+        boolean compound = operatorNode.operator != AssignmentOperator.ASSIGNMENT;
+        if (!left.canSet() || compound && !left.type.isInstanceOf(left.getWriteType())) {
             addDiagnostic(BinderErrors.ExpressionCannotBeSet, statement.left);
         }
 
-        BoundAssignmentOperatorNode operatorNode = new BoundAssignmentOperatorNode(statement.operator);
         BinaryOperator operator = operatorNode.operator.getBinaryOperator();
 
         BoundExpressionNode right = operator != null && operator.isThrowOnTheRightSideAllowed() ?
@@ -663,7 +664,7 @@ public class Binder {
                 bindExpression(statement.right);
 
         if (operatorNode.operator == AssignmentOperator.ASSIGNMENT) {
-            right = convert(right, left.type);
+            right = convert(right, left.getWriteType());
             return new BoundAssignmentStatementNode(statement, left, operatorNode, right);
         }
 
@@ -722,7 +723,7 @@ public class Binder {
                 TextRange range = variableDeclaration.name.getRange();
                 expression = new BoundInvalidExpressionNode(List.of(), new SingleLineTextRange(range.getLine1(), range.getColumn1(), range.getPosition(), 0));
             }
-            variableType = new BoundLetTypeNode((LetTypeNode) variableDeclaration.type, expression.type);
+            variableType = new BoundLetTypeNode((LetTypeNode) variableDeclaration.type, expression.type.getInferredType());
         } else {
             variableType = bindType(variableDeclaration.type);
             if (variableDeclaration.expression != null) {
@@ -877,7 +878,7 @@ public class Binder {
         BoundExpressionNode iterable = bindExpression(statement.iterable);
         if (iterable.type instanceof SArrayType arrayType) {
             if (statement.typeNode.is(ParserNodeType.LET_TYPE)) {
-                variableType = new BoundLetTypeNode((LetTypeNode) statement.typeNode, arrayType.getElementsType());
+                variableType = new BoundLetTypeNode((LetTypeNode) statement.typeNode, arrayType.getElementsType().getInferredType());
             } else {
                 variableType = bindType(statement.typeNode);
                 if (!arrayType.getElementsType().equals(variableType.type)) {
@@ -959,7 +960,7 @@ public class Binder {
 
     private BoundPostfixStatementNode bindPostfixStatement(PostfixStatementNode statement) {
         BoundExpressionNode expression = bindExpression(statement.expression);
-        if (!expression.canSet()) {
+        if (!expression.canSet() || !expression.type.isInstanceOf(expression.getWriteType())) {
             addDiagnostic(BinderErrors.ExpressionCannotBeSet, expression);
         }
 
@@ -1384,7 +1385,7 @@ public class Binder {
             return new BoundInExpressionNode(binary, left, right, UnknownMethodReference.instance);
         }
 
-        List<MethodReference> methods = getInstanceMethodsWithExtensions(right.type, BoundCallTarget.AccessStrategy.DIRECT);
+        List<MethodReference> methods = getInstanceMethodsWithExtensions(right.type.capture(), BoundCallTarget.AccessStrategy.DIRECT);
         for (MethodReference method : methods) {
             if (!method.getName().equals("contains")) {
                 continue;
@@ -1749,7 +1750,8 @@ public class Binder {
                 symbolRef = new InvalidSymbolRef();
                 addDiagnostic(BinderErrors.SymbolAlreadyDeclared, name, name.value);
             } else {
-                symbolRef = context.addLocalParameter2(name.value, type, node.parameters.getNodeAt(i).getRange());
+                SType writeType = functionType.getParameters().get(i).type();
+                symbolRef = context.addLocalParameter2(name.value, type, writeType, node.parameters.getNodeAt(i).getRange());
             }
             TextRange range = name.getRange();
             BoundNameExpressionNode boundName = new BoundNameExpressionNode(name, symbolRef, type);
@@ -2131,7 +2133,7 @@ public class Binder {
             boolean invocationContext
     ) {
         boolean isStatic = callee.type instanceof SStaticTypeReference;
-        SType type = isStatic ? ((SStaticTypeReference) callee.type).getUnderlying() : callee.type;
+        SType type = isStatic ? ((SStaticTypeReference) callee.type).getUnderlying() : callee.type.capture();
         BoundPropertyTarget.AccessStrategy propertyAccess = getPropertyAccess(expression);
         PropertyReference property = MemberLookup.getProperties(type).stream()
                 .filter(p -> p.isStatic() == isStatic)
@@ -2347,11 +2349,20 @@ public class Binder {
         BoundExpressionNode index = bindExpression(indexExpression.index);
 
         IndexOperation operation = null;
-        List<IndexOperation> operations = callee.type.getIndexOperations();
+        List<IndexOperation> operations = callee.type.capture().getIndexOperations();
         for (IndexOperation o : operations) {
             if (o.indexType.equals(index.type)) {
                 operation = o;
                 break;
+            }
+        }
+
+        if (operation == null) {
+            for (IndexOperation o : operations) {
+                if (index.type.isInstanceOf(o.indexType)) {
+                    operation = o;
+                    break;
+                }
             }
         }
 
@@ -2470,12 +2481,13 @@ public class Binder {
     }
 
     private BoundExpressionNode convert(ConversionInfo info, BoundExpressionNode expression, SType type) {
+        type = type.getInputType();
         if (info.type() == ConversionType.IDENTITY) {
             return expression;
         }
 
         if (info.type() == ConversionType.EMPTY_ARRAY) {
-            return new BoundCollectionExpressionNode((BoundEmptyCollectionExpressionNode) expression, type);
+            return new BoundCollectionExpressionNode((BoundEmptyCollectionExpressionNode) expression, ((SArrayType) type).getCreationType());
         }
 
         if (info.type() == ConversionType.LAMBDA_BINDING_TO_FUNCTION) {
@@ -2497,18 +2509,31 @@ public class Binder {
         return new BoundConversionNode(expression, info, type, expression.getRange());
     }
 
-    private @Nullable ConversionInfo getConversionInfo(BoundExpressionNode expression, SType type) {
+    private boolean hasIdentityConversion(BoundExpressionNode expression, SType type) {
         if (expression.type.isInstanceOf(type)) {
+            return true;
+        }
+        // A callback can return its own parameter even when reading it
+        // exposes only the upper bound of an otherwise unknown type.
+        while (expression instanceof BoundParenthesizedExpressionNode group) {
+            expression = group.inner;
+        }
+        return expression instanceof BoundNameExpressionNode && expression.getWriteType() == type;
+    }
+
+    private @Nullable ConversionInfo getConversionInfo(BoundExpressionNode expression, SType type) {
+        if (hasIdentityConversion(expression, type)) {
             return new ConversionInfo(ConversionType.IDENTITY);
         }
 
+        type = type.getInputType();
         CastOperation operation = SType.implicitCastTo(expression.type, type);
         if (operation != null) {
             return new ConversionInfo(ConversionType.IMPLICIT_CAST, operation);
         }
 
         if (expression.getNodeType() == BoundNodeType.EMPTY_COLLECTION_EXPRESSION) {
-            if (type instanceof SArrayType) {
+            if (type instanceof SArrayType array && array.getCreationType() != null) {
                 return new ConversionInfo(ConversionType.EMPTY_ARRAY);
             } else {
                 return null;

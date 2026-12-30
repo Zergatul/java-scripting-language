@@ -9,6 +9,11 @@ import java.util.Optional;
 public abstract class PropertyReference extends MemberReference {
 
     public abstract SType getType();
+
+    public SType getWriteType() {
+        return getType();
+    }
+
     public abstract boolean canLoad();
     public abstract boolean canStore();
 

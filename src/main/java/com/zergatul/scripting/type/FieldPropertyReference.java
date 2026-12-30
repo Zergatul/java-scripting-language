@@ -43,6 +43,11 @@ public final class FieldPropertyReference extends PropertyReference {
     }
 
     @Override
+    public SType getWriteType() {
+        return types.resolve(field.getGenericType());
+    }
+
+    @Override
     public Visibility getVisibility() {
         if (Modifier.isPublic(field.getModifiers())) {
             return Visibility.PUBLIC;
@@ -65,8 +70,9 @@ public final class FieldPropertyReference extends PropertyReference {
 
     @Override
     public boolean canStore() {
-        SType type = types.resolve(field.getGenericType());
-        return !Modifier.isFinal(field.getModifiers()) && JavaTypeContext.read(type, field.getType()) == type;
+        SType type = getWriteType();
+        return !Modifier.isFinal(field.getModifiers()) &&
+                (type instanceof JavaTypeContext.CapturedType || JavaTypeContext.read(type, field.getType()) == type);
     }
 
     @Override

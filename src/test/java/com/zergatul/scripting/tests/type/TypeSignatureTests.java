@@ -193,7 +193,8 @@ public class TypeSignatureTests {
     @Test
     public void interopProjectionTest() throws Exception {
         SType future = SType.fromJavaType(TypeSignatureTests.class.getDeclaredField("future").getGenericType());
-        assertThrows(IllegalArgumentException.class, () -> of(future));
+        assertEquals(field("future"), of(future));
+        assertThrows(IllegalArgumentException.class, () -> of(SType.fromJavaType(CompletableFuture.class)));
         assertEquals(field("callback"), of(SType.fromJavaType(TypeSignatureTests.class.getDeclaredField("callback").getGenericType())));
     }
 

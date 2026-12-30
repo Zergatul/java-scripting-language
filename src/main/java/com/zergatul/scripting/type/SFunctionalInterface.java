@@ -31,30 +31,33 @@ public class SFunctionalInterface extends SFunction {
     static SFunctionalInterface from(SClassType owner, boolean lambdaTarget) {
         Class<?> clazz = owner.getJavaClass();
         Method method = InterfaceHelper.getFuncInterfaceMethod(clazz);
+        if (lambdaTarget && owner.context().hasCaptures()) {
+            owner = new SClassType(owner.context().ground());
+        }
         JavaTypeContext context = owner.asSupertype(method.getDeclaringClass()).context();
         SType rawReturnType = SType.fromJavaType(method.getReturnType());
         SType actualReturnType = context.resolve(method.getGenericReturnType());
-        if (lambdaTarget) {
-            actualReturnType = lambdaType(actualReturnType);
+        if (!lambdaTarget || !(actualReturnType instanceof JavaTypeContext.CapturedType)) {
+            actualReturnType = JavaTypeContext.read(actualReturnType, method.getReturnType());
         }
-        actualReturnType = JavaTypeContext.read(actualReturnType, method.getReturnType());
         SType[] rawParameters = Arrays.stream(method.getParameterTypes()).map(SType::fromJavaType).toArray(SType[]::new);
         SType[] actualParameters = Arrays.stream(method.getGenericParameterTypes())
                 .map(context::resolve)
-                .map(type -> lambdaTarget ? lambdaType(type) : type)
                 .toArray(SType[]::new);
         MethodParameter[] parameters = new MethodParameter[actualParameters.length];
         for (int i = 0; i < parameters.length; i++) {
+            // A parameter shared with the result of an identity callback (x => x)
+            // retains its capture for writes, but operations see an accessible upper bound.
+            SType parameter = actualParameters[i];
             if (lambdaTarget) {
-                actualParameters[i] = JavaTypeContext.read(actualParameters[i], method.getParameterTypes()[i]);
+                actualParameters[i] = JavaTypeContext.read(parameter, method.getParameterTypes()[i]);
+                if (parameter != actualReturnType) {
+                    parameter = actualParameters[i];
+                }
             }
-            parameters[i] = new MethodParameter(method.getParameters()[i].getName(), actualParameters[i]);
+            parameters[i] = new MethodParameter(method.getParameters()[i].getName(), parameter);
         }
         return new SFunctionalInterface(clazz, method, rawReturnType, actualReturnType, rawParameters, actualParameters, parameters);
-    }
-
-    private static SType lambdaType(SType type) {
-        return type instanceof JavaTypeContext.CapturedType captured ? captured.lambdaType() : type;
     }
 
     public void compileReturnCast(MethodVisitor visitor) {

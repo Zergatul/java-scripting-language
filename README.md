@@ -753,6 +753,17 @@ Java numeric wrappers stay boxed until an operation requires a primitive.
 A missing score can therefore be checked for `null`. Assigning it directly to `int` would throw
 `NullPointerException`. A raw Java collection still exposes its erased member types.
 
+#### Wildcards in Java APIs
+Scripts can use wildcard types returned by Java APIs and pass compatible values to Java methods.
+The compiler checks each use against the Java declaration.
+
+- With `List<? extends Number>`, a read yields a `Number`. Adding an arbitrary number is unsafe because the list might hold a more specific type.
+- With `List<? super Integer>`, you can add an `int`. A read yields an `Object` because other elements might have different types.
+- With `List<?>`, you can read elements as `Object`. The only value you can add directly is `null`.
+
+The same rules apply to fields, custom properties, indexers and callbacks. Java collections can still reject a write at runtime, for example when the collection is immutable or disallows nulls.
+Use `let` to retain a wildcard type from the API. Scripts cannot yet spell wildcard types in declarations.
+
 #### Fully qualified names
 Use `Java::` followed by a fully qualified class name.
 Dots belong to the Java name, so use `::` to access static members directly on a Java type.
@@ -923,7 +934,7 @@ value ??= throw new RuntimeException();
 
 ### Limitations
 - Supply all type arguments or use the raw type. Diamond syntax, explicit method type arguments, generic method inference and wildcard syntax are pending.
-- Raw collections require an explicit `#cast` to a parameterized type. This checks only the raw Java class at runtime. An incompatible element can fail when read.
+- Raw collections can be passed to `List<?>` and similar unbounded Java parameters. Converting a raw collection to a specific element type requires an explicit `#cast`. This checks only the raw Java class at runtime. An incompatible element can fail when read.
 - Java erases type arguments. Use raw types for `is` and `as`. You can declare `List<int>[]` but cannot create it with `new` or overload methods solely by type arguments.
 - Script overrides that require a JVM bridge method produce diagnostic `B101`.
 

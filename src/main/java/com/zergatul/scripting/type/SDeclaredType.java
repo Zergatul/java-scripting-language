@@ -140,6 +140,9 @@ public class SDeclaredType extends SReferenceType {
 
     @Override
     public boolean isInstanceOf(SType other) {
+        if (other instanceof JavaTypeContext.CapturedType || other instanceof SIntersectionType) {
+            return other.isAssignableFrom(this);
+        }
         if (equals(other)) {
             return true;
         }

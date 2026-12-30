@@ -17,10 +17,16 @@ public class AnnotatedPropertyReference extends PropertyReference {
 
     private final String name;
     private final SType type;
+    private final SType writeType;
     private final @Nullable Method getter;
     private final @Nullable Method setter;
 
     public AnnotatedPropertyReference(String name, SType type, @Nullable Method getter, @Nullable Method setter) {
+        this(name, type, type, getter, setter);
+    }
+
+    AnnotatedPropertyReference(String name, SType type, SType writeType, @Nullable Method getter, @Nullable Method setter) {
+        this.writeType = writeType;
         this.name = name;
         this.type = type;
         this.getter = getter;
@@ -30,6 +36,11 @@ public class AnnotatedPropertyReference extends PropertyReference {
     @Override
     public SType getType() {
         return type;
+    }
+
+    @Override
+    public SType getWriteType() {
+        return writeType;
     }
 
     @Override

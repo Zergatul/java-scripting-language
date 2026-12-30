@@ -5,6 +5,7 @@ import com.zergatul.scripting.binding.BinderTreeVisitor;
 import com.zergatul.scripting.parser.SyntaxFactory;
 import com.zergatul.scripting.parser.nodes.MemberAccessExpressionNode;
 import com.zergatul.scripting.type.PropertyReference;
+import com.zergatul.scripting.type.SType;
 
 import java.util.List;
 
@@ -45,6 +46,11 @@ public class BoundPropertyAccessExpressionNode extends BoundExpressionNode {
     @Override
     public boolean canGet() {
         return property.property.canLoad();
+    }
+
+    @Override
+    public SType getWriteType() {
+        return property.property.getWriteType();
     }
 
     @Override

@@ -39,6 +39,7 @@ public sealed interface TypeSignature {
         return switch (type) {
             case SArrayType array -> new Array(of(array.getElementsType()));
             case SClassType clazz when clazz.getSignature() != null -> clazz.getSignature();
+            case SFuture future when future.getSignature() != null -> future.getSignature();
             case SCustomType custom when custom.javaType().getSignature() != null -> custom.javaType().getSignature();
             default -> new Concrete(type);
         };
@@ -200,12 +201,16 @@ public sealed interface TypeSignature {
             lowerBound = lowerBound == null ? null : asArgument(lowerBound);
         }
 
+        public boolean isUnbounded() {
+            return lowerBound == null && upperBound.equals(of(SJavaObject.instance));
+        }
+
         @Override
         public String toString() {
             if (lowerBound != null) {
                 return "? super " + lowerBound;
             }
-            return upperBound.equals(of(SJavaObject.instance)) ? "?" : "? extends " + upperBound;
+            return isUnbounded() ? "?" : "? extends " + upperBound;
         }
     }
 }

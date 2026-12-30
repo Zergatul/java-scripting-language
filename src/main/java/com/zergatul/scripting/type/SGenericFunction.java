@@ -33,6 +33,9 @@ public class SGenericFunction extends SFunction {
     // reuses the same SGenericFunction for matching signatures within a compilation.
     @Override
     public boolean isInstanceOf(SType other) {
+        if (other instanceof JavaTypeContext.CapturedType || other instanceof SIntersectionType) {
+            return other.isAssignableFrom(this);
+        }
         return this == other || other == SJavaObject.instance;
     }
 

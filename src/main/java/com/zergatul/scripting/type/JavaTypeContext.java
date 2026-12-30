@@ -1,7 +1,9 @@
 package com.zergatul.scripting.type;
 
 import com.zergatul.scripting.InterfaceHelper;
+import com.zergatul.scripting.Lazy;
 import com.zergatul.scripting.type.TypeSignature.*;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.MethodVisitor;
 
 import java.lang.reflect.*;
@@ -13,19 +15,106 @@ import static org.objectweb.asm.Opcodes.CHECKCAST;
 /** Resolves reflected declarations in the context of their declaring Java type. */
 final class JavaTypeContext {
 
-    static final JavaTypeContext EMPTY = new JavaTypeContext(Map.of());
+    static final JavaTypeContext EMPTY = new JavaTypeContext(null);
+
+    private final @Nullable Parameterized signature;
 
     private final Map<TypeVariable<?>, TypeSignature> bindings;
+    private final boolean hasCaptures;
 
-    private JavaTypeContext(Map<TypeVariable<?>, TypeSignature> bindings) {
-        this.bindings = bindings;
+    private JavaTypeContext(@Nullable Parameterized signature) {
+        this.signature = signature;
+        Map<TypeVariable<?>, TypeSignature> arguments = signature == null ? Map.of() : signature.bindings();
+        hasCaptures = arguments.values().stream().anyMatch(Wildcard.class::isInstance);
+        if (hasCaptures) {
+            bindings = new HashMap<>(arguments);
+            bindings.replaceAll((variable, argument) -> argument instanceof Wildcard wildcard ?
+                    TypeSignature.of(new CapturedType(variable, wildcard, bindings)) : argument);
+        } else {
+            bindings = arguments;
+        }
     }
 
     static JavaTypeContext of(Parameterized signature) {
-        Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>(signature.bindings());
-        bindings.replaceAll((variable, argument) -> argument instanceof Wildcard wildcard ?
-                TypeSignature.of(new CapturedType(variable, wildcard)) : argument);
-        return new JavaTypeContext(bindings);
+        return new JavaTypeContext(signature);
+    }
+
+    boolean hasCaptures() {
+        return hasCaptures;
+    }
+
+    SType argument(TypeVariable<?> parameter) {
+        return bindings.get(parameter).toType();
+    }
+
+    // Ground only wildcards introduced by the lambda target. Do this before
+    // following inherited SAM declarations so nested occurrences also use the
+    // chosen type. Captures propagated from the receiver remain opaque.
+    Parameterized ground() {
+        // An erased SAM still has a bounded signature in its member context.
+        Parameterized target = Objects.requireNonNull(signature);
+        var parameters = target.rawType().getTypeParameters();
+        List<TypeSignature> arguments = new ArrayList<>(target.arguments());
+        for (int i = 0; i < parameters.length; i++) {
+            if (arguments.get(i) instanceof Wildcard wildcard) {
+                if (wildcard.lowerBound() != null) {
+                    arguments.set(i, wildcard.lowerBound());
+                } else {
+                    SType upper = ((CapturedType) argument(parameters[i])).upper.value();
+                    arguments.set(i, TypeSignature.of(upper));
+                }
+            }
+        }
+        return new Parameterized(target.rawType(), target.owner(), arguments);
+    }
+
+    // A capture belongs to one expression. A let variable needs a stable
+    // wildcard type so a later evaluation can be assigned to it again.
+    static SType infer(SType type) {
+        Parameterized signature = switch (type) {
+            case SClassType clazz -> clazz.getSignature();
+            case SCustomType custom -> custom.javaType().getSignature();
+            case SFuture future -> future.getSignature();
+            default -> null;
+        };
+        if (signature == null) {
+            return type;
+        }
+        Parameterized inferred = infer(signature, new HashSet<>());
+        if (inferred == signature) {
+            return type;
+        }
+        return type instanceof SClassType ? inferred.toType() : project(inferred);
+    }
+
+    private static Parameterized infer(Parameterized type, Set<CapturedType> expanding) {
+        List<TypeSignature> arguments = null;
+        for (int i = 0; i < type.arguments().size(); i++) {
+            TypeSignature argument = type.arguments().get(i);
+            TypeSignature inferred = argument;
+            if (argument instanceof Concrete c && c.type() instanceof CapturedType capture) {
+                if (capture.lower != null || !expanding.add(capture)) {
+                    inferred = capture.wildcard;
+                } else {
+                    TypeSignature upper = TypeSignature.of(upperBound(capture));
+                    inferred = new Wildcard(upper instanceof Parameterized p ? infer(p, expanding) : upper, null);
+                    expanding.remove(capture);
+                }
+            } else if (argument instanceof Parameterized nested) {
+                Parameterized projected = infer(nested, expanding);
+                if (projected != nested) {
+                    // List<List<CAP>> cannot safely be widened to List<List<?>>.
+                    inferred = new Wildcard(projected, null);
+                }
+            }
+            if (argument != inferred) {
+                if (arguments == null) {
+                    arguments = new ArrayList<>(type.arguments());
+                }
+                arguments.set(i, inferred);
+            }
+        }
+        return arguments == null ? type : new Parameterized(type.rawType(), type.owner(), arguments);
     }
 
     // Walk the Java hierarchy even when the script normally projects the parent
@@ -55,12 +144,12 @@ final class JavaTypeContext {
     }
 
     static SType read(SType type, Class<?> erased) {
-        SType result = type instanceof CapturedType captured ? captured.upper : type;
+        SType result = upperBound(type);
         // A CHECKCAST to a non-public class from generated code would fail
         // even for a public member such as List<PackagePrivate>.get().
         SType component = result;
-        while (component instanceof SArrayType array) {
-            component = array.getElementsType();
+        while (component instanceof SArrayType || component instanceof SIntersectionType) {
+            component = upperBound(component instanceof SArrayType array ? array.getElementsType() : component.getBaseType());
         }
         if (!erased.isPrimitive() && result != SVoidType.instance &&
                 !(component instanceof SDeclaredType || component instanceof SGenericFunction)) {
@@ -116,31 +205,58 @@ final class JavaTypeContext {
         }
     }
 
-    // A wildcard member must not accept arbitrary writes through its upper bound.
-    // Use a distinct capture per receiver. Full wildcard containment is separate.
-    static final class CapturedType extends SReferenceType {
-        private final SType upper;
-        private final SType lower;
+    static SType upperBound(SType type) {
+        while (type instanceof CapturedType captured) {
+            type = captured.upper.value();
+        }
+        return type;
+    }
 
-        CapturedType(TypeVariable<?> parameter, Wildcard wildcard) {
-            SType bound = project(wildcard.upperBound());
-            SType declared = SType.fromJavaType(SType.eraseTypeVariableBound(parameter));
-            upper = bound.isInstanceOf(declared) ? bound : declared;
-            lower = wildcard.lowerBound() == null ? null : project(wildcard.lowerBound());
+    // Install all captures before resolving any bounds. A bound can depend on
+    // another parameter or on the capture itself, e.g. T extends Comparable<T>.
+    static final class CapturedType extends SReferenceType {
+        private final Wildcard wildcard;
+        private final Lazy<SType> upper;
+        private final @Nullable SType lower;
+
+        CapturedType(TypeVariable<?> parameter, Wildcard wildcard, Map<TypeVariable<?>, TypeSignature> bindings) {
+            this.wildcard = wildcard;
+            this.lower = wildcard.lowerBound() == null ? null : project(wildcard.lowerBound());
+            this.upper = new Lazy<>(() -> {
+                List<SType> bounds = new ArrayList<>();
+                for (Type bound : parameter.getBounds()) {
+                    if (bound != Object.class) {
+                        bounds.add(project(TypeSignature.fromJava(bound).substitute(bindings)));
+                    }
+                }
+                SType explicit = project(wildcard.upperBound());
+                if (bounds.isEmpty() || explicit != SJavaObject.instance) {
+                    bounds.add(explicit);
+                }
+                return SIntersectionType.of(bounds, this);
+            });
         }
 
-        SType lambdaType() {
-            return lower != null ? lower : upper;
+        @Nullable TypeSignature exactArgument() {
+            // For T extends Number, a capture of ? super Number can only be Number.
+            return lower != null && lower.equals(upper.value()) ? wildcard.lowerBound() : null;
+        }
+
+        @Override
+        public SType getInputType() {
+            // The lower bound can itself be captured. Keep an extends-only
+            // capture opaque so that only null can be written to it.
+            return lower == null ? this : lower.getInputType();
         }
 
         @Override
         public Class<?> getJavaClass() {
-            return upper.getJavaClass();
+            return upper.value().getJavaClass();
         }
 
         @Override
         public SType getBaseType() {
-            return upper;
+            return upper.value();
         }
 
         @Override
@@ -150,12 +266,12 @@ final class JavaTypeContext {
 
         @Override
         public boolean isInstanceOf(SType other) {
-            return this == other || upper.isInstanceOf(other);
+            return this == other || upper.value().isInstanceOf(other);
         }
 
         @Override
         public String toString() {
-            return upper.toString();
+            return wildcard.toString();
         }
     }
 }

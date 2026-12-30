@@ -9,6 +9,7 @@ import com.zergatul.scripting.symbols.ImmutableSymbolRef;
 import com.zergatul.scripting.symbols.MutableSymbolRef;
 import com.zergatul.scripting.symbols.Symbol;
 import com.zergatul.scripting.symbols.SymbolRef;
+import com.zergatul.scripting.symbols.Variable;
 import com.zergatul.scripting.type.SType;
 import org.jspecify.annotations.Nullable;
 
@@ -73,6 +74,11 @@ public class BoundNameExpressionNode extends BoundExpressionNode {
 
     @Override
     public void acceptChildren(BinderTreeVisitor visitor) {}
+
+    @Override
+    public SType getWriteType() {
+        return getSymbol() instanceof Variable variable ? variable.getWriteType() : type;
+    }
 
     @Override
     public boolean canSet() {
