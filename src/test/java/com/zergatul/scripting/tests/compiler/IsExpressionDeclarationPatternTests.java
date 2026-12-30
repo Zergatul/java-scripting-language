@@ -8,6 +8,7 @@ import com.zergatul.scripting.tests.compiler.helpers.BoolStorage;
 import com.zergatul.scripting.tests.compiler.helpers.FutureHelper;
 import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
 import com.zergatul.scripting.tests.compiler.helpers.StringStorage;
+import com.zergatul.scripting.tests.compiler.helpers.Run;
 import com.zergatul.scripting.tests.framework.ComparatorTest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         ApiRoot.intStorage = new IntStorage();
         ApiRoot.stringStorage = new StringStorage();
         ApiRoot.futures = new FutureHelper();
+        ApiRoot.run = new Run();
     }
 
     @Test
@@ -51,6 +53,37 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 if (yes("hello" is string text)) { stringStorage.add(text); }
                 """);
         Assertions.assertEquals(List.of(BinderErrors.NameDoesNotExist.code()), diagnostics.stream().map(d -> d.code).toList());
+    }
+
+    @Test
+    public void capturedPatternVariableTest() {
+        compile(ApiRoot.class, """
+                let x: Java::java.lang.Object = "abc";
+                if (x is string text) {
+                    run.once(() => { stringStorage.add(text); });
+                }
+                if (x is not string other) { return; }
+                run.once(() => { stringStorage.add(other.toUpper()); });
+                """).run();
+        Assertions.assertEquals(List.of("abc", "ABC"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void asyncCapturedPatternVariableTest() {
+        var future = compileAsync(ApiRoot.class, """
+                let x: Java::java.lang.Object = "abc";
+                if (x is string first) { run.once(() => { stringStorage.add(first); }); }
+                if (x is string unused) { await futures.create(); }
+                if (x is string text) {
+                    await futures.create();
+                    run.once(() => { stringStorage.add(text.toUpper()); });
+                }
+                """).run();
+        Assertions.assertEquals(List.of("abc"), ApiRoot.stringStorage.list);
+        ApiRoot.futures.get(0).complete(null);
+        ApiRoot.futures.get(1).complete(null);
+        future.join();
+        Assertions.assertEquals(List.of("abc", "ABC"), ApiRoot.stringStorage.list);
     }
 
     @Test
@@ -452,5 +485,6 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
         public static IntStorage intStorage;
         public static StringStorage stringStorage;
         public static FutureHelper futures;
+        public static Run run;
     }
 }

@@ -1037,13 +1037,19 @@ public class Compiler {
         }
     }
 
+    private void allocatePatternLocal(MethodVisitor visitor, CompilerContext context, SymbolRef ref) {
+        // Captured patterns already have storage in the closure or async state.
+        if (ref.get() instanceof LocalVariable local) {
+            context.setStackIndex(local);
+            context.addLocalVariable(ref);
+            initVariableWithRawDefault(visitor, local);
+        }
+    }
+
     private void compileIfStatement(MethodVisitor visitor, CompilerContext context, BoundIfStatementNode statement) {
         // add fallthrough variables to parent context
         for (SymbolRef ref : statement.flow.fallthroughLocals()) {
-            LocalVariable variable = ref.asLocalVariable();
-            context.setStackIndex(variable);
-            context.addLocalVariable(ref);
-            initVariableWithRawDefault(visitor, variable);
+            allocatePatternLocal(visitor, context, ref);
         }
 
         context = context.createChild();
@@ -1054,10 +1060,7 @@ public class Compiler {
                 continue;
             }
 
-            LocalVariable variable = ref.asLocalVariable();
-            context.setStackIndex(variable);
-            context.addLocalVariable(ref);
-            initVariableWithRawDefault(visitor, variable);
+            allocatePatternLocal(visitor, context, ref);
         }
 
         compileExpression(visitor, context, statement.condition);
