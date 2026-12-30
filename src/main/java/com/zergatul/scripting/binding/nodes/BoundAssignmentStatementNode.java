@@ -1,11 +1,13 @@
 package com.zergatul.scripting.binding.nodes;
 
+import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderTreeVisitor;
 import com.zergatul.scripting.parser.SyntaxFactory;
 import com.zergatul.scripting.parser.nodes.AssignmentStatementNode;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 public class BoundAssignmentStatementNode extends BoundStatementNode {
 
@@ -28,6 +30,20 @@ public class BoundAssignmentStatementNode extends BoundStatementNode {
         this.left = left;
         this.operator = operator;
         this.right = right;
+    }
+
+    // Evaluate the location before a suspension or a conditional store.
+    // Save only the receiver and index, never the value being assigned.
+    public static BoundExpressionNode captureTarget(BoundExpressionNode left, UnaryOperator<BoundExpressionNode> save) {
+        return switch (left) {
+            case BoundNameExpressionNode name -> name;
+            case BoundPropertyAccessExpressionNode access -> access.callee instanceof BoundStaticReferenceExpression ?
+                    access : new BoundPropertyAccessExpressionNode(
+                            access.syntaxNode, save.apply(access.callee), access.property, access.target);
+            case BoundIndexExpressionNode index -> new BoundIndexExpressionNode(
+                    index.syntaxNode, save.apply(index.callee), save.apply(index.index), index.operation);
+            default -> throw new InternalException();
+        };
     }
 
     @Override

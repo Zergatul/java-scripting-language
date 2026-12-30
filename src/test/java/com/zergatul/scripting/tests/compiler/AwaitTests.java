@@ -666,6 +666,173 @@ public class AwaitTests extends ComparatorTest {
     }
 
     @Test
+    public void constructorArgumentOrderTest() {
+        var future = compileAsync(ApiRoot.class, """
+                function mark(i: int): int {
+                    intStorage.add(i);
+                    return i;
+                }
+                class Item {
+                    constructor(s: string, a: int, b: int, c: int, d: int, e: int) {
+                        intStorage.add(a + b + c + d + e);
+                    }
+                }
+                new Item(null, mark(1), await futures.createInt(), mark(3), await futures.createInt(), mark(5));
+                """).run();
+
+        Assertions.assertEquals(List.of(1), ApiRoot.intStorage.list);
+        ApiRoot.futures.getInt(0).complete(2);
+        Assertions.assertEquals(List.of(1, 3), ApiRoot.intStorage.list);
+        ApiRoot.futures.getInt(1).complete(4);
+        future.join();
+        Assertions.assertEquals(List.of(1, 3, 5, 15), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void genericConstructorWithAwaitTest() {
+        var future = compileAsync(ApiRoot.class, """
+                import java.util.*;
+                let names: List<int> = null;
+                names = new ArrayList<>(Collections::singletonList(await futures.createInt()));
+                intStorage.add(names.get(0));
+                intStorage.add(new ArrayList<int>(List::of(await futures.createInt())).get(0));
+                """).run();
+
+        Assertions.assertFalse(future.isDone());
+        ApiRoot.futures.getInt(0).complete(11);
+        Assertions.assertEquals(List.of(11), ApiRoot.intStorage.list);
+        ApiRoot.futures.getInt(1).complete(22);
+        future.join();
+        Assertions.assertEquals(List.of(11, 22), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void awaitInConstructorArgumentFailureTest() {
+        var future = compileAsync(ApiRoot.class, """
+                class Item {
+                    constructor(i: int) { intStorage.add(i); }
+                }
+                try {
+                    new Item(await futures.createInt());
+                } catch {}
+                intStorage.add(7);
+                """).run();
+
+        ApiRoot.futures.getInt(0).completeExceptionally(new IllegalStateException());
+        future.join();
+        Assertions.assertEquals(List.of(7), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void constructorInPatternAndThrowTest() {
+        var future = compileAsync(ApiRoot.class, """
+                import java.lang.RuntimeException;
+                async function message(): string {
+                    await futures.create();
+                    return "failed";
+                }
+                if (new RuntimeException(await message()) is RuntimeException ex) {
+                    stringStorage.add(ex.getMessage());
+                }
+                try {
+                    throw new RuntimeException(await message());
+                } catch (e) {
+                    stringStorage.add(e.getMessage());
+                }
+                """).run();
+
+        ApiRoot.futures.get(0).complete(null);
+        Assertions.assertEquals(List.of("failed"), ApiRoot.stringStorage.list);
+        ApiRoot.futures.get(1).complete(null);
+        future.join();
+        Assertions.assertEquals(List.of("failed", "failed"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void refBeforeAwaitTest() {
+        var future = compileAsync(ApiRoot.class, """
+                class Item {
+                    constructor(x: ref int, y: int) { intStorage.add(x + y); }
+                }
+                function add(x: ref int, y: int): void { intStorage.add(x + y); }
+                let x = 5;
+                new Item(ref x, await futures.createInt());
+                let y = 6;
+                add(ref y, await futures.createInt());
+                """).run();
+
+        // Deliberately do not read either local after its call in the script.
+        ApiRoot.futures.getInt(0).complete(10);
+        ApiRoot.futures.getInt(1).complete(20);
+        future.join();
+        Assertions.assertEquals(List.of(15, 26), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void compoundAssignmentWithAwaitedConstructorTest() {
+        var future = compileAsync(ApiRoot.class, """
+                class Item {
+                    value: int;
+                    constructor(n: int) { value = n; }
+                }
+                let item = new Item(11);
+                item.value += new Item(await futures.createInt()).value;
+                """).run();
+        ApiRoot.futures.getInt(0).complete(4);
+        future.join();
+    }
+
+    @Test
+    public void assignmentEvaluationOrderTest() {
+        ApiRoot.items = new int[] { 10, 20 };
+        var future = compileAsync(ApiRoot.class, """
+                function index(i: int): int {
+                    intStorage.add(i);
+                    return i;
+                }
+                items[index(0)] += await futures.createInt();
+                items[index(1)] = await futures.createInt();
+                """).run();
+
+        int[] original = ApiRoot.items;
+        Assertions.assertEquals(List.of(0), ApiRoot.intStorage.list);
+        original[0] = 100;
+        ApiRoot.futures.getInt(0).complete(7);
+        Assertions.assertEquals(List.of(0, 1), ApiRoot.intStorage.list);
+        ApiRoot.items = new int[2];
+        ApiRoot.futures.getInt(1).complete(42);
+        future.join();
+        Assertions.assertArrayEquals(new int[] { 17, 42 }, original);
+        Assertions.assertArrayEquals(new int[2], ApiRoot.items);
+    }
+
+    @Test
+    public void nestedConstructorAndFunctionArgumentsTest() {
+        var future = compileAsync(ApiRoot.class, """
+                class Item {
+                    value: int;
+                    constructor(i: int) { value = i; }
+                    constructor(item: Item, i: int) { value = item.value + i; }
+                }
+                function mark(i: int): int {
+                    intStorage.add(i);
+                    return i;
+                }
+                let sum: (int, int) => int = (a, b) => a + b;
+                let item = new Item(new Item(mark(await futures.createInt())), await futures.createInt());
+                intStorage.add(sum(mark(item.value), await futures.createInt()));
+                """).run();
+
+        ApiRoot.futures.getInt(0).complete(2);
+        Assertions.assertEquals(List.of(2), ApiRoot.intStorage.list);
+        ApiRoot.futures.getInt(1).complete(3);
+        Assertions.assertEquals(List.of(2, 5), ApiRoot.intStorage.list);
+        ApiRoot.futures.getInt(2).complete(4);
+        future.join();
+        Assertions.assertEquals(List.of(2, 5, 9), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void methodInvocationTest() {
         String code = """
                 intStorage.add(await futures.createInt() + await futures.createInt());
@@ -1267,6 +1434,7 @@ public class AwaitTests extends ComparatorTest {
     }
 
     public static class ApiRoot {
+        public static int[] items;
         public static FutureHelper futures;
         public static BoolStorage boolStorage;
         public static IntStorage intStorage;

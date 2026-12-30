@@ -3,8 +3,10 @@ package com.zergatul.scripting.generator;
 import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.binding.FallthroughFlow;
 import com.zergatul.scripting.parser.AssignmentOperator;
+import com.zergatul.scripting.parser.nodes.AssignmentStatementNode;
 import com.zergatul.scripting.type.SBoolean;
 import com.zergatul.scripting.type.SInt;
+import com.zergatul.scripting.type.SNull;
 import com.zergatul.scripting.type.MemberLookup;
 import com.zergatul.scripting.type.PropertyReference;
 import com.zergatul.scripting.visitors.AwaitVisitor;
@@ -16,7 +18,6 @@ import com.zergatul.scripting.visitors.LoopControlFlowVisitor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -73,6 +74,7 @@ public class BinderTreeGenerator {
     private void rewriteStatement(BoundStatementNode node) {
         if (isAsync(node)) {
             switch (node.getNodeType()) {
+                case ASSIGNMENT_STATEMENT -> rewriteAsync((BoundAssignmentStatementNode) node);
                 case AUGMENTED_ASSIGNMENT_STATEMENT -> rewriteAsync((BoundAugmentedAssignmentStatementNode) node);
                 case BLOCK_STATEMENT -> rewriteAsync((BoundBlockStatementNode) node);
                 case EXPRESSION_STATEMENT -> rewriteAsync((BoundExpressionStatementNode) node);
@@ -82,6 +84,7 @@ public class BinderTreeGenerator {
                 case VARIABLE_DECLARATION -> rewriteAsync((BoundVariableDeclarationNode) node);
                 case WHILE_LOOP_STATEMENT -> rewriteAsync((BoundWhileLoopStatementNode) node);
                 case RETURN_STATEMENT -> rewriteAsync((BoundReturnStatementNode) node);
+                case THROW_STATEMENT -> rewriteAsync((BoundThrowStatementNode) node);
                 case TRY_STATEMENT -> rewriteAsync((BoundTryStatementNode) node);
                 default -> throw new InternalException(String.format("Async %s not supported yet.", node.getNodeType()));
             }
@@ -506,6 +509,11 @@ public class BinderTreeGenerator {
         makeCurrent(end);
     }
 
+    private void rewriteAsync(BoundThrowStatementNode node) {
+        assert node.expression != null;
+        add(new BoundThrowStatementNode(node.syntaxNode, rewriteExpression(node.expression)));
+    }
+
     private void rewriteAsync(BoundReturnStatementNode node) {
         assert node.expression != null;
 
@@ -513,17 +521,25 @@ public class BinderTreeGenerator {
         add(rewriteSync(new BoundReturnStatementNode(expression)));
     }
 
-    private void rewriteAsync(BoundAugmentedAssignmentStatementNode node) {
-        if (isAsync(node.left)) {
-            throw new InternalException("Async left side augmented assignment is not supported yet.");
-        }
+    private void rewriteAsync(BoundAssignmentStatementNode node) {
+        BoundExpressionNode target = BoundAssignmentStatementNode.captureTarget(node.left, this::saveValue);
+        assign(node.syntaxNode, target, rewriteExpression(node.right));
+    }
 
-        BoundExpressionNode expression = rewriteExpression(node.right);
+    private void assign(AssignmentStatementNode syntax, BoundExpressionNode target, BoundExpressionNode value) {
+        processVariables(target);
+        add(new BoundAssignmentStatementNode(syntax, target, new BoundAssignmentOperatorNode(AssignmentOperator.ASSIGNMENT), value));
+    }
+
+    private void rewriteAsync(BoundAugmentedAssignmentStatementNode node) {
+        BoundExpressionNode target = BoundAssignmentStatementNode.captureTarget(node.left, this::saveValue);
+        // Read the old value before the right side can suspend. Apply the original
+        // compound operation (including reboxing) to that saved value, then write it back.
+        BoundExpressionNode previous = saveValue(target);
+        BoundExpressionNode right = rewriteExpression(node.right);
         add(new BoundAugmentedAssignmentStatementNode(
-                node.left,
-                node.assignmentOperator,
-                node.operation,
-                expression));
+                node.syntaxNode, previous, node.assignmentOperator, node.operation, right));
+        assign(node.syntaxNode, target, previous);
     }
 
     private void rewriteAsync(BoundTryStatementNode node) {
@@ -663,6 +679,12 @@ public class BinderTreeGenerator {
                 case CONDITIONAL_EXPRESSION -> rewriteAsync((BoundConditionalExpressionNode) node);
                 case PARENTHESIZED_EXPRESSION -> rewriteAsync((BoundParenthesizedExpressionNode) node);
                 case BINARY_EXPRESSION -> rewriteAsync((BoundBinaryExpressionNode) node);
+                case OBJECT_CREATION_EXPRESSION -> rewriteAsync((BoundObjectCreationExpressionNode) node);
+                case INDEX_EXPRESSION -> rewriteAsync((BoundIndexExpressionNode) node);
+                case OBJECT_INVOCATION -> rewriteAsync((BoundObjectInvocationExpression) node);
+                case FUNCTION_INVOCATION -> rewriteAsync((BoundFunctionInvocationExpression) node);
+                case IS_EXPRESSION -> rewriteAsync((BoundIsExpressionNode) node);
+                case PROPERTY_ACCESS_EXPRESSION -> rewriteAsync((BoundPropertyAccessExpressionNode) node);
                 case METHOD_INVOCATION_EXPRESSION -> rewriteAsync((BoundMethodInvocationExpressionNode) node);
                 case UNARY_EXPRESSION -> rewriteAsync((BoundUnaryExpressionNode) node);
                 case IMPLICIT_CAST -> rewriteAsync((BoundImplicitCastExpressionNode) node);
@@ -702,38 +724,80 @@ public class BinderTreeGenerator {
                 new BoundNameExpressionNode(rVar));
     }
 
+    private BoundExpressionNode rewriteAsync(BoundObjectCreationExpressionNode node) {
+        // Finish the arguments before NEW. An uninitialized JVM reference
+        // cannot cross a suspension point.
+        return new BoundObjectCreationExpressionNode(
+                node.syntaxNode, node.typeNode, node.constructor, rewriteArguments(node.arguments));
+    }
+
+    private BoundExpressionNode rewriteAsync(BoundIsExpressionNode node) {
+        return new BoundIsExpressionNode(node.syntaxNode, rewriteExpression(node.expression), node.pattern);
+    }
+
+    private BoundExpressionNode rewriteAsync(BoundPropertyAccessExpressionNode node) {
+        return new BoundPropertyAccessExpressionNode(
+                node.syntaxNode, rewriteExpression(node.callee), node.property, node.target);
+    }
+
+    private BoundExpressionNode rewriteAsync(BoundIndexExpressionNode node) {
+        return BoundAssignmentStatementNode.captureTarget(node, this::saveValue);
+    }
+
+    private BoundExpressionNode rewriteAsync(BoundObjectInvocationExpression node) {
+        return new BoundObjectInvocationExpression(
+                saveValue(node.callee), node.callableType, rewriteArguments(node.arguments), node.getRange());
+    }
+
+    private BoundExpressionNode rewriteAsync(BoundFunctionInvocationExpression node) {
+        return new BoundFunctionInvocationExpression(
+                node.syntaxNode, node.functionNode, node.type, rewriteArguments(node.arguments), node.refVariables, node.getRange());
+    }
+
     private BoundExpressionNode rewriteAsync(BoundMethodInvocationExpressionNode node) {
-        boolean isObjectReferenceAsync = isAsync(node.objectReference);
-        boolean isArgumentsAsync = node.arguments.arguments.stream().anyMatch(this::isAsync);
-
-        BoundExpressionNode objectRef;
-        if (isObjectReferenceAsync) {
-            LiftedVariable var = new LiftedVariable(new LocalVariable(null, node.objectReference.type, null));
-            storeExpressionValue(var, node.objectReference);
-            objectRef = new BoundNameExpressionNode(var);
-        } else {
-            objectRef = node.objectReference;
-        }
-
-        BoundArgumentsListNode arguments;
-        if (isArgumentsAsync) {
-            LiftedVariable[] variables = new LiftedVariable[node.arguments.arguments.size()];
-            for (int i = 0; i < variables.length; i++) {
-                BoundExpressionNode argument = node.arguments.arguments.get(i);
-                variables[i] = new LiftedVariable(new LocalVariable(null, argument.type, null));
-                storeExpressionValue(variables[i], argument);
-            }
-            arguments = new BoundArgumentsListNode(Arrays.stream(variables).map(v -> (BoundExpressionNode) new BoundNameExpressionNode(v)).toList());
-        } else {
-            arguments = node.arguments;
-        }
-
+        BoundExpressionNode receiver = node.objectReference instanceof BoundStaticReferenceExpression ?
+                node.objectReference : saveValue(node.objectReference);
         return new BoundMethodInvocationExpressionNode(
-                objectRef,
-                node.method,
-                arguments,
-                node.refVariables,
-                node.target);
+                node.syntaxNode, receiver, node.method, node.typeArguments, rewriteArguments(node.arguments),
+                node.refVariables, node.target, node.getRange());
+    }
+
+    private BoundArgumentsListNode rewriteArguments(BoundArgumentsListNode node) {
+        // Evaluate once, left to right. Only values preceding another await
+        // need storage in the state machine.
+        int lastAwait = node.arguments.size() - 1;
+        while (lastAwait >= 0 && !isAsync(node.arguments.get(lastAwait))) {
+            lastAwait--;
+        }
+        List<BoundExpressionNode> arguments = new ArrayList<>();
+        for (int i = 0; i < node.arguments.size(); i++) {
+            BoundExpressionNode argument = node.arguments.get(i);
+            if (argument instanceof BoundRefArgumentExpressionNode) {
+                arguments.add(argument);
+            } else if (i < lastAwait) {
+                arguments.add(saveValue(argument));
+            } else {
+                arguments.add(rewriteExpression(argument));
+            }
+        }
+        // Ref holders are created at the call site. Check their backing locals
+        // in the final state, after all arguments have been rewritten.
+        for (BoundExpressionNode argument : arguments) {
+            if (argument instanceof BoundRefArgumentExpressionNode) {
+                processVariables(argument);
+            }
+        }
+        return new BoundArgumentsListNode(node.syntaxNode, arguments);
+    }
+
+    private BoundExpressionNode saveValue(BoundExpressionNode expression) {
+        // A null literal has no JVM field type or side effects.
+        if (expression.type == SNull.instance) {
+            return expression;
+        }
+        LiftedVariable variable = new LiftedVariable(new LocalVariable(expression.type));
+        storeExpressionValue(variable, expression);
+        return new BoundNameExpressionNode(variable);
     }
 
     private BoundExpressionNode rewriteAsync(BoundUnaryExpressionNode node) {
