@@ -29,6 +29,31 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     }
 
     @Test
+    public void invocationArgumentTest() {
+        compile(ApiRoot.class, """
+                function yes(value: boolean): boolean = value;
+                let value: Java::java.lang.Object = "hello";
+                if (yes(yes(value is string text))) { stringStorage.add("matched"); }
+                boolStorage.add(value is int number);
+                boolStorage.add(yes(value is not long other));
+                boolStorage.add(123L is long wide);
+                let text = "outside";
+                stringStorage.add(text);
+                """).run();
+        Assertions.assertEquals(List.of("matched", "outside"), ApiRoot.stringStorage.list);
+        Assertions.assertEquals(List.of(false, true, true), ApiRoot.boolStorage.list);
+    }
+
+    @Test
+    public void invocationDoesNotExposePatternVariableTest() {
+        var diagnostics = getDiagnostics(ApiRoot.class, """
+                function yes(value: boolean): boolean = value;
+                if (yes("hello" is string text)) { stringStorage.add(text); }
+                """);
+        Assertions.assertEquals(List.of(BinderErrors.NameDoesNotExist.code()), diagnostics.stream().map(d -> d.code).toList());
+    }
+
+    @Test
     public void ifStatementTest1() {
         String code = """
                 type Object = Java::java.lang.Object;
