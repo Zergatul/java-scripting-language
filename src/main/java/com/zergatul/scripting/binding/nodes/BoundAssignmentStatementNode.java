@@ -5,6 +5,8 @@ import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderTreeVisitor;
 import com.zergatul.scripting.parser.SyntaxFactory;
 import com.zergatul.scripting.parser.nodes.AssignmentStatementNode;
+import com.zergatul.scripting.type.SNull;
+import com.zergatul.scripting.type.operation.NoOpCastOperation;
 
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -40,8 +42,17 @@ public class BoundAssignmentStatementNode extends BoundStatementNode {
             case BoundPropertyAccessExpressionNode access -> access.callee instanceof BoundStaticReferenceExpression ?
                     access : new BoundPropertyAccessExpressionNode(
                             access.syntaxNode, save.apply(access.callee), access.property, access.target);
-            case BoundIndexExpressionNode index -> new BoundIndexExpressionNode(
-                    index.syntaxNode, save.apply(index.callee), save.apply(index.index), index.operation);
+            case BoundIndexExpressionNode index -> {
+                BoundExpressionNode key = index.index;
+                // The null type has no JVM storage. A null-valued expression
+                // can still have side effects, so save it with the indexer's type.
+                if (key.type == SNull.instance) {
+                    key = new BoundImplicitCastExpressionNode(
+                            key, new NoOpCastOperation(key.type, index.operation.indexType), key.getRange());
+                }
+                yield new BoundIndexExpressionNode(
+                        index.syntaxNode, save.apply(index.callee), save.apply(key), index.operation);
+            }
             default -> throw new InternalException();
         };
     }

@@ -997,6 +997,11 @@ public class Compiler {
     }
 
     private void compileAugmentedAssignmentStatement(MethodVisitor visitor, CompilerContext context, BoundAugmentedAssignmentStatementNode assignment) {
+        if (assignment.assignmentOperator.operator == AssignmentOperator.NULL_COALESCING_ASSIGNMENT) {
+            compileCoalescingAssignment(visitor, context.createChild(), assignment);
+            return;
+        }
+
         Runnable modify = () -> {
             BufferedMethodVisitor buffer = new BufferedMethodVisitor();
             compileExpression(buffer, context, assignment.right);
@@ -1035,6 +1040,25 @@ public class Compiler {
             }
             default -> throw new InternalException("Not implemented.");
         }
+    }
+
+    private void compileCoalescingAssignment(
+            MethodVisitor visitor, CompilerContext context, BoundAugmentedAssignmentStatementNode assignment
+    ) {
+        BoundExpressionNode target = BoundAssignmentStatementNode.captureTarget(assignment.left, expression -> {
+            LocalVariable local = new LocalVariable(expression.type);
+            context.setStackIndex(local);
+            compileExpression(visitor, context, expression);
+            local.compileStore(context, visitor);
+            return new BoundNameExpressionNode(local);
+        });
+        // Skip the store itself as well as the fallback. A setter may have side effects.
+        Label end = new Label();
+        compileExpression(visitor, context, target);
+        visitor.visitJumpInsn(IFNONNULL, end);
+        compileAssignmentStatement(visitor, context, new BoundAssignmentStatementNode(
+                target, new BoundAssignmentOperatorNode(AssignmentOperator.ASSIGNMENT), assignment.right));
+        visitor.visitLabel(end);
     }
 
     private void allocatePatternLocal(MethodVisitor visitor, CompilerContext context, SymbolRef ref) {

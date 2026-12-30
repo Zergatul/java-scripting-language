@@ -2,11 +2,15 @@ package com.zergatul.scripting.generator;
 
 import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.binding.FallthroughFlow;
+import com.zergatul.scripting.lexer.Token;
 import com.zergatul.scripting.parser.AssignmentOperator;
+import com.zergatul.scripting.parser.BinaryOperator;
 import com.zergatul.scripting.parser.nodes.AssignmentStatementNode;
+import com.zergatul.scripting.parser.nodes.NullExpressionNode;
 import com.zergatul.scripting.type.SBoolean;
 import com.zergatul.scripting.type.SInt;
 import com.zergatul.scripting.type.SNull;
+import com.zergatul.scripting.type.SReferenceType;
 import com.zergatul.scripting.type.MemberLookup;
 import com.zergatul.scripting.type.PropertyReference;
 import com.zergatul.scripting.visitors.AwaitVisitor;
@@ -299,6 +303,14 @@ public class BinderTreeGenerator {
     }
 
     private BoundExpressionNode rewriteAsync(BoundConditionalExpressionNode node) {
+        if (node.type == SNull.instance) {
+            // Both branches produce null. Preserve their effects without
+            // creating a state-machine field for the synthetic null type.
+            rewriteBranches(node.condition,
+                    () -> evaluateForEffects(node.whenTrue),
+                    () -> evaluateForEffects(node.whenFalse));
+            return nullLiteral();
+        }
         LiftedVariable result = new LiftedVariable(new LocalVariable(node.type));
         rewriteBranches(node.condition,
                 () -> storeExpressionValue(result, node.whenTrue),
@@ -533,6 +545,11 @@ public class BinderTreeGenerator {
 
     private void rewriteAsync(BoundAugmentedAssignmentStatementNode node) {
         BoundExpressionNode target = BoundAssignmentStatementNode.captureTarget(node.left, this::saveValue);
+        if (node.assignmentOperator.operator == AssignmentOperator.NULL_COALESCING_ASSIGNMENT) {
+            rewriteBranches(isNull(target), () -> assign(node.syntaxNode, target, rewriteExpression(node.right)), null);
+            return;
+        }
+
         // Read the old value before the right side can suspend. Apply the original
         // compound operation (including reboxing) to that saved value, then write it back.
         BoundExpressionNode previous = saveValue(target);
@@ -675,6 +692,7 @@ public class BinderTreeGenerator {
     private BoundExpressionNode rewriteExpression(BoundExpressionNode node) {
         if (isAsync(node)) {
             return switch (node.getNodeType()) {
+                case THROW_EXPRESSION -> rewriteAsync((BoundThrowExpressionNode) node);
                 case AWAIT_EXPRESSION -> rewriteAsync((BoundAwaitExpressionNode) node);
                 case CONDITIONAL_EXPRESSION -> rewriteAsync((BoundConditionalExpressionNode) node);
                 case PARENTHESIZED_EXPRESSION -> rewriteAsync((BoundParenthesizedExpressionNode) node);
@@ -697,6 +715,10 @@ public class BinderTreeGenerator {
         }
     }
 
+    private BoundExpressionNode rewriteAsync(BoundThrowExpressionNode node) {
+        return new BoundThrowExpressionNode(node.syntaxNode, rewriteExpression(node.expression));
+    }
+
     private BoundExpressionNode rewriteAsync(BoundAwaitExpressionNode node) {
         // The operand can use locals declared before a previous suspension.
         BoundExpressionNode future = rewriteExpression(node.expression);
@@ -711,7 +733,33 @@ public class BinderTreeGenerator {
         return rewriteExpression(node.inner);
     }
 
+    private BoundNullExpressionNode nullLiteral() {
+        return new BoundNullExpressionNode(new NullExpressionNode(Token.MISSING));
+    }
+
+    private BoundExpressionNode isNull(BoundExpressionNode expression) {
+        return new BoundBinaryExpressionNode(
+                expression,
+                new BoundBinaryOperatorNode(SReferenceType.referenceEquals()),
+                nullLiteral());
+    }
+
     private BoundExpressionNode rewriteAsync(BoundBinaryExpressionNode node) {
+        if (node.operator.operation.getOperator() == BinaryOperator.NULL_COALESCING) {
+            if (!isAsync(node.right)) {
+                // The regular operator already guards a synchronous fallback.
+                return new BoundBinaryExpressionNode(
+                        rewriteExpression(node.left), node.operator, rewriteExpression(node.right));
+            }
+            // Keep the fallback inside the null branch, including all its awaits.
+            LiftedVariable result = new LiftedVariable(new LocalVariable(node.type));
+            storeExpressionValue(result, node.left);
+            BoundNameExpressionNode value = new BoundNameExpressionNode(result);
+            rewriteBranches(isNull(value), () -> add(new BoundAssignmentStatementNode(
+                    value, new BoundAssignmentOperatorNode(AssignmentOperator.ASSIGNMENT), rewriteExpression(node.right))), null);
+            return value;
+        }
+
         LiftedVariable lVar = new LiftedVariable(new LocalVariable(null, node.left.type, null));
         LiftedVariable rVar = new LiftedVariable(new LocalVariable(null, node.right.type, null));
 
@@ -790,10 +838,17 @@ public class BinderTreeGenerator {
         return new BoundArgumentsListNode(node.syntaxNode, arguments);
     }
 
+    private void evaluateForEffects(BoundExpressionNode expression) {
+        BoundExpressionNode value = rewriteExpression(expression);
+        if (!(value instanceof BoundNullExpressionNode)) {
+            add(new BoundExpressionStatementNode(value));
+        }
+    }
+
     private BoundExpressionNode saveValue(BoundExpressionNode expression) {
-        // A null literal has no JVM field type or side effects.
         if (expression.type == SNull.instance) {
-            return expression;
+            evaluateForEffects(expression);
+            return nullLiteral();
         }
         LiftedVariable variable = new LiftedVariable(new LocalVariable(expression.type));
         storeExpressionValue(variable, expression);
@@ -810,11 +865,7 @@ public class BinderTreeGenerator {
     }
 
     private BoundExpressionNode rewriteAsync(BoundImplicitCastExpressionNode node) {
-        LiftedVariable variable = new LiftedVariable(new LocalVariable(null, node.operand.type, null));
-        storeExpressionValue(variable, node.operand);
-        return new BoundImplicitCastExpressionNode(
-                new BoundNameExpressionNode(variable),
-                node.operation);
+        return new BoundImplicitCastExpressionNode(rewriteExpression(node.operand), node.operation, node.getRange());
     }
 
     private BoundExpressionNode rewriteAsync(BoundConversionNode node) {
@@ -825,13 +876,8 @@ public class BinderTreeGenerator {
             return new BoundConversionNode(rewritten, node.conversionInfo, node.type, node.getRange());
         }
 
-        LiftedVariable variable = new LiftedVariable(new LocalVariable(null, node.expression.type, null));
-        storeExpressionValue(variable, node.expression);
-        return new BoundConversionNode(
-                new BoundNameExpressionNode(variable),
-                node.conversionInfo,
-                node.type,
-                node.getRange());
+        // A throw expression has no value to spill into a state-machine field.
+        return new BoundConversionNode(rewriteExpression(node.expression), node.conversionInfo, node.type, node.getRange());
     }
 
     private void storeExpressionValue(LiftedVariable variable, BoundExpressionNode expression) {

@@ -60,10 +60,14 @@ public abstract class SReferenceType extends SType {
         visitor.visitInsn(ACONST_NULL);
     }
 
+    public static BinaryOperation referenceEquals() {
+        return new ObjectComparisonOperation(SJavaObject.instance, BinaryOperator.EQUALS, SJavaObject.instance, IF_ACMPEQ);
+    }
+
     @Override
     public List<BinaryOperation> getBinaryOperations() {
         return List.of(
-                new ObjectComparisonOperation(SJavaObject.instance, BinaryOperator.EQUALS, SJavaObject.instance, IF_ACMPEQ),
+                referenceEquals(),
                 new ObjectComparisonOperation(SJavaObject.instance, BinaryOperator.NOT_EQUALS, SJavaObject.instance, IF_ACMPNE),
                 new NullCoalescingOperation(this));
     }

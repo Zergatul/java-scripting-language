@@ -494,6 +494,10 @@ let s3: string = s1 ?? s2; // s3 is "hello" here
 let s4: string = s1 ?? throw new Java::java.lang.RuntimeException();
 ```
 
+Both `??` and `??=` evaluate the fallback only when the left value is null, even if
+either side contains `await`. With `??=`, the receiver and index are evaluated once,
+and a non-null value skips the setter.
+
 The fallback in `??=` follows the same conversion rules as ordinary assignment.
 For example, `names ??= new ArrayList<>();` infers `string` when `names` has type
 `List<string>`. A raw `List` requires an explicit `#cast`.
