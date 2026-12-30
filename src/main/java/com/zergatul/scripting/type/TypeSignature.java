@@ -120,7 +120,9 @@ public sealed interface TypeSignature {
 
         @Override
         public String toString() {
-            return type.toString();
+            // List<?> and List<CAP> have different conversion rules even
+            // when the capture came from an unbounded wildcard.
+            return type instanceof JavaTypeContext.CapturedType ? "capture of " + type : type.toString();
         }
     }
 

@@ -445,11 +445,15 @@ public class CompilerContext {
     }
 
     public @Nullable SymbolRef getLocalSymbol(String name) {
+        return getLocalSymbol(name, true);
+    }
+
+    public @Nullable SymbolRef getLocalSymbol(String name, boolean capture) {
         List<CompilerContext> functions = List.of(); // function boundaries
         for (CompilerContext context = this; context != null; ) {
             SymbolRef localSymbolRef = context.localSymbols.get(name);
             if (localSymbolRef != null) {
-                if (functions.isEmpty()) {
+                if (!capture || functions.isEmpty()) {
                     return localSymbolRef;
                 } else {
                     Variable original = localSymbolRef.asVariable();

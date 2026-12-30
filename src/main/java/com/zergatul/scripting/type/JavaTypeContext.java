@@ -181,12 +181,15 @@ final class JavaTypeContext {
         return SClassType.create(raw);
     }
 
+    TypeSignature signature(Type type) {
+        return TypeSignature.fromJava(type).substitute(bindings);
+    }
+
     SType resolve(Type type) {
         if (type instanceof Class<?> clazz) {
             return SType.fromJavaType(clazz);
         }
-        TypeSignature signature = TypeSignature.fromJava(type);
-        return project(bindings.isEmpty() ? signature : signature.substitute(bindings));
+        return project(bindings.isEmpty() ? TypeSignature.fromJava(type) : signature(type));
     }
 
     // Reading a captured value exposes its upper bound. Writes and method

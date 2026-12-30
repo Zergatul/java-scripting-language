@@ -31,6 +31,9 @@ public class Binder {
     private final JavaTypeResolver javaTypes;
     private final Map<ImportNode, BoundImportNode> imports = new HashMap<>();
     private CompilerContext context;
+    private final @Nullable List<BoundExpressionNode> inferredReturns;
+    private final Map<LambdaExpressionNode, LambdaTrials> lambdaTrials;
+    private boolean failedNestedLambda;
 
     public Binder(String code, List<DiagnosticMessage> diagnostics, CompilationParameters parameters) {
         this.code = code;
@@ -39,6 +42,19 @@ public class Binder {
         this.declarationTable = new DeclarationTable();
         this.context = parameters.getContext();
         this.javaTypes = new JavaTypeResolver(context, parameters, diagnostics);
+        this.inferredReturns = null;
+        this.lambdaTrials = new IdentityHashMap<>();
+    }
+
+    private Binder(Binder source) {
+        this.code = source.code;
+        this.diagnostics = new ArrayList<>();
+        this.parameters = source.parameters;
+        this.declarationTable = source.declarationTable;
+        this.context = source.context;
+        this.javaTypes = new JavaTypeResolver(source.javaTypes, diagnostics);
+        this.inferredReturns = new ArrayList<>();
+        this.lambdaTrials = source.lambdaTrials;
     }
 
     public static BinderOutput bind(ParserOutput input, CompilationParameters parameters) {
@@ -841,7 +857,7 @@ public class Binder {
         } else {
             BoundExpressionNode expression = bindExpression(statement.expression);
             SType expected = context.getReturnType();
-            return new BoundReturnStatementNode(statement, convert(expression, expected));
+            return new BoundReturnStatementNode(statement, convertReturn(expression, expected));
         }
     }
 
@@ -1625,7 +1641,8 @@ public class Binder {
     ) {
         var arguments = bindArguments(invocation.arguments);
         List<MethodReference> candidates = typeArguments == null ?
-                javaTypes.infer(methods, arguments.types, name) :
+                javaTypes.infer(methods, arguments.types.size(), name,
+                        java -> java.infer(arguments.types, (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target))) :
                 javaTypes.specialize(name.value, methods, typeArguments);
         var result = bindInvocableArguments(invocation.arguments, candidates, UnknownMethodReference.instance, arguments);
         if (result.noInvocables) {
@@ -1690,6 +1707,74 @@ public class Binder {
                 result.argumentsListNode,
                 context.releaseRefVariables(),
                 invocation.getRange());
+    }
+
+    private record LambdaTrial(List<BoundExpressionNode> returns, boolean failed) {}
+
+    // Nested overloaded calls revisit the same syntax under several possible
+    // outer lambdas. A result is reusable only with the same input types and
+    // the same outer locals referenced by the body.
+    private static class LambdaTrials extends ParserTreeVisitor {
+        private record Key(List<SType> inputs, List<SType> writeTypes, boolean action, Map<String, Symbol> locals) {}
+
+        private final Set<String> names = new HashSet<>();
+        private final Map<Key, LambdaTrial> results = new HashMap<>();
+
+        LambdaTrials(LambdaExpressionNode lambda) {
+            lambda.body.accept(this);
+            for (var parameter : lambda.parameters.getNodes()) {
+                names.remove(parameter.value);
+            }
+        }
+
+        @Override
+        public void visit(NameExpressionNode node) {
+            names.add(node.value);
+        }
+
+        @Override
+        public void visit(CustomTypeNode node) {
+            names.add(node.value);
+        }
+
+        Key key(CompilerContext context, SFunctionalInterface target) {
+            Map<String, Symbol> locals = new HashMap<>();
+            for (String name : names) {
+                SymbolRef ref = context.getLocalSymbol(name, false);
+                if (ref != null) {
+                    locals.put(name, ref.get());
+                }
+            }
+            return new Key(List.of(target.getActualParameters()), target.getParameterTypes(), !target.isFunction(), locals);
+        }
+    }
+
+    private List<SType> inferLambdaReturns(BoundExpressionNode argument, SFunctionalInterface target) {
+        if (!(argument instanceof BoundUnconvertedLambdaExpressionNode lambda)) {
+            return List.of();
+        }
+        return tryLambda(lambda, target).returns.stream().map(r -> r.type).toList();
+    }
+
+    private LambdaTrial tryLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target) {
+        var trials = lambdaTrials.computeIfAbsent(lambda.syntaxNode, LambdaTrials::new);
+        var key = trials.key(context, target);
+        return trials.results.computeIfAbsent(key, ignored -> {
+            // Only the final binding may lift variables or emit diagnostics.
+            Binder trial = new Binder(this);
+            trial.bindLambdaExpression(lambda.syntaxNode, target, target.getRawReturnType(),
+                    target.isFunction() ? SUnknown.instance : SVoidType.instance,
+                    target.getRawParameters(), target.getActualParameters());
+            return new LambdaTrial(trial.inferredReturns, trial.failedNestedLambda || !trial.diagnostics.isEmpty());
+        });
+    }
+
+    private BoundExpressionNode convertReturn(BoundExpressionNode expression, SType expected) {
+        if (inferredReturns != null && expected == SUnknown.instance) {
+            inferredReturns.add(expression);
+            return expression;
+        }
+        return convert(expression, expected);
     }
 
     private BoundExpressionNode bindUnconvertedLambda(BoundUnconvertedLambdaExpressionNode node, SFunction target) {
@@ -1914,6 +1999,36 @@ public class Binder {
 
     private record InvocationArguments(List<BoundExpressionNode> expressions, List<SType> types) {}
 
+    private enum LambdaMatch { MATCH, DISCARD, FAILED }
+
+    private LambdaMatch checkLambdas(List<BoundExpressionNode> arguments, List<SType> parameters) {
+        LambdaMatch match = LambdaMatch.MATCH;
+        for (int i = 0; i < arguments.size(); i++) {
+            if (!(arguments.get(i) instanceof BoundUnconvertedLambdaExpressionNode lambda)) {
+                continue;
+            }
+            SFunctionalInterface target = getFunctionalInterface(parameters.get(i).getInputType());
+            if (target == null) {
+                continue;
+            }
+            var trial = tryLambda(lambda, target);
+            if (trial.failed) {
+                return LambdaMatch.FAILED;
+            }
+            if (target.isFunction()) {
+                for (var result : trial.returns) {
+                    if (result.type == SVoidType.instance || getConversionInfo(result, target.getReturnType()) == null) {
+                        return LambdaMatch.FAILED;
+                    }
+                }
+            } else if (lambda.syntaxNode.body instanceof ExpressionStatementNode) {
+                // A value-producing expression should prefer Callable over Runnable.
+                match = LambdaMatch.DISCARD;
+            }
+        }
+        return match;
+    }
+
     private InvocationArguments bindArguments(ArgumentsListNode node) {
         List<BoundExpressionNode> arguments = new ArrayList<>(node.arguments.size());
         for (ExpressionNode argument : node.arguments.getNodes()) {
@@ -1944,7 +2059,7 @@ public class Binder {
                     .stream()
                     .map(invocable -> {
                         if (invocable == unknown) {
-                            return new ArgumentsCast<>(unknown, Collections.nCopies(argumentsSize, new ConversionInfo(ConversionType.IDENTITY)), 0);
+                            return new ArgumentsCast<>(unknown, Collections.nCopies(argumentsSize, new ConversionInfo(ConversionType.IDENTITY)), LambdaMatch.MATCH, 0);
                         }
 
                         List<SType> parameterTypes = invocable.getParameterTypes();
@@ -1963,10 +2078,15 @@ public class Binder {
                                 return null;
                             }
                         }
-                        return new ArgumentsCast<>(invocable, conversions, count);
+                        // Keep an erroneous lambda as a fallback so the normal
+                        // binding pass can report the actual error in its body.
+                        LambdaMatch match = invocable instanceof NativeMethodReference &&
+                                (invocables.size() > 1 || inferredReturns != null) ?
+                                checkLambdas(arguments, parameterTypes) : LambdaMatch.MATCH;
+                        return new ArgumentsCast<>(invocable, conversions, match, count);
                     })
                     .filter(Objects::nonNull)
-                    .sorted(Comparator.comparingInt(ac -> ac.count))
+                    .sorted(Comparator.comparing(ArgumentsCast<T>::lambdaMatch).thenComparingInt(ArgumentsCast::count))
                     .toList();
 
             if (possibleArgumentsWithCasting.isEmpty()) {
@@ -1975,7 +2095,7 @@ public class Binder {
                 ArgumentsCast<T> overload = possibleArgumentsWithCasting.getFirst();
                 for (int i = 1; i < possibleArgumentsWithCasting.size(); i++) {
                     var candidate = possibleArgumentsWithCasting.get(i);
-                    if (candidate.count != overload.count) {
+                    if (candidate.lambdaMatch != overload.lambdaMatch || candidate.count != overload.count) {
                         break;
                     }
                     if (candidate.invocable instanceof NativeMethodReference method &&
@@ -1983,10 +2103,19 @@ public class Binder {
                         overload = candidate;
                     }
                 }
+                if (inferredReturns != null && overload.lambdaMatch == LambdaMatch.FAILED) {
+                    failedNestedLambda = true;
+                }
                 for (int i = 0; i < argumentsSize; i++) {
                     BoundExpressionNode argument = arguments.get(i);
                     ConversionInfo conversion = overload.conversions.get(i);
                     SType parameterType = overload.invocable != unknown ? overload.invocable.getParameterTypes().get(i) : SUnknown.instance;
+                    // A probe only needs this nested invocation's result type.
+                    // Rebinding the nested lambda here would double work at each depth.
+                    if (inferredReturns != null && overload.invocable instanceof NativeMethodReference &&
+                            argument instanceof BoundUnconvertedLambdaExpressionNode) {
+                        continue;
+                    }
                     if (conversion.type() != ConversionType.IDENTITY) {
                         arguments.set(i, convert(conversion, argument, parameterType));
                     }
@@ -2250,6 +2379,10 @@ public class Binder {
             Locatable locatable,
             BoundCallTarget.AccessStrategy access
     ) {
+        // Validate use only on the final binding of a selected overload.
+        if (inferredReturns != null) {
+            return;
+        }
         if (methodRef instanceof NativeMethodReference nativeMethodRef) {
             MethodUsagePolicy policy = parameters.getMethodUsagePolicy();
             if (policy != null) {
@@ -2817,7 +2950,7 @@ public class Binder {
 
     private BoundReturnStatementNode rewriteAsReturnStatement(ExpressionStatementNode expressionStatement, SType returnType) {
         BoundExpressionNode expression = bindExpressionOrThrow(expressionStatement.expression);
-        BoundExpressionNode converted = convert(expression, returnType);
+        BoundExpressionNode converted = convertReturn(expression, returnType);
         Token semicolon = expressionStatement.semicolon;
         if (semicolon == null) {
             semicolon = new Token(TokenType.SEMICOLON, expression.getRange().getEnd());
@@ -3590,17 +3723,15 @@ public class Binder {
 
     @Nullable
     private SymbolRef getSymbol(String name) {
-        SymbolRef symbolRef = context.getLocalSymbol(name);
-        if (symbolRef != null) {
-            return symbolRef;
+        SymbolRef symbolRef = context.getLocalSymbol(name, inferredReturns == null);
+        if (symbolRef == null) {
+            symbolRef = declarationTable.getSymbol(name);
         }
-
-        symbolRef = declarationTable.getSymbol(name);
-        if (symbolRef != null) {
-            return symbolRef;
+        if (symbolRef == null) {
+            symbolRef = context.getStaticSymbol(name);
         }
-
-        return context.getStaticSymbol(name);
+        // Bound names register references on their symbol, even in a trial.
+        return inferredReturns != null && symbolRef != null ? new MutableSymbolRef(symbolRef.get()) : symbolRef;
     }
 
     private void pushScope() {
@@ -3679,7 +3810,7 @@ public class Binder {
         }
     }
 
-    private record ArgumentsCast<T extends Invocable>(T invocable, List<ConversionInfo> conversions, int count) {}
+    private record ArgumentsCast<T extends Invocable>(T invocable, List<ConversionInfo> conversions, LambdaMatch lambdaMatch, int count) {}
 
     private record BindInvocableArgsResult<T extends Invocable>(
             T invocable,

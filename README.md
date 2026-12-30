@@ -763,7 +763,8 @@ import java.util.*;
 
 let names = List::of("Ada", "Grace"); // List<string>
 let last = Collections::max(names).toUpper();
-let upper = names.stream().map<string>(name => name.toUpper()).toList();
+let upper = names.stream().map(name => name.toUpper()).toList(); // List<string>
+let sizes = names.stream().map(name => name.length).toList(); // List<int>
 let scores = Map::of("Ada", 42); // Map<string, int>
 let empty = Java::java.util.Collections::emptyList<int>();
 ```
@@ -775,12 +776,18 @@ Once inferred, the parameter types must match. A raw collection may need an expl
 `#cast` if another argument determines its element type. For a comparator factory with
 no arguments, specify the element type, as in `Collections::reverseOrder<string>()`.
 
-A lambda can use a parameter type inferred from another argument. The compiler does
-not infer types from lambda bodies, `null` or the assignment target. When inference
-determines only some type arguments, the compiler uses the bounds of the remaining
-variables for both parameters and results. When it determines none, the method keeps
-its erased behavior. Use explicit arguments for calls like `map<string>(...)` and
-`emptyList<int>()` to retain their result types.
+Once the receiver or other arguments determine a lambda's parameter types, the compiler
+uses its expression or block returns to infer the result. In the example above, `name`
+is a string, so `name.length` supplies an integer result for `map`. One callback can
+also supply the input type of another callback in the same call. When another argument
+has already fixed a type, the lambda result must convert to it. For example,
+`Objects::requireNonNullElseGet(5L, () => 0)` converts the fallback value to a boxed long.
+
+Neither `null` nor the assignment target supplies a type argument. If inference
+determines only some type arguments, the compiler uses the remaining bounds for
+both parameters and results. With no type information the method keeps its erased
+behavior. Specify a type explicitly for cases like `emptyList<int>()` or
+`map<string>(x => null)`.
 
 When Java overloads require the same number of implicit conversions, the compiler
 prefers a more specific parameter list. This can change existing calls. For example,

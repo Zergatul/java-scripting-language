@@ -91,6 +91,8 @@ public class HoverTests extends ComparatorTest {
     public void inferredJavaMethodTest() {
         assertHover("import java.util.List; let <cursor>names = List::of(\"a\", \"b\");", 5,
                 List.of("(local variable) names: java.util.List<string>"));
+        assertHover("import java.util.List; let <cursor>upper = List::of(\"a\").stream().map(x => x.toUpper());", 5,
+                List.of("(local variable) upper: java.util.stream.Stream<string>"));
     }
 
     @Test

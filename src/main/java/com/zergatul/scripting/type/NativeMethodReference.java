@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiFunction;
 
 import static org.objectweb.asm.Opcodes.*;
 
@@ -69,7 +70,11 @@ public class NativeMethodReference extends MethodReference {
     }
 
     public Specialization infer(List<SType> arguments) {
-        return specialize(JavaMethodInference.infer(method, arguments), true);
+        return infer(arguments, (index, target) -> List.of());
+    }
+
+    public Specialization infer(List<SType> arguments, BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns) {
+        return specialize(JavaMethodInference.infer(method, types, arguments, lambdaReturns), true);
     }
 
     private Specialization specialize(Map<TypeVariable<?>, TypeSignature> bindings, boolean inferred) {

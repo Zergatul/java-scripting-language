@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,6 +27,24 @@ public class MethodUsagePolicyTests extends ComparatorTest {
                         new SingleLineTextRange(1, 22, 21, 3),
                         "Restricted method")),
                 getDiagnostics(code, method -> Optional.of("Restricted method")));
+    }
+
+    @Test
+    public void inferredLambdaTest() {
+        List<String> checked = new ArrayList<>();
+        var diagnostics = getDiagnostics("""
+                import java.util.Optional;
+                Optional::of("a").map(x => intStorage.last());
+                """, method -> {
+            if (method.getDeclaringClass() == IntStorage.class) {
+                checked.add(method.getName());
+                return Optional.of("Restricted method");
+            }
+            return Optional.empty();
+        });
+        Assertions.assertEquals(List.of("last"), checked);
+        Assertions.assertEquals(List.of(BinderErrors.MethodUsageNotAllowed.code()),
+                diagnostics.stream().map(d -> d.code).toList());
     }
 
     @Test

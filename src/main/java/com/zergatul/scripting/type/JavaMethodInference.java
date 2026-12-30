@@ -1,11 +1,13 @@
 package com.zergatul.scripting.type;
 
+import com.zergatul.scripting.InterfaceHelper;
 import com.zergatul.scripting.type.TypeSignature.*;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.TypeVariable;
 import java.util.*;
+import java.util.function.BiFunction;
 
 /** Argument constraints for one Java overload. Conversion and bound checks still
  * run on the resulting signature before this candidate can be selected. */
@@ -20,19 +22,102 @@ final class JavaMethodInference {
         this.method = method;
     }
 
-    static Map<TypeVariable<?>, TypeSignature> infer(Method method, List<SType> arguments) {
+    static Map<TypeVariable<?>, TypeSignature> infer(
+            Method method, JavaTypeContext owner, List<SType> arguments,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+    ) {
         JavaMethodInference inference = new JavaMethodInference(method);
         var parameters = method.getGenericParameterTypes();
+        List<LambdaTarget> pending = new ArrayList<>();
         for (int i = 0; i < parameters.length; i++) {
             SType actual = arguments.get(i);
-            // Null, lambdas and method groups need a target type. They can be
-            // checked once another argument has supplied it.
-            if (!actual.isSyntheticType() && actual != SVoidType.instance) {
+            if (actual instanceof SUnconvertedLambda lambda && lambda.canBeFunction()) {
+                LambdaTarget target = lambdaTarget(i, owner.signature(parameters[i]), lambda);
+                if (target != null) {
+                    pending.add(target);
+                }
+            } else if (!actual.isSyntheticType() && actual != SVoidType.instance) {
                 inference.collect(TypeSignature.fromJava(parameters[i]),
                         actual instanceof SValueType value ? value.getBoxed() : actual, Relation.LOWER);
             }
         }
-        return inference.solve();
+        // A supplier can determine the input of another callback, even when
+        // the consumer occurs first. Never guess parameter types from a body.
+        var bindings = inference.solve();
+        while (!pending.isEmpty()) {
+            int before = pending.size();
+            for (Iterator<LambdaTarget> it = pending.iterator(); it.hasNext();) {
+                LambdaTarget target = it.next();
+                if (!target.ready(bindings)) {
+                    continue;
+                }
+                it.remove();
+                // Arguments and earlier callbacks have already fixed these
+                // variables. Convert returns to them instead of widening them.
+                TypeSignature output = target.output.substitute(bindings);
+                if (output.isClosed()) {
+                    continue;
+                }
+                var context = owner.forMethod(method, bindings);
+                var type = context.resolve(parameters[target.index]);
+                if (type.getCallableType() instanceof SFunctionalInterface function) {
+                    for (SType result : lambdaReturns.apply(target.index, function)) {
+                        if (!result.isSyntheticType() && result != SVoidType.instance) {
+                            inference.collect(output, result instanceof SValueType value ?
+                                    value.getBoxed() : result.capture(), Relation.LOWER);
+                        }
+                    }
+                }
+            }
+            if (pending.size() == before) {
+                break;
+            }
+            inference.solve().forEach(bindings::putIfAbsent);
+        }
+        return bindings;
+    }
+
+    private record LambdaTarget(int index, List<TypeSignature> inputs, TypeSignature output) {
+        boolean ready(Map<TypeVariable<?>, TypeSignature> bindings) {
+            return inputs.stream().allMatch(input -> input.substitute(bindings).isClosed());
+        }
+    }
+
+    // Preserve method variables in the SAM signature until the lambda result
+    // is known. Projecting Function<? super T, ? extends R> here would erase R.
+    private static @Nullable LambdaTarget lambdaTarget(int index, TypeSignature formal, SUnconvertedLambda lambda) {
+        if (!(formal instanceof Parameterized type) || !InterfaceHelper.isFuncInterface(type.rawType())) {
+            return null;
+        }
+        Method sam = InterfaceHelper.getFuncInterfaceMethod(type.rawType());
+        if (sam.getParameterCount() != lambda.getParametersCount() || sam.getReturnType() == void.class) {
+            return null;
+        }
+
+        // A subinterface can reorder or wrap the SAM's type arguments.
+        Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>(type.bindings());
+        bindings.replaceAll((key, value) -> value instanceof Wildcard wildcard ?
+                (wildcard.lowerBound() == null ? wildcard.upperBound() : wildcard.lowerBound()) : value);
+        while (type.rawType() != sam.getDeclaringClass()) {
+            Class<?>[] parents = type.rawType().getInterfaces();
+            int i = 0;
+            while (!sam.getDeclaringClass().isAssignableFrom(parents[i])) {
+                i++;
+            }
+            if (!(TypeSignature.fromJava(type.rawType().getGenericInterfaces()[i]).substitute(bindings) instanceof Parameterized parent)) {
+                return null;
+            }
+            type = parent;
+            bindings.putAll(parent.bindings());
+        }
+        TypeSignature output = TypeSignature.fromJava(sam.getGenericReturnType()).substitute(bindings);
+        if (output.isClosed()) {
+            return null;
+        }
+        var inputs = Arrays.stream(sam.getGenericParameterTypes())
+                .map(t -> TypeSignature.fromJava(t).substitute(bindings))
+                .toList();
+        return new LambdaTarget(index, inputs, output);
     }
 
     private void collect(TypeSignature formal, SType actual, Relation relation) {

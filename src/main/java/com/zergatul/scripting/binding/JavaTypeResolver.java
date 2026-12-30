@@ -16,6 +16,7 @@ import com.zergatul.scripting.type.*;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Function;
 
 class JavaTypeResolver {
 
@@ -24,17 +25,32 @@ class JavaTypeResolver {
     private final List<BoundCheck> checks = new ArrayList<>();
     private final CompilerContext context;
     private final List<DiagnosticMessage> diagnostics;
-    private final Map<String, Class<?>> customTypes = new HashMap<>();
-    private final Map<String, BoundImportNode> explicit = new HashMap<>();
-    private final Map<String, ImportNode> packages = new LinkedHashMap<>();
-    private final Map<String, Optional<SClassType>> cache = new HashMap<>();
+    private final Map<String, Class<?>> customTypes;
+    private final Map<String, BoundImportNode> explicit;
+    private final Map<String, ImportNode> packages;
+    private final Map<String, Optional<SClassType>> cache;
 
     JavaTypeResolver(CompilerContext context, CompilationParameters parameters, List<DiagnosticMessage> diagnostics) {
         this.context = context;
         this.diagnostics = diagnostics;
+        this.customTypes = new HashMap<>();
+        this.explicit = new HashMap<>();
+        this.packages = new LinkedHashMap<>();
+        this.cache = new HashMap<>();
         for (Class<?> clazz : parameters.getCustomTypes()) {
             customTypes.putIfAbsent(clazz.getAnnotation(CustomType.class).name(), clazz);
         }
+    }
+
+    // A trial binding shares the compilation's imports and class cache, but
+    // owns its diagnostics and deferred type argument checks.
+    JavaTypeResolver(JavaTypeResolver source, List<DiagnosticMessage> diagnostics) {
+        this.context = source.context;
+        this.diagnostics = diagnostics;
+        this.customTypes = source.customTypes;
+        this.explicit = source.explicit;
+        this.packages = source.packages;
+        this.cache = source.cache;
     }
 
     BoundImportNode bindImport(ImportNode node, DeclarationTable declarations) {
@@ -102,20 +118,23 @@ class JavaTypeResolver {
         return base.type instanceof SCustomType ? new SCustomType(result) : result;
     }
 
-    List<MethodReference> infer(List<MethodReference> methods, List<SType> arguments, NameExpressionNode name) {
+    List<MethodReference> infer(
+            List<MethodReference> methods, int argumentCount, NameExpressionNode name,
+            Function<NativeMethodReference, NativeMethodReference.Specialization> specialize
+    ) {
         if (methods.stream().noneMatch(m -> m instanceof NativeMethodReference java &&
-                java.getUnderlying().getParameterCount() == arguments.size() && java.getUnderlying().getTypeParameters().length > 0)) {
+                java.getUnderlying().getParameterCount() == argumentCount && java.getUnderlying().getTypeParameters().length > 0)) {
             return methods;
         }
 
         List<MethodReference> candidates = new ArrayList<>();
         NativeMethodReference.BoundViolation violation = null;
         for (MethodReference method : methods) {
-            if (method.getParameters().size() != arguments.size()) {
+            if (method.getParameters().size() != argumentCount) {
                 continue;
             }
             if (method instanceof NativeMethodReference java && java.getUnderlying().getTypeParameters().length > 0) {
-                var candidate = java.infer(arguments);
+                var candidate = specialize.apply(java);
                 if (candidate.violation() != null) {
                     violation = candidate.violation();
                     continue;
