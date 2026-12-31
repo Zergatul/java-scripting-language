@@ -182,8 +182,8 @@ public class Compiler {
         for (BoundClassNode classNode : classes) {
             classNode.getDeclaredType().setInternalName(context.getClassName() + "$" + classNode.name.value);
         }
-        configureFunctionInternalNames(functions);
         compileGenericFunctions(context.getGenericFunctions(), context);
+        configureFunctionInternalNames(functions);
         compileClasses(classes, writer, context);
         compileExtensions(extensions, writer, context);
         compileStaticVariables(fields, writer, context);
@@ -191,13 +191,16 @@ public class Compiler {
     }
 
     private void configureFunctionInternalNames(List<BoundFunctionDeclarationNode> functions) {
-        Method entryMethod = InterfaceHelper.getFuncInterfaceMethod(parameters.getFunctionalInterface());
-        String entryDescriptor = Type.getMethodDescriptor(entryMethod);
+        var entry = parameters.getEntryPoint();
+        Set<String> descriptors = new HashSet<>();
+        descriptors.add(entry.getMethodDescriptor());
+        for (var method : InterfaceHelper.getFuncInterfaceMethods(entry.getJavaClass())) {
+            descriptors.add(Type.getMethodDescriptor(method));
+        }
         for (BoundFunctionDeclarationNode function : functions) {
             Function symbol = (Function) function.name.getSymbolOrThrow();
-            if (symbol.getName().equals(entryMethod.getName()) &&
-                    symbol.getFunctionType().getParameters().size() == entryMethod.getParameterCount() &&
-                    symbol.getFunctionType().getMethodDescriptor().equals(entryDescriptor)) {
+            if (symbol.getName().equals(entry.getMethodName()) &&
+                    descriptors.contains(symbol.getFunctionType().getMethodDescriptor())) {
                 symbol.useGeneratedInternalName();
             }
         }
@@ -696,25 +699,18 @@ public class Compiler {
     }
 
     private void buildMainMethod(BoundCompilationUnitNode unit, ClassWriter writer, String className, CompilerContext classContext) {
-        Class<?> functionalInterface = parameters.getFunctionalInterface();
-        if (!functionalInterface.isInterface()) {
-            throw new InternalException();
-        }
-
-        List<Method> methods = Arrays.stream(functionalInterface.getMethods()).filter(m -> !m.isDefault()).toList();
-        if (methods.size() != 1) {
-            throw new InternalException();
-        }
-        Method method = methods.getFirst();
-
-        MethodVisitor visitor = writer.visitMethod(ACC_PUBLIC, method.getName(), Type.getMethodDescriptor(method), null, null);
+        var entry = parameters.getEntryPoint();
+        String descriptor = entry.getMethodDescriptor();
+        buildInterfaceBridges(writer, className, entry, descriptor);
+        MethodVisitor visitor = writer.visitMethod(ACC_PUBLIC, entry.getMethodName(), descriptor, null, null);
         visitor.visitCode();
 
         CompilerContext context = classContext.createInstanceMethod(
                 parameters.getReturnType(),
                 parameters.isAsync(),
-                method.getName());
-        context.reserveStack(1 + method.getParameterCount()); // assuming all parameters size = 1
+                entry.getMethodName());
+        int[] indexes = StackHelper.buildStackIndexes(entry.getActualParameters());
+        context.reserveStack(Type.getArgumentsAndReturnSizes(descriptor) >> 2);
 
         processContextStart(visitor, context);
 
@@ -724,9 +720,9 @@ public class Compiler {
         for (Variable variable : treeVisitor.getParameters()) {
             int parameterStackIndex;
             if (variable instanceof LiftedVariable lifted) {
-                parameterStackIndex = 1 + ((ExternalParameter) lifted.getUnderlying()).getIndex();
+                parameterStackIndex = indexes[((ExternalParameter) lifted.getUnderlying()).getIndex()];
             } else if (variable instanceof ExternalParameter external) {
-                parameterStackIndex = 1 + external.getIndex();
+                parameterStackIndex = indexes[external.getIndex()];
                 external.setStackIndex(parameterStackIndex);
             } else {
                 throw new InternalException();
@@ -756,6 +752,38 @@ public class Compiler {
         processContextEnd(visitor, context);
         visitor.visitMaxs(0, 0);
         visitor.visitEnd();
+    }
+
+    private void buildInterfaceBridges(ClassWriter writer, String owner, SFunctionalInterface target, String descriptor) {
+        for (var method : InterfaceHelper.getFuncInterfaceMethods(target.getJavaClass())) {
+            String bridge = Type.getMethodDescriptor(method);
+            if (bridge.equals(descriptor)) {
+                continue;
+            }
+            MethodVisitor visitor = writer.visitMethod(ACC_PUBLIC | ACC_BRIDGE | ACC_SYNTHETIC,
+                    method.getName(), bridge, null, null);
+            visitor.visitCode();
+            visitor.visitVarInsn(ALOAD, 0);
+            Type[] inputs = Type.getArgumentTypes(descriptor);
+            Type[] arguments = Type.getArgumentTypes(bridge);
+            int index = 1;
+            for (int i = 0; i < arguments.length; i++) {
+                Type argument = arguments[i];
+                visitor.visitVarInsn(argument.getOpcode(ILOAD), index);
+                if (!inputs[i].equals(argument)) {
+                    visitor.visitTypeInsn(CHECKCAST, inputs[i].getInternalName());
+                }
+                index += argument.getSize();
+            }
+            visitor.visitMethodInsn(INVOKEVIRTUAL, owner, method.getName(), descriptor, false);
+            Type result = Type.getReturnType(bridge);
+            if (!result.equals(Type.getReturnType(descriptor))) {
+                visitor.visitTypeInsn(CHECKCAST, result.getInternalName());
+            }
+            visitor.visitInsn(result.getOpcode(IRETURN));
+            visitor.visitMaxs(0, 0);
+            visitor.visitEnd();
+        }
     }
 
     private void buildExpressionEvaluatorMainMethod(BoundExpressionUnitNode unit, ClassWriter writer, CompilerContext classContext) {
@@ -3649,19 +3677,6 @@ public class Compiler {
     }
 
     private void compileFunctionToInterfaceConversion(MethodVisitor visitor, CompilerContext context, Function function, SFunctionalInterface functionalInterface) {
-        Handle bsm = new Handle(
-                H_INVOKESTATIC,
-                Type.getInternalName(LambdaMetafactory.class),
-                "metafactory",
-                "(Ljava/lang/invoke/MethodHandles$Lookup;"
-                        + "Ljava/lang/String;"
-                        + "Ljava/lang/invoke/MethodType;"
-                        + "Ljava/lang/invoke/MethodType;"
-                        + "Ljava/lang/invoke/MethodHandle;"
-                        + "Ljava/lang/invoke/MethodType;)"
-                        + "Ljava/lang/invoke/CallSite;",
-                false);
-
         Handle impl = new Handle(
                 H_INVOKESTATIC,
                 context.getClassName(),
@@ -3669,13 +3684,7 @@ public class Compiler {
                 function.getFunctionType().getMethodDescriptor(),
                 false);
 
-        visitor.visitInvokeDynamicInsn(
-                functionalInterface.getMethodName(),
-                Type.getMethodDescriptor(Type.getType(functionalInterface.getJavaClass())),
-                bsm,
-                Type.getType(functionalInterface.getRawMethodDescriptor()),
-                impl,
-                Type.getType(functionalInterface.getIntermediateMethodDescriptor()));
+        compileInterfaceReference(visitor, functionalInterface, impl);
     }
 
     private void compileFunctionToGeneric(MethodVisitor visitor, CompilerContext context, Function function, SGenericFunction genericFunction) {
@@ -3709,31 +3718,35 @@ public class Compiler {
     }
 
     private void compileInstanceMethodToInterface(MethodVisitor visitor, CompilerContext context, BoundMethodGroupExpressionNode methodGroupNode, MethodReference method, SFunctionalInterface functionalInterface) {
-        Handle bsm = new Handle(
-                H_INVOKESTATIC,
-                Type.getInternalName(LambdaMetafactory.class),
-                "metafactory",
-                "(Ljava/lang/invoke/MethodHandles$Lookup;"
-                        + "Ljava/lang/String;"
-                        + "Ljava/lang/invoke/MethodType;"
-                        + "Ljava/lang/invoke/MethodType;"
-                        + "Ljava/lang/invoke/MethodHandle;"
-                        + "Ljava/lang/invoke/MethodType;)"
-                        + "Ljava/lang/invoke/CallSite;",
-                false);
-
         Type[] captures = method.isStatic() ? new Type[0] : new Type[] { methodGroupNode.callee.type.getAsmType() };
         if (!method.isStatic()) {
             compileExpression(visitor, context, methodGroupNode.callee);
         }
         Handle impl = getMethodReferenceHandle(context, methodGroupNode, method, captures);
-        visitor.visitInvokeDynamicInsn(
-                functionalInterface.getMethodName(),
-                Type.getMethodDescriptor(functionalInterface.getAsmType(), captures),
-                bsm,
-                Type.getType(functionalInterface.getRawMethodDescriptor()),
-                impl,
-                Type.getType(functionalInterface.getIntermediateMethodDescriptor()));
+        compileInterfaceReference(visitor, functionalInterface, impl, captures);
+    }
+
+    private void compileInterfaceReference(MethodVisitor visitor, SFunctionalInterface target, Handle impl, Type... captures) {
+        // A reference must implement the same inherited descriptors as a lambda.
+        var methods = InterfaceHelper.getFuncInterfaceMethods(target.getJavaClass());
+        Handle bootstrap = new Handle(
+                H_INVOKESTATIC,
+                Type.getInternalName(LambdaMetafactory.class),
+                "altMetafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;" +
+                        "[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;",
+                false);
+        List<Object> arguments = new ArrayList<>();
+        arguments.add(Type.getType(target.getRawMethodDescriptor()));
+        arguments.add(impl);
+        arguments.add(Type.getType(target.getIntermediateMethodDescriptor()));
+        arguments.add(LambdaMetafactory.FLAG_BRIDGES);
+        arguments.add(methods.size() - 1);
+        for (int i = 1; i < methods.size(); i++) {
+            arguments.add(Type.getType(methods.get(i)));
+        }
+        visitor.visitInvokeDynamicInsn(target.getMethodName(), Type.getMethodDescriptor(target.getAsmType(), captures),
+                bootstrap, arguments.toArray());
     }
 
     private void compileMethodToGeneric(
@@ -4223,6 +4236,10 @@ public class Compiler {
         invokeVisitor.visitInsn(rawReturnType.getReturnInst());
         invokeVisitor.visitMaxs(0, 0);
         invokeVisitor.visitEnd();
+
+        if (functionType instanceof SFunctionalInterface functionalInterface) {
+            buildInterfaceBridges(writer, name, functionalInterface, rawMethodDescriptor);
+        }
 
         writer.visitEnd();
 

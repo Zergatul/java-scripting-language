@@ -140,7 +140,7 @@ final class JavaMethodInference {
         Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>(type.bindings());
         bindings.replaceAll((key, value) -> value instanceof Wildcard wildcard ?
                 (wildcard.lowerBound() == null ? wildcard.upperBound() : wildcard.lowerBound()) : value);
-        if (!projectTo(type.rawType(), sam.getDeclaringClass(), bindings)) {
+        if (!TypeSignature.projectTo(type.rawType(), sam.getDeclaringClass(), bindings)) {
             return null;
         }
         TypeSignature output = TypeSignature.fromJava(sam.getGenericReturnType()).substitute(bindings);
@@ -200,7 +200,7 @@ final class JavaMethodInference {
             Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>(type.bindings());
             if (type.rawType() != expected.rawType() && (relation != Relation.UPPER ||
                     !expected.rawType().isAssignableFrom(type.rawType()) ||
-                    !projectTo(type.rawType(), expected.rawType(), bindings))) {
+                    !TypeSignature.projectTo(type.rawType(), expected.rawType(), bindings))) {
                 return;
             }
             expected.bindings().forEach((parameter, argument) -> {
@@ -210,28 +210,6 @@ final class JavaMethodInference {
                 }
             });
         }
-    }
-
-    private static boolean projectTo(Class<?> source, Class<?> target, Map<TypeVariable<?>, TypeSignature> bindings) {
-        while (source != target) {
-            if (bindings.values().stream().anyMatch(Wildcard.class::isInstance)) {
-                return false;
-            }
-            var parent = source.getGenericSuperclass();
-            Class<?>[] interfaces = source.getInterfaces();
-            for (int i = 0; i < interfaces.length; i++) {
-                if (target.isAssignableFrom(interfaces[i])) {
-                    parent = source.getGenericInterfaces()[i];
-                    break;
-                }
-            }
-            if (parent == null || !(TypeSignature.fromJava(parent).substitute(bindings) instanceof Parameterized type)) {
-                return false;
-            }
-            source = type.rawType();
-            bindings.putAll(type.bindings());
-        }
-        return true;
     }
 
     private void collect(TypeSignature formal, SType actual, Relation relation) {

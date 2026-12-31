@@ -17,6 +17,21 @@ import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.
 public class CustomInterfaceTests {
 
     @Test
+    public void inheritedInputParameterTest() {
+        assertSuggestions("""
+                intStorage.add(<cursor>
+                """,
+                StringInput.class,
+                context -> Lists.of(
+                        expressions,
+                        new StaticConstantSuggestion(context, "intStorage"),
+                        new InputParameterSuggestion("value", SString.instance)));
+    }
+
+    public interface Input<T> { void accept(T value); }
+    public interface StringInput extends Input<String> { boolean equals(Object obj); }
+
+    @Test
     public void externalParametersTest1() {
         assertSuggestions("""
                 <cursor>

@@ -817,6 +817,18 @@ passing an `ArrayList<string>` to a method accepting `Collection<T>` supplies `s
 Once inferred, the parameter types must match. A raw collection may need an explicit
 `#cast` if another argument determines its element type.
 
+Java functional interfaces can redeclare public `Object` methods or inherit the same
+operation from multiple parents. For example, `Comparator<string>` accepts a lambda
+even though it also declares `equals(Object)`.
+
+```ts
+import java.util.*;
+
+let names = new ArrayList<string>(List::of("Grace", "Ada"));
+let byLength: Comparator<string> = (a, b) => a.length - b.length;
+names.sort(byLength);
+```
+
 Once the receiver or other arguments determine a lambda's parameter types, the compiler
 uses its expression or block returns to infer the result. In the example above, `name`
 is a string, so `name.length` supplies an integer result for `map`. One callback can

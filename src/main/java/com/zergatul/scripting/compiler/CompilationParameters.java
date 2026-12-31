@@ -7,11 +7,11 @@ import com.zergatul.scripting.symbols.ImmutableSymbolRef;
 import com.zergatul.scripting.symbols.StaticFieldConstantStaticVariable;
 import com.zergatul.scripting.symbols.StaticVariable;
 import com.zergatul.scripting.type.CustomType;
+import com.zergatul.scripting.type.SFunctionalInterface;
 import com.zergatul.scripting.type.SType;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,7 +22,7 @@ import java.util.Set;
 public class CompilationParameters {
 
     private final List<StaticVariable> staticVariables = new ArrayList<>();
-    private final Class<?> functionalInterface;
+    private final SFunctionalInterface entryPoint;
     private final @Nullable SType asyncReturnType;
     private final List<Class<?>> customTypes;
     private final @Nullable JavaInteropPolicy interopPolicy;
@@ -64,7 +64,7 @@ public class CompilationParameters {
             }
         }
 
-        this.functionalInterface = functionalInterface;
+        this.entryPoint = SFunctionalInterface.from(functionalInterface);
         this.asyncReturnType = asyncReturnType;
         this.customTypes = allCustomTypes;
         this.interopPolicy = interopPolicy;
@@ -101,7 +101,11 @@ public class CompilationParameters {
     }
 
     public Class<?> getFunctionalInterface() {
-        return functionalInterface;
+        return entryPoint.getJavaClass();
+    }
+
+    public SFunctionalInterface getEntryPoint() {
+        return entryPoint;
     }
 
     public CompilerContext getContext() {
@@ -114,9 +118,9 @@ public class CompilationParameters {
     }
 
     public void addFunctionalInterfaceParameters(CompilerContext context) {
-        Parameter[] parameters = InterfaceHelper.getFuncInterfaceMethod(functionalInterface).getParameters();
-        for (int i = 0; i < parameters.length; i++) {
-            context.addExternalParameter(parameters[i].getName(), SType.fromJavaType(parameters[i].getParameterizedType()), i);
+        var parameters = entryPoint.getParameters();
+        for (int i = 0; i < parameters.size(); i++) {
+            context.addExternalParameter(parameters.get(i).name(), parameters.get(i).type(), i);
         }
     }
 
@@ -124,7 +128,7 @@ public class CompilationParameters {
         if (asyncReturnType != null) {
             return asyncReturnType;
         } else {
-            return SType.fromJavaType(InterfaceHelper.getFuncInterfaceMethod(functionalInterface).getGenericReturnType());
+            return entryPoint.getReturnType();
         }
     }
 

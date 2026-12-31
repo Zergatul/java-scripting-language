@@ -1,14 +1,9 @@
 package com.zergatul.scripting.completion;
 
-import com.zergatul.scripting.InterfaceHelper;
 import com.zergatul.scripting.binding.BinderOutput;
 import com.zergatul.scripting.compiler.CompilationParameters;
-import com.zergatul.scripting.type.SType;
+import com.zergatul.scripting.type.SFunctionalInterface;
 
-import java.lang.reflect.Method;
-import java.lang.reflect.Parameter;
-import java.lang.reflect.Type;
-import java.util.ArrayList;
 import java.util.List;
 
 public class InputParametersCompletionProvider<T> extends AbstractCompletionProvider<T> {
@@ -23,8 +18,8 @@ public class InputParametersCompletionProvider<T> extends AbstractCompletionProv
             return List.of();
         }
 
-        Method method = InterfaceHelper.getFuncInterfaceMethod(parameters.getFunctionalInterface());
-        if (method.getParameters().length == 0) {
+        var method = parameters.getEntryPoint();
+        if (method.getParameters().isEmpty()) {
             return List.of();
         }
 
@@ -50,13 +45,9 @@ public class InputParametersCompletionProvider<T> extends AbstractCompletionProv
         return List.of();
     }
 
-    private List<T> getSuggestions(Method method) {
-        Parameter[] methodParameters = method.getParameters();
-        Type[] methodParameterTypes = method.getGenericParameterTypes();
-        List<T> suggestions = new ArrayList<>(methodParameters.length);
-        for (int i = 0; i < methodParameters.length; i++) {
-            suggestions.add(factory.getInputParameterSuggestion(methodParameters[i].getName(), SType.fromJavaType(methodParameterTypes[i])));
-        }
-        return suggestions;
+    private List<T> getSuggestions(SFunctionalInterface method) {
+        return method.getParameters().stream()
+                .map(p -> factory.getInputParameterSuggestion(p.name(), p.type()))
+                .toList();
     }
 }

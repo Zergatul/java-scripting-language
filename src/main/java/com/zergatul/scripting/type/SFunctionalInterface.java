@@ -35,14 +35,16 @@ public class SFunctionalInterface extends SFunction {
             owner = new SClassType(owner.context().ground());
         }
         JavaTypeContext context = owner.asSupertype(method.getDeclaringClass()).context();
-        SType rawReturnType = SType.fromJavaType(method.getReturnType());
-        SType actualReturnType = context.resolve(method.getGenericReturnType());
+        SType rawReturnType = resolve(JavaTypeContext.EMPTY, method.getReturnType());
+        SType actualReturnType = resolve(context, method.getGenericReturnType());
         if (!lambdaTarget || !(actualReturnType instanceof JavaTypeContext.CapturedType)) {
             actualReturnType = JavaTypeContext.read(actualReturnType, method.getReturnType());
         }
-        SType[] rawParameters = Arrays.stream(method.getParameterTypes()).map(SType::fromJavaType).toArray(SType[]::new);
+        SType[] rawParameters = Arrays.stream(method.getParameterTypes())
+                .map(type -> resolve(JavaTypeContext.EMPTY, type))
+                .toArray(SType[]::new);
         SType[] actualParameters = Arrays.stream(method.getGenericParameterTypes())
-                .map(context::resolve)
+                .map(type -> resolve(context, type))
                 .toArray(SType[]::new);
         MethodParameter[] parameters = new MethodParameter[actualParameters.length];
         for (int i = 0; i < parameters.length; i++) {
@@ -58,6 +60,15 @@ public class SFunctionalInterface extends SFunction {
             parameters[i] = new MethodParameter(method.getParameters()[i].getName(), parameter);
         }
         return new SFunctionalInterface(clazz, method, rawReturnType, actualReturnType, rawParameters, actualParameters, parameters);
+    }
+
+    private static SType resolve(JavaTypeContext context, java.lang.reflect.Type type) {
+        // Void is a reference in a JVM method descriptor. Only void.class
+        // denotes a method without a return value.
+        if (type instanceof Class<?> clazz && clazz.isArray()) {
+            return new SArrayType(resolve(context, clazz.getComponentType()));
+        }
+        return type == Void.class ? SClassType.create(Void.class) : context.resolve(type);
     }
 
     public void compileReturnCast(MethodVisitor visitor) {
@@ -116,15 +127,11 @@ public class SFunctionalInterface extends SFunction {
     }
 
     public String getIntermediateMethodDescriptor() {
+        // Generic arguments are already boxed. Primitive SAM parameters
+        // (e.g. IntUnaryOperator) must stay primitive for LambdaMetafactory.
         return Type.getMethodDescriptor(
                 actualReturnType.getAsmType(),
-                Arrays.stream(getActualParameters()).map(t -> {
-                    if (t instanceof SValueType valueType) {
-                        return valueType.getBoxed().getDescriptor();
-                    } else {
-                        return t.getDescriptor();
-                    }
-                }).map(Type::getType).toArray(Type[]::new));
+                Arrays.stream(actualParameters).map(SType::getAsmType).toArray(Type[]::new));
     }
 
     public String getActualMethodDescriptor() {

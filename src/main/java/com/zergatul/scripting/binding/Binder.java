@@ -81,9 +81,13 @@ public class Binder {
         pushFunctionScope(
                 parameters.getReturnType(),
                 parameters.isAsync(),
-                InterfaceHelper.getFuncInterfaceMethod(parameters.getFunctionalInterface()).getName());
+                parameters.getEntryPoint().getMethodName());
         parameters.addFunctionalInterfaceParameters(context);
         BoundStatementsListNode statements = bindStatementList(node.statements);
+        if (parameters.getReturnType() != SVoidType.instance && parameters.getReturnType() != SUnknown.instance &&
+                new ControlFlowAnalyzer().analyzeStatements(statements.statements) == FlowResult.CONTINUES) {
+            addDiagnostic(BinderErrors.NotAllPathReturnValue, node.end);
+        }
         popScope();
         return new BoundCompilationUnitNode(
                 node,

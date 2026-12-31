@@ -88,6 +88,44 @@ public sealed interface TypeSignature {
         };
     }
 
+    // Compare inherited declarations using one distinct capture per owner
+    // variable. Bounds can reference any of the other captures, or themselves.
+    static Map<TypeVariable<?>, TypeSignature> captureParameters(Class<?> owner) {
+        Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>();
+        var wildcard = new Wildcard(of(SJavaObject.instance), null);
+        for (var parameter : owner.getTypeParameters()) {
+            bindings.put(parameter, of(new JavaTypeContext.CapturedType(parameter, wildcard, bindings)));
+        }
+        return bindings;
+    }
+
+    // Carry open type arguments along the inheritance path to a declaration.
+    static boolean projectTo(Class<?> source, Class<?> target, Map<TypeVariable<?>, TypeSignature> bindings) {
+        while (source != target) {
+            if (bindings.values().stream().anyMatch(Wildcard.class::isInstance)) {
+                return false;
+            }
+            var parent = source.getGenericSuperclass();
+            Class<?>[] interfaces = source.getInterfaces();
+            for (int i = 0; i < interfaces.length; i++) {
+                if (target.isAssignableFrom(interfaces[i])) {
+                    parent = source.getGenericInterfaces()[i];
+                    break;
+                }
+            }
+            if (parent instanceof Class<?> raw && raw.getTypeParameters().length == 0) {
+                source = raw;
+                continue;
+            }
+            if (parent == null || !(TypeSignature.fromJava(parent).substitute(bindings) instanceof Parameterized type)) {
+                return false;
+            }
+            source = type.rawType();
+            bindings.putAll(type.bindings());
+        }
+        return true;
+    }
+
     default boolean isClosed() {
         return switch (this) {
             case Concrete ignored -> true;
@@ -127,6 +165,10 @@ public sealed interface TypeSignature {
     }
 
     record Variable(TypeVariable<?> parameter) implements TypeSignature {
+        public TypeSignature erasure() {
+            return fromJava(SType.eraseTypeVariableBound(parameter));
+        }
+
         // Bounds may refer to this variable or to each other. Expand only on demand.
         public List<TypeSignature> bounds() {
             return Arrays.stream(parameter.getBounds()).map(TypeSignature::fromJava).toList();
