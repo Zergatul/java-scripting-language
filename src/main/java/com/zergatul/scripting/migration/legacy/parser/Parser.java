@@ -356,6 +356,7 @@ public class Parser {
     private TryStatementNode parseTryStatement() {
         Token keyword = advance(TokenType.TRY);
         if (current.isNot(TokenType.LEFT_CURLY_BRACKET)) {
+            addDiagnostic(ParserErrors.OpenCurlyBracketExpected, current, current.getRawValue(code));
             TextRange range = createMissingTokenRangeBeforeCurrent();
             return new TryStatementNode(
                     keyword,
@@ -557,6 +558,7 @@ public class Parser {
         Token keyword = advance(TokenType.STATIC);
         TypeNode type = parseTypeNode();
         if (current.isNot(TokenType.IDENTIFIER)) {
+            addDiagnostic(ParserErrors.IdentifierExpected, current, current.getRawValue(code));
             TextRange missing = createMissingTokenRangeAfterLast();
             return new StaticVariableNode(
                     keyword,

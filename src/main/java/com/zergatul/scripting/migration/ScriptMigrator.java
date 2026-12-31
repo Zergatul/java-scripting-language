@@ -11,8 +11,8 @@ public final class ScriptMigrator {
     private ScriptMigrator() {}
 
     /**
-     * Migrates type syntax in a complete legacy script. Name-first declarations
-     * are still pending, so success does not imply the script compiles as v2.
+     * Rewrites a complete legacy script to v2 syntax without resolving types
+     * or compiling against a particular host API.
      */
     public static MigrationResult migrate(String code) {
         var tokens = new Lexer(new LexerInput(code)).lex();
