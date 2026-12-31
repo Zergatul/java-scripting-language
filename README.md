@@ -1,5 +1,6 @@
-To see full list of supported features you can check test cases here:
-`src/test/java/com/zergatul/scripting/tests/compiler`
+Start with the [v2 scripting cheat sheet](cheat-sheet.cs) for examples of the language syntax, Java interop and async code.
+It runs as a single self-checking async script with Java interop enabled and requires no Minecraft APIs.
+Run `./gradlew test --tests '*CheatSheetTests'` to try it, or browse the [compiler tests](src/test/java/com/zergatul/scripting/tests/compiler) for more examples.
 
 # General Notes
 Although this scripting language was designed for Minecraft mod, it doesn't have any dependencies on Minecraft.
@@ -70,6 +71,9 @@ The built-in `string` type is directly backed by `java.lang.String` on the JVM.
     - Indexer: `s[i]` instead of `s.charAt(i)`
     - Read-only length property: `s.length`
 - Because of this, you should treat `string` as the canonical text type in this language.
+
+For `==` and `!=` to compare text by content, both operands must have the script type `string`.
+Narrow or cast values of type `Object` or `Java::java.lang.String` to `string` first.
 
 For low-level interop you can still expose the raw Java type, e.g.:
 ```c#
@@ -434,8 +438,6 @@ if (o is null) { /* ... */ }
 if (o is not null) { /* ... */ }
 if (o is 100) { /* ... */ }
 if (o is not 200) { /* ... */ }
-if (o is "hello") { /* ... */ }
-if (o is not "world") { /* ... */ }
 
 // type patterns
 if (o is int) { /* ... */ }
@@ -443,9 +445,10 @@ if (o is string) { /* ... */ }
 
 // declaration pattern
 if (o is string str) {
-    // str is defined here
+    // Compare strings with == or != inside the branch.
+    if (str == "hello") { /* ... */ }
 } else {
-    // but not here
+    // str is out of scope here
 }
 if (o is not int i) {
     // i is not defined here
@@ -686,7 +689,7 @@ class Vec2 {
         return new Vec2(left.x + right.x, left.y + right.y);
     }
 
-    operator [-](vec: Vec2): Vec2 = new Vec2(-vec.x, -vec.y, -vec.z);
+    operator [-](vec: Vec2): Vec2 = new Vec2(-vec.x, -vec.y);
 
     operator [-](left: Vec2, right: Vec2): Vec2 {
         return new Vec2(left.x - right.x, left.y - right.y);
@@ -703,7 +706,6 @@ if (v2 == new Vec2(0, 0)) { /* ... */ }
 ```
 
 Limitations:
-- access modifiers (private/public/etc.) are not supported
 - abstract classes not supported
 - static members are not supported
 - script classes cannot declare type parameters
@@ -1206,6 +1208,6 @@ value ??= throw new RuntimeException();
 | C#            | Scripting Language |
 |---------------|--------------------|
 | `var`         | `let`              |
-| `(int)x`      | `#cast(x, int)`    |
+| `(ClassA)x`   | `#cast(x, ClassA)` |
 | `x as int`    | `x as int`         |
 | `x is ClassA` | `x is ClassA`      |

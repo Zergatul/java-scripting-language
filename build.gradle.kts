@@ -27,5 +27,6 @@ tasks.withType(JavaCompile::class.java).configureEach {
 }
 
 tasks.named<Test>("test") {
+    inputs.file("cheat-sheet.cs")
     useJUnitPlatform()
 }
