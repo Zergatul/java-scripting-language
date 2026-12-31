@@ -127,5 +127,7 @@ public class BinderErrors {
 
     public static final ErrorCode CannotInferCollectionElementType = new ErrorCode("B118", "Cannot infer an array element type from '%s'. Specify an array type.");
 
+    public static final ErrorCode VoidPatternInput = new ErrorCode("B119", "Cannot apply 'is' to a void expression");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

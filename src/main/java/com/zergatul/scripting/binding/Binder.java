@@ -1318,6 +1318,9 @@ public class Binder {
 
     private ConditionFlow bindIsExpressionAsCondition(IsExpressionNode is) {
         BoundExpressionNode expression = bindExpression(is.expression);
+        if (expression.type == SVoidType.instance) {
+            addDiagnostic(BinderErrors.VoidPatternInput, expression);
+        }
         PatternFlow flow = bindPattern(is.pattern);
         return new ConditionFlow(
                 new BoundIsExpressionNode(is, expression, flow.pattern),
@@ -2854,8 +2857,9 @@ public class Binder {
                 }
             }
 
-            // try implicit cast right to left
-            CastOperation cast = SType.implicitCastTo(right, left);
+            // Direct lookup already accepts null for reference parameters. Retyping
+            // it as the other operand would hide a literal null from the unboxing check.
+            CastOperation cast = right == SNull.instance ? null : SType.implicitCastTo(right, left);
             if (cast != null) {
                 operation = resolveDirectBinaryOperation(left, operator, left);
                 if (operation != null) {
@@ -2864,7 +2868,7 @@ public class Binder {
             }
 
             // try implicit cast left to right
-            if (allowLeftCast) {
+            if (allowLeftCast && left != SNull.instance) {
                 cast = SType.implicitCastTo(left, right);
                 if (cast != null) {
                     operation = resolveDirectBinaryOperation(right, operator, right);
@@ -2901,11 +2905,16 @@ public class Binder {
             return UndefinedBinaryOperation.instance;
         }
 
-        // Boxed equality normally unboxes both operands. A literal null must
-        // instead use reference equality, including when it is on the left.
-        if ((operator == BinaryOperator.EQUALS || operator == BinaryOperator.NOT_EQUALS) &&
-                (left == SNull.instance && SBoxedType.of(right) != null || right == SNull.instance && SBoxedType.of(left) != null)) {
-            return resolveDirectBinaryOperation(SJavaObject.instance, operator, SJavaObject.instance);
+        // Built-in boxed operators unbox both operands except for ?? and null
+        // comparisons. Extensions can still accept null as a reference.
+        if ((left == SNull.instance && SBoxedType.of(right) != null) ||
+                (right == SNull.instance && SBoxedType.of(left) != null)) {
+            if (operator == BinaryOperator.EQUALS || operator == BinaryOperator.NOT_EQUALS) {
+                return resolveDirectBinaryOperation(SJavaObject.instance, operator, SJavaObject.instance);
+            }
+            if (operator != BinaryOperator.NULL_COALESCING) {
+                return resolveExtensionBinaryOperation(left, operator, right);
+            }
         }
 
         for (BinaryOperation operation : left.getBinaryOperations()) {
@@ -2920,15 +2929,11 @@ public class Binder {
             }
         }
 
-        List<BinaryOperation> extensionOperations = declarationTable.getExtensionBinaryOperations();
+        return resolveExtensionBinaryOperation(left, operator, right);
+    }
 
-        for (BinaryOperation operation : extensionOperations) {
-            if (operation.getOperator() == operator && operation.getLeft().isCompatibleWith(left) && operation.getRight().isCompatibleWith(right)) {
-                return operation;
-            }
-        }
-
-        for (BinaryOperation operation : extensionOperations) {
+    private @Nullable BinaryOperation resolveExtensionBinaryOperation(SType left, BinaryOperator operator, SType right) {
+        for (BinaryOperation operation : declarationTable.getExtensionBinaryOperations()) {
             if (operation.getOperator() == operator && operation.getLeft().isCompatibleWith(left) && operation.getRight().isCompatibleWith(right)) {
                 return operation;
             }

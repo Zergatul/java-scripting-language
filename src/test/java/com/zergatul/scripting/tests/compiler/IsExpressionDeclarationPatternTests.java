@@ -10,6 +10,7 @@ import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
 import com.zergatul.scripting.tests.compiler.helpers.StringStorage;
 import com.zergatul.scripting.tests.compiler.helpers.Run;
 import com.zergatul.scripting.tests.framework.ComparatorTest;
+import com.zergatul.scripting.tests.utility.MarkedDiagnostic;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,21 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
                 """).run();
         Assertions.assertEquals(List.of("matched"), ApiRoot.stringStorage.list);
         Assertions.assertEquals(List.of(false, true, true), ApiRoot.boolStorage.list);
+    }
+
+    @Test
+    public void voidPatternInputTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                function g(): void {}
+                let missing = ⟦g()⟧ is null;
+                let match = ⟪g()⟫ is "ore";
+                if (⸨g()⸩ is not int) {}
+                if (⟬boolStorage.add(true)⟭ is string text) { stringStorage.add(text); }
+                """,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.VoidPatternInput),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.VoidPatternInput),
+                new MarkedDiagnostic("⸨⸩", BinderErrors.VoidPatternInput),
+                new MarkedDiagnostic("⟬⟭", BinderErrors.VoidPatternInput));
     }
 
     @Test

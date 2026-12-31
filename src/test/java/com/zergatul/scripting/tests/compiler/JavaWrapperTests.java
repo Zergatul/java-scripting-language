@@ -221,10 +221,54 @@ public class JavaWrapperTests {
                 results.add(x ?? 42);
                 """);
         assertEquals(List.of(true, false, 42), Root.results.list);
-        for (String statement : List.of("let n: int = x;", "let n = x + y;", "let n = y < x;", "let n = -x;")) {
+        for (String statement : List.of("let n: int = x;", "let n = 1 + x;", "let n = x + y;", "let n = y < x;", "let n = -x;")) {
             Runnable program = compile(Root.class, IMPORTS + "let x: Integer = null; let y: Integer = 1;" + statement);
             assertThrows(NullPointerException.class, program::run, statement);
         }
+    }
+
+    @Test
+    public void literalNullCannotBeUnboxedByOperatorTest() {
+        for (String code : List.of(
+                "let x = 1 + null;",
+                "let x = null + 1;",
+                "let x = 'a' + null;",
+                "let x = 1 - (null);",
+                "let x = null * 1L;",
+                "let x = 1.0 < null;",
+                "let x = null >= 1;",
+                "let x = 1 & null;",
+                "let x = true && null;",
+                "let x = false && null;",
+                "let x = true || null;",
+                "let n: Integer = 1; let x = n + null;",
+                "let n: Long = 1L; let x = null - n;",
+                "let x = api.id(1) < null;",
+                "let n: Integer = 1; n += null;")) {
+            var diagnostics = getDiagnostics(Root.class, IMPORTS + code);
+            assertEquals(List.of(BinderErrors.BinaryOperatorNotDefined.code()),
+                    diagnostics.stream().map(d -> d.code).toList(), code);
+        }
+    }
+
+    @Test
+    public void literalNullReferenceOperatorsTest() {
+        run("""
+                extension(Integer) {
+                    operator [+](a: Integer, b: Integer): int = 100 + (a ?? 10) + (b ?? 20);
+                }
+
+                let n: Integer = 3;
+                results.add(1 + null);
+                results.add(null + 1);
+                results.add(n + null);
+                results.add(null + n);
+                results.add(n + n);
+                results.add(n ?? null);
+                results.add(null ?? n);
+                results.add(1 + (null as string));
+                """);
+        assertEquals(List.of(121, 111, 123, 113, 6, 3, 3, "1null"), Root.results.list);
     }
 
     @Test

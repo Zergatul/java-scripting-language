@@ -427,7 +427,7 @@ let x = #cast(getInt(), int); // x is 10
 ```
 
 ### `is` operator and pattern matching
-`is` operator supports basic pattern matching (similar to C#):
+The `is` operator supports basic pattern matching. Its left operand must produce a value, so the compiler rejects calls that return `void`.
 ```c#
 type Object = Java::java.lang.Object;
 // ...
@@ -554,7 +554,10 @@ x += y;
 
 Arithmetic and numeric comparisons unbox the operands. For example, `x == y`
 compares integer values even when the objects are distinct. Unboxing `null`
-throws `NullPointerException`. Comparing with a literal `null` is safe.
+throws `NullPointerException`. Comparing with a literal `null` for equality is safe.
+Built-in operators that require unboxing reject a literal `null`, as in `1 + null` or `null < 1`.
+A matching extension operator can still accept `null` through a reference parameter.
+String concatenation accepts `null`, so `"1" + null` produces `"1null"`.
 Widening to another wrapper preserves `null`, so `x ?? 5L` returns `5L` when
 `x` is null. A conditional like `flag ? x : 0` keeps the wrapper type and can
 return `null` in either branch order.
