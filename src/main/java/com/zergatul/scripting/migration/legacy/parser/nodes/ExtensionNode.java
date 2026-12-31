@@ -1,0 +1,43 @@
+package com.zergatul.scripting.migration.legacy.parser.nodes;
+
+import com.zergatul.scripting.Locatable;
+import com.zergatul.scripting.TextRange;
+import com.zergatul.scripting.migration.legacy.lexer.Token;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class ExtensionNode extends CompilationUnitMemberNode {
+
+    public final Token keyword;
+    public final Token openParen;
+    public final TypeNode typeNode;
+    public final Token closeParen;
+    public final Token openBrace;
+    public final List<ClassMemberNode> members;
+    public final Token closeBrace;
+
+    public ExtensionNode(Token keyword, Token openParen, TypeNode typeNode, Token closeParen, Token openBrace, List<ClassMemberNode> members, Token closeBrace) {
+        super(ParserNodeType.EXTENSION_DECLARATION, TextRange.combine(keyword, closeBrace));
+        this.keyword = keyword;
+        this.openParen = openParen;
+        this.typeNode = typeNode;
+        this.closeParen = closeParen;
+        this.openBrace = openBrace;
+        this.members = members;
+        this.closeBrace = closeBrace;
+    }
+
+    @Override
+    public List<Locatable> getChildNodes() {
+        List<Locatable> nodes = new ArrayList<>();
+        nodes.add(keyword);
+        nodes.add(openParen);
+        nodes.add(typeNode);
+        nodes.add(closeParen);
+        nodes.add(openBrace);
+        nodes.addAll(members);
+        nodes.add(closeBrace);
+        return nodes;
+    }
+}

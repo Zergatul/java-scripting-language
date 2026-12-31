@@ -1,0 +1,45 @@
+package com.zergatul.scripting.migration.legacy.parser.nodes;
+
+import com.zergatul.scripting.Locatable;
+import com.zergatul.scripting.TextRange;
+import com.zergatul.scripting.migration.legacy.lexer.Token;
+import com.zergatul.scripting.migration.legacy.lexer.TokenType;
+import com.zergatul.scripting.migration.legacy.lexer.ValueToken;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+
+public class Integer64LiteralExpressionNode extends ExpressionNode {
+
+    @Nullable
+    public Token sign;
+    public ValueToken token;
+    public final String value;
+
+    public Integer64LiteralExpressionNode(
+            @Nullable Token sign,
+            ValueToken token
+    ) {
+        super(ParserNodeType.INTEGER64_LITERAL, sign == null ? token.getRange() : TextRange.combine(sign, token));
+        this.sign = sign;
+        this.token = token;
+        if (sign != null) {
+            this.value = sign.is(TokenType.MINUS) ? "-" + token.value : token.value;
+        } else {
+            this.value = token.value;
+        }
+    }
+
+    @Override
+    public List<Locatable> getChildNodes() {
+        if (sign != null) {
+            return List.of(sign, token);
+        } else {
+            return List.of(token);
+        }
+    }
+
+    public Integer64LiteralExpressionNode withSign(UnaryOperatorNode operator) {
+        return new Integer64LiteralExpressionNode(operator.token, token);
+    }
+}
