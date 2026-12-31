@@ -263,6 +263,9 @@ public class NativeMethodReference extends MethodReference implements JavaInvoca
 
     private void compileInvoke(MethodVisitor visitor, Runnable compileArguments, int opcode) {
         compileArguments.run();
+        // TODO: A public subclass can expose Hidden<String>.id(T) via a visibility
+        // bridge. Invoking the specialized method through its package-private
+        // declaring class can throw IllegalAccessError from generated scripts.
         visitor.visitMethodInsn(
                 opcode,
                 Type.getInternalName(method.getDeclaringClass()),

@@ -163,6 +163,9 @@ final class JavaMethodInference {
                     // An open nested call is weak evidence. Prefer concrete
                     // sibling arguments and the outer target over its erasure.
                     // With neither, preserve the original standalone behavior.
+                    // TODO: A generic identity call can still lose the collector's input.
+                    // On Stream<String>, collect(id(Collectors::toCollection(() => new ArrayList<>())))
+                    // infers ArrayList<Object> instead of ArrayList<String>.
                     if (openResult == null && !result.isClosed()) {
                         openResult = result;
                     }
@@ -594,6 +597,9 @@ final class JavaMethodInference {
                     return candidate;
                 }
             }
+            // TODO: We only try supplied bounds. A toCollection supplier returning
+            // ArrayList or LinkedList on different paths can fall back to Object and
+            // fail with B104 even though both implement List.
             return SJavaObject.instance;
         }
     }

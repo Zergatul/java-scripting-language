@@ -2151,6 +2151,8 @@ public class Binder {
     }
 
     private BoundThisExpressionNode bindThisExpression(ThisExpressionNode expression) {
+        // TODO: A lambda inside a class method cannot capture this directly (B045).
+        // Assigning this to a local before creating the lambda works around it.
         if (context.isClassMethod()) {
             if (context.isDeclaredClass()) {
                 return new BoundThisExpressionNode(expression, context.getClassType());
@@ -2457,6 +2459,9 @@ public class Binder {
                 yield element == null ? null : new TypeSignature.Array(element);
             }
             case BoundConditionalExpressionNode conditional -> {
+                // TODO: Different open signatures can still share an element type.
+                // collect(flag ? Collectors::toList() : Collectors::toUnmodifiableList())
+                // currently loses the stream element type and produces List<Object>.
                 TypeSignature first = inferenceResult(conditional.whenTrue, includeDeferred);
                 yield first != null && first.equals(inferenceResult(conditional.whenFalse, includeDeferred)) ? first : null;
             }
@@ -2625,6 +2630,9 @@ public class Binder {
                 }
                 boolean reference = overload.invocable instanceof JavaInvocable &&
                         overload.conversions.stream().anyMatch(ConversionInfo::isMethodReference);
+                // TODO: Ordinary expression lambdas can still tie in reflection order.
+                // With Supplier<String> and Callable<String> overloads, f(() => "x")
+                // can select a different overload on the next JVM run.
                 if (overload.match == ArgumentMatch.TARGETED || reference && overload.match != ArgumentMatch.FAILED) {
                     // Different targets can insert different JVM casts.
                     // Do not choose between those casts in reflection order.
@@ -2678,6 +2686,8 @@ public class Binder {
                 }
                 // A covariant literal must allocate the parameter's component
                 // class so the callee can store any compatible implementation.
+                // TODO: For <T> T id(T), let xs: List<string>[] = id([new ArrayList<string>()])
+                // still allocates ArrayList[]. Storing a LinkedList<string> then throws ArrayStoreException.
                 boolean literal = parameter.getInputType() instanceof SArrayType &&
                         !(arguments.get(i) instanceof BoundEmptyCollectionExpressionNode) &&
                         anyResult(node, CollectionExpressionNode.class::isInstance);
@@ -2819,6 +2829,8 @@ public class Binder {
 
             // try implicit cast left to right
             if (allowLeftCast) {
+                // TODO: For Boxed<int> x and <T> T id(T), x ?? id(5L) can unbox x
+                // before the null check and throw. The direct form x ?? 5L gives B003.
                 cast = SType.implicitCastTo(left, right);
                 if (cast != null) {
                     operation = resolveDirectBinaryOperation(right, operator, right);

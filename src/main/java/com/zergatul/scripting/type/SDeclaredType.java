@@ -125,6 +125,9 @@ public class SDeclaredType extends SReferenceType {
                     (signatureMatches(javaTarget.getUnderlying(), contract) ||
                             erased.getDeclaringClass().isAssignableFrom(javaTarget.getUnderlying().getDeclaringClass()))) {
                 // A Java class already implementing the contract supplies its own bridges.
+                // TODO: Check inherited bridges against newly added interfaces too.
+                // A Consumer<String> bridge can appear to implement a non-generic interface
+                // declaring accept(Object), but it casts every argument to String.
                 continue;
             }
             if (allMethods.stream().anyMatch(other -> occupiesBridge(other, contract) &&

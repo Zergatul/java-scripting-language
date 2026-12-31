@@ -67,6 +67,8 @@ public abstract class MethodReference extends MemberReference implements Invocab
         if (parameters.size() != inputs.size()) {
             return -1;
         }
+        // TODO: A reference to an int-returning method cannot yet supply Object
+        // via boxing followed by widening. An equivalent lambda can.
         if (output != null && !SBoxedType.match(getReturn(), output) && !getReturn().isInstanceOf(output)) {
             return -1;
         }
