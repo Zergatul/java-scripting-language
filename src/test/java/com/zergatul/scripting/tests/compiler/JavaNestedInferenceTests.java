@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collector;
 
 import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.*;
@@ -54,6 +55,56 @@ public class JavaNestedInferenceTests {
                 ints.add(raw.get(0).size());
                 """).run();
         assertEquals(List.of(0, 0, 0, 0, 0), Root.ints.list);
+    }
+
+    @Test
+    public void dependentBoundTargetsTest() {
+        compile(Root.class, """
+                import java.lang.Number;
+                import java.util.*;
+                let items = api.numberList(new ArrayList<>());
+                let typed: ArrayList<Number> = items;
+                items.add(42);
+                ints.add(typed.get(0).intValue());
+                let empty = api.numberList(List::of());
+                let other = api.numberList(Collections::emptyList());
+                let first: List<Number> = empty;
+                let second: List<Number> = other;
+                ints.add(first.size() + second.size());
+                let narrower: List<int> = api.numberList(new ArrayList<>());
+                narrower.add(3);
+                ints.add(narrower.get(0));
+                """).run();
+        assertEquals(List.of(42, 0, 3), Root.ints.list);
+    }
+
+    @Test
+    public void dependentBoundsWaitForSiblingAndCallbackResultsTest() {
+        compile(Root.class, """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                let lengths = api.fill(new ArrayList<>(), api.makeFunction(x => x.length));
+                ints.add(lengths.get(0));
+                let names = List::of("one", "two");
+                let generated = api.generate(new ArrayList<>(), () => names.stream().collect(Collectors::toList()));
+                ints.add(generated.get(0).get(1).length);
+                let collected = api.collectInto(new ArrayList<>(), Collectors::toList());
+                ints.add(collected.get(0).get(0).length);
+                """).run();
+        assertEquals(List.of(4, 3, 2), Root.ints.list);
+    }
+
+    @Test
+    public void rejectInvalidDependentBoundArgumentsTest() {
+        error(BinderErrors.MethodInvalidArguments.code(), """
+                import java.util.*;
+                let items = api.numberList(new ArrayList<>());
+                items.add("wrong");
+                """);
+        error(BinderErrors.InvalidTypeArgumentBound.code(), """
+                import java.util.*;
+                api.numberList(new ArrayList<string>());
+                """);
     }
 
     @Test
@@ -383,6 +434,19 @@ public class JavaNestedInferenceTests {
         public int acceptNames(List<String> names) { return names.size(); }
         public int collection(Collection<String> names) { return names.size(); }
         public <T> T identity(T value) { return value; }
+        public <K extends Number, V extends List<K>> V numberList(V items) { return items; }
+        public <T extends Number, C extends Collection<T>> C fill(C items, Function<String, T> f) {
+            items.add(f.apply("four"));
+            return items;
+        }
+        public <T, C extends Collection<T>> C generate(C items, Supplier<T> f) {
+            items.add(f.get());
+            return items;
+        }
+        public <T, C extends Collection<T>> C collectInto(C items, Collector<String, ?, T> collector) {
+            items.add(List.of("ab").stream().collect(collector));
+            return items;
+        }
         public <T> T value() { calls++; return null; }
         public <T extends Number> T number() { return null; }
         public <K, V> Map<K, V> keyed(K key) { return Collections.singletonMap(key, null); }

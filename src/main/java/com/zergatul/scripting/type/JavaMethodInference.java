@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.*;
@@ -142,7 +143,12 @@ final class JavaMethodInference {
                     deferredResult = result;
                 }
                 boolean resolved = inference.resolveCallbacks(callbacks, callbackReturns, owner, bindings) ||
-                        resolver != null && inference.resolveNested(resolver, owner, parameters, bindings, nested);
+                        resolver != null && inference.resolveNested(resolver, owner, parameters, bindings, nested, null);
+                // For K extends Number, V extends List<K>, try List<Number> only
+                // after siblings and callbacks have had a chance to narrow K.
+                if (!resolved && callbacks.isEmpty() && resolver != null) {
+                    resolved = inference.resolveNested(resolver, owner, parameters, bindings, nested, variables);
+                }
                 if (resolved) {
                     // A bound can unlock another callback or nested argument.
                     inference.solve(owner).forEach(bindings::putIfAbsent);
@@ -290,7 +296,7 @@ final class JavaMethodInference {
     // The concrete collector then supplies both missing arguments.
     private boolean resolveNested(
             JavaInvocable.ArgumentResolver resolver, JavaTypeContext owner, Type[] parameters,
-            Map<TypeVariable<?>, TypeSignature> bindings, Set<Integer> nested
+            Map<TypeVariable<?>, TypeSignature> bindings, Set<Integer> nested, TypeVariable<?> @Nullable [] defaults
     ) {
         int before = nested.size();
         for (int i = 0; i < parameters.length; i++) {
@@ -301,8 +307,11 @@ final class JavaMethodInference {
             // A plain class bound has no generic slots to resolve. Retrying
             // it can introduce an unrelated overload for an untyped argument.
             SType target = switch (type) {
-                case Parameterized p -> partialTarget(p);
-                case Variable v when !(v.parameter().getBounds()[0] instanceof Class<?>) -> returnBound(type, owner, bindings);
+                case Parameterized p when defaults == null -> partialTarget(p);
+                case Variable v when defaults == null && !(v.parameter().getBounds()[0] instanceof Class<?>) ->
+                        returnBound(type, owner, bindings);
+                case Variable v when defaults != null && v.parameter().getBounds()[0] instanceof ParameterizedType upper ->
+                        owner.withArguments(defaults, bindings).resolve(upper);
                 default -> null;
             };
             if (target == null) {
