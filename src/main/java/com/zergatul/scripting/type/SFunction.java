@@ -45,10 +45,11 @@ public abstract class SFunction extends SReferenceType {
     }
 
     public boolean signatureMatchesWithBoxing(SFunction other) {
+        return SBoxedType.match(returnType, other.returnType) && parametersMatchWithBoxing(other);
+    }
+
+    public boolean parametersMatchWithBoxing(SFunction other) {
         if (this.parameters.length != other.parameters.length) {
-            return false;
-        }
-        if (!SBoxedType.match(this.returnType, other.returnType)) {
             return false;
         }
         for (int i = 0; i < this.parameters.length; i++) {

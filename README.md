@@ -925,6 +925,18 @@ let rows = List::of("Ada").stream().map(Collections::singletonList).toList();
 // rows has type List<List<string>>
 ```
 
+You can also choose between method references in a call. Both branches must
+match the same callback signature. Only the selected branch runs.
+
+```ts
+import java.lang.Math;
+import java.util.List;
+
+let roundUp = true;
+let rounded = List::of(1.2, 2.8).stream().map(roundUp ? Math::ceil : Math::floor).toList();
+// rounded contains 2.0 and 3.0
+```
+
 Keep the opening `<` next to the method name so `f(a < b, c > (d))` remains a pair of comparisons.
 
 #### Wildcards in Java APIs

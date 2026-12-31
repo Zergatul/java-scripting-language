@@ -213,13 +213,11 @@ public class GenericFunctionTests extends ComparatorTest {
 
     @Test
     public void variableDeclarationTest2() {
-        String code = """
-                let func = (a, b, c) => a * b + c;
-                """;
-
-        comparator.assertEquals(List.of(
-                new DiagnosticMessage(BinderErrors.LetUnboundLambda, new SingleLineTextRange(1, 1, 0, 3))),
-                getDiagnostics(ApiRoot.class, code));
+        for (String code : List.of("let func = (a, b, c) => a * b + c;", "let func = (x => x);")) {
+            comparator.assertEquals(List.of(
+                    new DiagnosticMessage(BinderErrors.LetUnboundLambda, new SingleLineTextRange(1, 1, 0, 3))),
+                    getDiagnostics(ApiRoot.class, code));
+        }
     }
 
     @Test

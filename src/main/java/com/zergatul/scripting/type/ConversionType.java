@@ -2,6 +2,7 @@ package com.zergatul.scripting.type;
 
 public enum ConversionType {
     IDENTITY,
+    CONDITIONAL,
     IMPLICIT_CAST,
     EMPTY_ARRAY,
     FUNCTION_TO_INTERFACE,

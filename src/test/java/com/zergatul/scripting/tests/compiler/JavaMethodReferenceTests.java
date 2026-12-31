@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
@@ -181,6 +182,144 @@ public class JavaMethodReferenceTests {
     }
 
     @Test
+    public void conditionalArgumentTest() {
+        compile(Root.class, """
+                import java.util.*;
+                import java.util.function.*;
+                let text = api.get(true ? api.text : api.other);
+                ints.add(text.length);
+                strings.add(api.get((false ? (api.text) : (true ? api.other : api.text))));
+                let rows = List::of("abc").stream().map(false ? Collections::singletonList : List::of).toList();
+                ints.add(rows.get(0).get(0).length);
+                let empty: List<string> = api.get(true ? Collections::emptyList : List::of);
+                ints.add(empty.size());
+                let factory: Supplier<List<string>> = Collections::emptyList;
+                let names = api.get(false ? factory : List::of);
+                ints.add(names.size());
+                """).run();
+        assertEquals(List.of(4, 3, 0, 0), Root.ints.list);
+        assertEquals(List.of("other"), Root.strings.list);
+    }
+
+    @Test
+    public void mixedConditionalArgumentsTest() {
+        compile(Root.class, """
+                function apply(f: string => int): int = f("abc");
+                function twice(i: int): int = i * 2;
+                function inc(i: int): int = i + 1;
+                function local(): string = "local";
+                ints.add(apply(true ? api.length : api.boxedLength));
+                strings.add(api.get(false ? api.text : (local)));
+                let value = api.apply(4, false ? twice : inc);
+                ints.add(value + 1);
+                let extra = 10;
+                let length = api.apply("abc", false ? api.length : (x => x.length + extra));
+                ints.add(length);
+                strings.add(api.get(false ? null : api.text));
+                strings.add(api.get(true ? api.other : throw new Java::java.lang.RuntimeException()));
+                """).run();
+        assertEquals(List.of(3, 6, 13), Root.ints.list);
+        assertEquals(List.of("local", "text", "other"), Root.strings.list);
+    }
+
+    @Test
+    public void conditionalConstructorArgumentTest() {
+        compile(Root.class, """
+                import java.util.*;
+                type Transform = Java::%s;
+                let box = new Transform<>("abc", true ? Collections::singletonList : List::of);
+                ints.add(box.value.get(0).length);
+                """.formatted(Transform.class.getName())).run();
+        assertEquals(List.of(3), Root.ints.list);
+    }
+
+    @Test
+    public void standaloneScriptOverloadTest() {
+        compile(Root.class, """
+                function text(): string = "f";
+                function id(value: int): int = value;
+                strings.add(api.supply(text));
+                strings.add(api.transform(id));
+                """).run();
+        assertEquals(List.of("supplier", "function"), Root.strings.list);
+    }
+
+    @Test
+    public void conditionalConstructorBoundTest() {
+        compile(Root.class, """
+                import java.util.*;
+                type Bounded = Java::%s;
+                let names = List::of("a");
+                let first = new Bounded<>(names, (() => List::of()));
+                let second = new Bounded<>(names, true ? (() => List::of()) : Collections::emptyList);
+                ints.add(first.value.size());
+                ints.add(second.value.size());
+                """.formatted(Bounded.class.getName())).run();
+        assertEquals(List.of(0, 0), Root.ints.list);
+    }
+
+    @Test
+    public void widerConditionalTargetTest() {
+        compile(Root.class, """
+                import java.util.*;
+                let stream = List::of("a").stream();
+                let names: Collection<string> = api.get(true ? stream.toList : Collections::emptySet);
+                ints.add(names.iterator().next().length);
+                let empty: Collection<string> = api.get(false ? stream.toList : Collections::emptySet);
+                ints.add(empty.size());
+                """).run();
+        assertEquals(List.of(1, 0), Root.ints.list);
+    }
+
+    @Test
+    public void conditionalOverloadsTest() {
+        compile(Root.class, """
+                ints.add(api.measure(true ? api.length : api.length));
+                ints.add(api.reverseMeasure(false ? api.length : api.length));
+                ints.add(api.measure(true ? api.boxedLength : api.boxedLength));
+                ints.add(api.consume(true ? api.accept : x => strings.add(x.toUpper())));
+                ints.add(api.reverseConsume(false ? (x => strings.add(x.toUpper())) : api.accept));
+                strings.add(api.apply("abc", true ? api.pick : api.identity));
+                """).run();
+        assertEquals(List.of(3, 3, -1, 0, 0), Root.ints.list);
+        assertEquals(List.of("text"), Root.strings.list);
+        for (String code : List.of(
+                "api.choose(true ? api.text : api.other);",
+                "api.visit(true ? api.log : (x => api.log(x)));",
+                "api.visit(false ? api.log : (x => { api.log(x); }));",
+                "api.measure(true ? api.length : api.boxedLength);",
+                "api.reverseMeasure(false ? api.boxedLength : api.length);")) {
+            var errors = getDiagnostics(Root.class, code);
+            assertEquals(List.of(BinderErrors.AmbiguousMethodReferenceTarget.code()), errors.stream().map(d -> d.code).toList(), code);
+        }
+    }
+
+    @Test
+    public void invalidConditionalArgumentsTest() {
+        for (String code : List.of(
+                "api.get(true ? api.text : api.length);",
+                "api.apply(1, false ? api.length : api.identity);",
+                "api.apply(1, true ? api.identity : (x, y) => x);",
+                "api.count(true ? api.text : api.other);",
+                "api.get(false ? 1 : api.text);")) {
+            var errors = getDiagnostics(Root.class, code);
+            assertEquals(List.of(BinderErrors.MethodInvalidArguments.code()), errors.stream().map(d -> d.code).toList(), code);
+        }
+        var errors = getDiagnostics(Root.class, "let f = true ? api.text : api.other;");
+        assertEquals(List.of(BinderErrors.CannotDetermineConditionalExpressionType.code()), errors.stream().map(d -> d.code).toList());
+    }
+
+    @Test
+    public void conditionalEvaluationTest() {
+        compileAsync(Root.class, """
+                async function choose(): boolean { ints.add(1); return false; }
+                strings.add(api.get(await choose() ? api.receiver(2).text : api.receiver(3).other));
+                """).run().join();
+        assertEquals(List.of(1, 3), Root.ints.list);
+        assertEquals(List.of("other"), Root.strings.list);
+    }
+
+    @Test
     public void constructorCallbackTest() {
         compile(Root.class, """
                 import java.util.*;
@@ -241,6 +380,11 @@ public class JavaMethodReferenceTests {
         var result = compiler.compileInstance("let result = api.apply(1, api.pick);");
         assertEquals(List.of(Object.class), checked);
         assertEquals(List.of(BinderErrors.MethodUsageNotAllowed.code()), result.getDiagnostics().stream().map(d -> d.code).toList());
+
+        checked.clear();
+        result = compiler.compileInstance("let result = api.apply(\"a\", true ? api.identity : api.pick);");
+        assertEquals(List.of(String.class), checked);
+        assertEquals(List.of(BinderErrors.MethodUsageNotAllowed.code()), result.getDiagnostics().stream().map(d -> d.code).toList());
     }
 
     public static class Root {
@@ -255,9 +399,22 @@ public class JavaMethodReferenceTests {
         public Transform(T item, Function<T, R> transform) { value = transform.apply(item); }
     }
 
+    public static class Bounded<T, U extends T> {
+        public final U value;
+
+        public Bounded(T item, Supplier<U> factory) { value = factory.get(); }
+    }
+
     public interface TextConsumer { void accept(String text); }
 
     public static class Api<T> {
+        public String supply(Supplier<String> f) { return "supplier"; }
+        public <R> String supply(Callable<R> f) { return "callable"; }
+        public String transform(Function<Integer, Integer> f) { return "function"; }
+        public <R> String transform(IntFunction<R> f) { return "intFunction"; }
+        public void log(String value) {}
+        public void visit(TextConsumer consumer) {}
+        public void visit(Consumer<String> consumer) {}
         public int length(String value) { return value.length(); }
         public Integer boxedLength(String value) { return value.length(); }
         public <R> int measure(Function<String, R> f) { return -1; }
@@ -270,6 +427,8 @@ public class JavaMethodReferenceTests {
         public int reverseConsume(Consumer<Object> consumer) { return 1; }
         public int reverseConsume(TextConsumer consumer) { return 0; }
         public String text() { return "text"; }
+        public String other() { return "other"; }
+        public Api<T> receiver(int value) { Root.ints.add(value); return this; }
         public void choose(Supplier<String> factory) {}
         public void choose(Callable<String> factory) {}
         public <R> List<R> many(Supplier<R> a, Supplier<R> b) { return List.of(a.get(), b.get()); }
