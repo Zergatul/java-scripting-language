@@ -891,6 +891,21 @@ two elements. Use `List::of<string[]>(new string[] { "a", "b" })` for a single a
 If a method reference has multiple overloads after type substitution, give the variable
 an explicit function type.
 
+The target function type or Java functional interface also supplies type information
+for a generic method reference. A return type alone can be enough, as with
+`Collections::emptyList`. A reference passed to `map` can in turn determine the
+result type once the stream supplies its input type.
+
+```ts
+import java.util.*;
+import java.util.function.*;
+
+let one: string => List<string> = Collections::singletonList;
+let empty: Supplier<List<int>> = Collections::emptyList;
+let rows = List::of("Ada").stream().map(Collections::singletonList).toList();
+// rows has type List<List<string>>
+```
+
 Keep the opening `<` next to the method name so `f(a < b, c > (d))` remains a pair of comparisons.
 
 #### Wildcards in Java APIs

@@ -125,5 +125,7 @@ public class BinderErrors {
 
     public static final ErrorCode PatternVariableWithoutScope = new ErrorCode("B116", "Pattern variable '%s' is not available in any scope. Remove the variable name to use a type check.");
 
+    public static final ErrorCode AmbiguousMethodReferenceTarget = new ErrorCode("B117", "Multiple overloads accept the method reference. Assign it to a typed variable first.");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

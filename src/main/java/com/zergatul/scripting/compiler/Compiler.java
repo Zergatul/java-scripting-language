@@ -3792,7 +3792,10 @@ public class Compiler {
             MethodReference method,
             Type[] captures
     ) {
-        if (method instanceof NativeMethodReference nativeMethod && method.getVisibility() == Visibility.PUBLIC) {
+        // An erased Object result must be cast before adapting it to the
+        // callback. LambdaMetafactory alone can unbox a Long as an int.
+        if (method instanceof NativeMethodReference nativeMethod && method.getVisibility() == Visibility.PUBLIC &&
+                method.getReturn().getDescriptor().equals(nativeMethod.getUnderlying().getReturnType().descriptorString())) {
             Method target = nativeMethod.getUnderlying();
             boolean isInterface = target.getDeclaringClass().isInterface();
             int tag = method.isStatic() ? H_INVOKESTATIC : isInterface ? H_INVOKEINTERFACE : H_INVOKEVIRTUAL;

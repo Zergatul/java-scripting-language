@@ -1514,6 +1514,10 @@ public class Binder {
         BoundExpressionNode whenTrue = bindExpressionOrThrow(expression.whenTrue, expected);
         BoundExpressionNode whenFalse = bindExpressionOrThrow(expression.whenFalse, expected);
 
+        if (expected != null && !expected.isSyntheticType()) {
+            whenTrue = convertMethodReference(whenTrue, expected);
+            whenFalse = convertMethodReference(whenFalse, expected);
+        }
         ExpressionPair pair = tryCastToCommon(whenTrue, whenFalse, expected);
         if (!pair.result) {
             addDiagnostic(
@@ -1655,11 +1659,9 @@ public class Binder {
                             if (expected == SUnknown.instance && !(java.getUnderlying().getGenericReturnType() instanceof Class<?>)) {
                                 targetDependentReturn = true;
                             }
-                            BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
-                                    (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target);
-                            var candidate = java.infer(arguments.types, arguments.deferred, expected, returns);
+                            var candidate = inferJavaMethod(java, arguments, arguments.deferred, expected);
                             if (!arguments.deferred.isEmpty()) {
-                                var original = java.infer(arguments.types, expected, returns);
+                                var original = inferJavaMethod(java, arguments, Map.of(), expected);
                                 if (original.violation() == null) {
                                     if (candidate.violation() != null) {
                                         return original;
@@ -1690,6 +1692,28 @@ public class Binder {
                     formatArgumentTypes(result.argumentsListNode), formatCandidates(candidates));
         }
         return result;
+    }
+
+    private NativeMethodReference.Specialization inferJavaMethod(
+            NativeMethodReference method, InvocationArguments arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected
+    ) {
+        var candidate = method.infer(arguments.types, deferred, expected,
+                (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, false));
+        if (expected == null || expected.isSyntheticType() || expected == SVoidType.instance ||
+                arguments.types.stream().noneMatch(SMethodGroup.class::isInstance)) {
+            return candidate;
+        }
+        // A reference returning String can also supply Object. If inferring
+        // Optional<String> would lose an Optional<Object> target, let the
+        // target determine the slot and check the reference against it.
+        SType result = candidate.method().getReturn();
+        if (result.isInstanceOf(expected) || SType.implicitCastTo(result, expected.getInputType()) != null) {
+            return candidate;
+        }
+        var fallback = method.infer(arguments.types, deferred, expected,
+                (index, target) -> arguments.types.get(index) instanceof SMethodGroup ? List.of() :
+                        inferCallbackReturns(arguments.expressions.get(index), target, false));
+        return fallback.violation() == null && fallback.method().getReturn().isInstanceOf(expected) ? fallback : candidate;
     }
 
     private BoundExpressionNode bindBaseMethodCall(InvocationExpressionNode invocation, @Nullable BoundTypeArgumentListNode typeArguments, @Nullable SType expected) {
@@ -1794,11 +1818,20 @@ public class Binder {
         }
     }
 
-    private List<SType> inferLambdaReturns(BoundExpressionNode argument, SFunctionalInterface target) {
-        return inferLambdaReturns(argument, target, false);
-    }
-
-    private List<SType> inferLambdaReturns(BoundExpressionNode argument, SFunctionalInterface target, boolean deferOpenResults) {
+    private List<SType> inferCallbackReturns(BoundExpressionNode argument, SFunctionalInterface target, boolean deferOpenResults) {
+        while (argument instanceof BoundParenthesizedExpressionNode parenthesized) {
+            argument = parenthesized.inner;
+        }
+        if (argument instanceof BoundMethodGroupExpressionNode group) {
+            // A callback's inputs can fix the return of a method reference
+            // before the surrounding call knows its own result type. Don't
+            // let the erasure of an open return preempt a later target.
+            var method = resolveMethodReference(group, target.getParameterTypes(), null);
+            if (method == null || method instanceof JavaInvocable java && java.getOpenResult() != null) {
+                return List.of();
+            }
+            return List.of(method.getReturn());
+        }
         if (!(argument instanceof BoundUnconvertedLambdaExpressionNode lambda)) {
             return List.of();
         }
@@ -2088,7 +2121,7 @@ public class Binder {
             Map<ConstructorReference, Original<ConstructorReference>> originals
     ) {
         BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
-                (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target);
+                (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, false);
         var refined = constructor.infer(diamond, arguments.types, arguments.deferred, expected, returns);
         if (!arguments.deferred.isEmpty()) {
             var original = constructor.infer(diamond, arguments.types, Map.of(), expected, returns);
@@ -2108,7 +2141,7 @@ public class Binder {
             var inputs = new ArrayList<>(arguments.types);
             arguments.deferred.keySet().forEach(index -> inputs.set(index, SUnknown.instance));
             var bounded = constructor.infer(diamond, inputs, Map.of(), expected,
-                    (index, target) -> inferLambdaReturns(arguments.expressions.get(index), target, true));
+                    (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, true));
             if (bounded.violation() == null) {
                 return bounded;
             }
@@ -2348,23 +2381,25 @@ public class Binder {
                     if (candidate.match != overload.match || candidate.count != overload.count) {
                         break;
                     }
-                    if (candidate.invocable instanceof JavaInvocable method &&
-                            overload.invocable instanceof JavaInvocable best && isMoreSpecific(method, best)) {
+                    if (prefersOverload(candidate, overload)) {
                         overload = candidate;
                     }
                 }
-                if (overload.match == ArgumentMatch.TARGETED) {
+                boolean reference = overload.invocable instanceof JavaInvocable &&
+                        overload.conversions.stream().anyMatch(c -> c.method() != null);
+                if (overload.match == ArgumentMatch.TARGETED || reference && overload.match == ArgumentMatch.MATCH) {
                     // Different targets can insert different JVM casts.
                     // Do not choose between those casts in reflection order.
                     for (var candidate : possibleArgumentsWithCasting) {
                         if (candidate.match != overload.match || candidate.count != overload.count) {
                             break;
                         }
-                        if (candidate == overload || overload.invocable instanceof JavaInvocable best &&
-                                candidate.invocable instanceof JavaInvocable other && isMoreSpecific(best, other)) {
+                        if (candidate == overload || prefersOverload(overload, candidate)) {
                             continue;
                         }
-                        if (candidate.targets.isEmpty() && overload.targets.isEmpty() &&
+                        if (reference) {
+                            addDiagnostic(BinderErrors.AmbiguousMethodReferenceTarget, argumentsListNode);
+                        } else if (candidate.targets.isEmpty() && overload.targets.isEmpty() &&
                                 overload.invocable instanceof NativeMethodReference method) {
                             addDiagnostic(BinderErrors.AmbiguousLambdaTarget, argumentsListNode, method.getName());
                         } else {
@@ -2421,6 +2456,49 @@ public class Binder {
 
         BoundArgumentsListNode boundArgumentsListNode = new BoundArgumentsListNode(argumentsListNode, arguments);
         return new BindInvocableArgsResult<>(matchedInvocable, boundArgumentsListNode, noInvocables, noOverloads, noArgumentConversions);
+    }
+
+    private boolean prefersOverload(ArgumentsCast<?> candidate, ArgumentsCast<?> other) {
+        if (!(candidate.invocable instanceof JavaInvocable left && other.invocable instanceof JavaInvocable right)) {
+            return false;
+        }
+        if (isMoreSpecific(left, right)) {
+            return true;
+        }
+        // Unrelated callback interfaces can both accept the same reference.
+        // Prefer matching return boxing, then fewer adapted inputs. Multiple
+        // references must agree on the winner.
+        boolean better = false;
+        for (int i = 0; i < candidate.conversions.size(); i++) {
+            MethodReference a = candidate.conversions.get(i).method();
+            MethodReference b = other.conversions.get(i).method();
+            if (a == null || b == null) {
+                continue;
+            }
+            SFunction first = left.getParameterTypes().get(i).getInputType().getCallableType();
+            SFunction second = right.getParameterTypes().get(i).getInputType().getCallableType();
+            boolean boxA = (a.getReturn() instanceof SValueType) != (first.getReturnType() instanceof SValueType);
+            boolean boxB = (b.getReturn() instanceof SValueType) != (second.getReturnType() instanceof SValueType);
+            int comparison = boxA != boxB ? Boolean.compare(boxA, boxB) :
+                    Integer.compare(adaptedInputs(a, first), adaptedInputs(b, second));
+            if (comparison > 0) {
+                return false;
+            }
+            better |= comparison < 0;
+        }
+        return better && !isMoreSpecific(right, left);
+    }
+
+    private int adaptedInputs(MethodReference method, SFunction target) {
+        var parameters = method.getParameterTypes();
+        var inputs = target.getParameterTypes();
+        int count = 0;
+        for (int i = 0; i < inputs.size(); i++) {
+            if (!inputs.get(i).equals(parameters.get(i))) {
+                count++;
+            }
+        }
+        return count;
     }
 
     // Reference upcasts cost no implicit conversions. For tied Java overloads
@@ -2978,6 +3056,9 @@ public class Binder {
             return new BoundImplicitCastExpressionNode(inner, new NoOpCastOperation(funcType, type), expression.getRange());
         }
 
+        if (expression instanceof BoundParenthesizedExpressionNode parenthesized && info.method() != null) {
+            return new BoundParenthesizedExpressionNode(parenthesized.syntaxNode, convert(info, parenthesized.inner, type));
+        }
         if (expression instanceof BoundMethodGroupExpressionNode group && info.method() != null) {
             verifyMethodAccessible(info.method(), group.method, group.access);
         }
@@ -3064,28 +3145,74 @@ public class Binder {
             return null;
         }
 
-        if (expression.getNodeType() == BoundNodeType.METHOD_GROUP) {
-            BoundMethodGroupExpressionNode methodGroupExpressionNode = (BoundMethodGroupExpressionNode) expression;
-            SFunctionalInterface functionalInterface = getFunctionalInterface(type);
-            if (functionalInterface != null) {
-                for (MethodReference method : methodGroupExpressionNode.candidates) {
-                    if (method.signatureMatchesWithBoxing(functionalInterface)) {
-                        return new ConversionInfo(ConversionType.METHOD_GROUP_TO_INTERFACE, method);
-                    }
+        if (expression instanceof BoundParenthesizedExpressionNode parenthesized && source instanceof SMethodGroup) {
+            return getConversionInfo(parenthesized.inner, source, type);
+        }
+        if (expression instanceof BoundMethodGroupExpressionNode group) {
+            SFunction target = type instanceof SGenericFunction function ? function : getFunctionalInterface(type);
+            if (target != null) {
+                MethodReference method = resolveMethodReference(group, target.getParameterTypes(), target.getReturnType());
+                if (method != null) {
+                    return new ConversionInfo(target instanceof SGenericFunction ?
+                            ConversionType.METHOD_GROUP_TO_GENERIC : ConversionType.METHOD_GROUP_TO_INTERFACE, method);
                 }
-                return null;
             }
-            if (type instanceof SGenericFunction genericFunction) {
-                for (MethodReference method : methodGroupExpressionNode.candidates) {
-                    if (method.signatureMatchesWithBoxing(genericFunction)) {
-                        return new ConversionInfo(ConversionType.METHOD_GROUP_TO_GENERIC, method);
-                    }
-                }
-                return null;
-            }
-            return null;
         }
 
+        return null;
+    }
+
+    private BoundExpressionNode convertMethodReference(BoundExpressionNode expression, SType expected) {
+        if (expression.type instanceof SMethodGroup) {
+            var conversion = getConversionInfo(expression, expected);
+            if (conversion != null) {
+                return convert(conversion, expression, expected);
+            }
+        }
+        return expression;
+    }
+
+    private @Nullable MethodReference resolveMethodReference(
+            BoundMethodGroupExpressionNode group, List<SType> inputs, @Nullable SType output
+    ) {
+        // Conversion can be probed for several outer overloads. Specialize
+        // each candidate locally and validate access only in convert().
+        List<NativeMethodReference> matches = new ArrayList<>();
+        int bestCost = Integer.MAX_VALUE;
+        for (MethodReference method : group.candidates) {
+            if (!(method instanceof NativeMethodReference java)) {
+                if (matches.isEmpty() && method.referenceBoxingCount(inputs, output) >= 0) {
+                    return method;
+                }
+                continue;
+            }
+            if (java.getUnderlying().getParameterCount() != inputs.size()) {
+                continue;
+            }
+            if (java.getUnderlying().getTypeParameters().length > 0) {
+                var candidate = java.infer(inputs, output, (index, target) -> List.of());
+                if (candidate.violation() != null) {
+                    continue;
+                }
+                java = candidate.method();
+            }
+            int cost = java.referenceBoxingCount(inputs, output);
+            if (cost < 0 || cost > bestCost) {
+                continue;
+            }
+            if (cost < bestCost) {
+                matches.clear();
+                bestCost = cost;
+            }
+            matches.add(java);
+        }
+        // Every candidate has to work for the same callback. If two
+        // unrelated declarations fit, reflection order cannot decide.
+        for (var candidate : matches) {
+            if (matches.stream().allMatch(other -> other == candidate || isMoreSpecific(candidate, other))) {
+                return candidate;
+            }
+        }
         return null;
     }
 

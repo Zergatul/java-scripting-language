@@ -2,6 +2,7 @@ package com.zergatul.scripting.type;
 
 import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.compiler.CompilerContext;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
@@ -57,20 +58,33 @@ public abstract class MethodReference extends MemberReference implements Invocab
     }
 
     public boolean signatureMatchesWithBoxing(SFunction other) {
-        List<MethodParameter> parameters1 = getParameters();
-        List<MethodParameter> parameters2 = other.getParameters();
-        if (parameters1.size() != parameters2.size()) {
-            return false;
+        return referenceBoxingCount(other.getParameterTypes(), other.getReturnType()) >= 0;
+    }
+
+    /** Returns -1 for an incompatible signature. A null output probes the callback's return type. */
+    public int referenceBoxingCount(List<SType> inputs, @Nullable SType output) {
+        List<SType> parameters = getParameterTypes();
+        if (parameters.size() != inputs.size()) {
+            return -1;
         }
-        if (!SBoxedType.match(getReturn(), other.getReturnType()) && !getReturn().isInstanceOf(other.getReturnType())) {
-            return false;
+        if (output != null && !SBoxedType.match(getReturn(), output) && !getReturn().isInstanceOf(output)) {
+            return -1;
         }
-        for (int i = 0; i < parameters1.size(); i++) {
-            if (!SBoxedType.match(parameters1.get(i).type(), parameters2.get(i).type())) {
-                return false;
+        int cost = 0;
+        for (int i = 0; i < parameters.size(); i++) {
+            // Inputs flow from the callback to the Java method, e.g.
+            // List<string> can be passed to Collection<? extends string>.
+            SType input = inputs.get(i);
+            SType parameter = parameters.get(i);
+            if (input.equals(parameter) || this instanceof NativeMethodReference && input.isInstanceOf(parameter)) {
+                continue;
             }
+            if (!SBoxedType.match(parameter, input)) {
+                return -1;
+            }
+            cost++;
         }
-        return true;
+        return cost;
     }
 
     public boolean hasSameErasedParameters(List<SType> parameters) {

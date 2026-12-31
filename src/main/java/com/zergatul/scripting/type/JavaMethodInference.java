@@ -29,25 +29,25 @@ final class JavaMethodInference {
 
     static Result infer(
             Method method, JavaTypeContext owner, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
-            BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns
     ) {
         return infer(method, method.getTypeParameters(), owner, owner.signature(method.getGenericReturnType()),
-                arguments, deferred, expected, lambdaReturns);
+                arguments, deferred, expected, callbackReturns);
     }
 
     static Result infer(
             Executable executable, TypeVariable<?>[] variables, JavaTypeContext owner, TypeSignature outputType,
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
-            BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns
     ) {
         JavaMethodInference inference = new JavaMethodInference(variables);
         Type[] parameters = executable instanceof Method ? executable.getGenericParameterTypes() :
                 Arrays.stream(executable.getParameters()).map(p -> p.getParameterizedType()).toArray(Type[]::new);
-        List<LambdaTarget> pending = new ArrayList<>();
+        List<CallbackTarget> pending = new ArrayList<>();
         for (int i = 0; i < parameters.length; i++) {
             SType actual = arguments.get(i);
-            if (actual instanceof SUnconvertedLambda lambda && lambda.canBeFunction()) {
-                LambdaTarget target = lambdaTarget(i, owner.signature(parameters[i]), lambda);
+            if (actual instanceof SMethodGroup || actual instanceof SUnconvertedLambda lambda && lambda.canBeFunction()) {
+                CallbackTarget target = callbackTarget(i, owner.signature(parameters[i]), actual);
                 if (target != null) {
                     pending.add(target);
                 }
@@ -69,8 +69,8 @@ final class JavaMethodInference {
         boolean useFallback = !deferred.isEmpty();
         while (true) {
             int before = pending.size();
-            for (Iterator<LambdaTarget> it = pending.iterator(); it.hasNext();) {
-                LambdaTarget target = it.next();
+            for (Iterator<CallbackTarget> it = pending.iterator(); it.hasNext();) {
+                CallbackTarget target = it.next();
                 if (!target.ready(bindings)) {
                     continue;
                 }
@@ -84,7 +84,7 @@ final class JavaMethodInference {
                 var context = owner.withArguments(variables, bindings);
                 var type = context.resolve(parameters[target.index]);
                 if (type.getCallableType() instanceof SFunctionalInterface function) {
-                    for (SType result : lambdaReturns.apply(target.index, function)) {
+                    for (SType result : callbackReturns.apply(target.index, function)) {
                         if (!result.isSyntheticType() && result != SVoidType.instance) {
                             inference.collect(output, result instanceof SValueType value ?
                                     value.getBoxed() : result.capture(), Relation.LOWER);
@@ -94,7 +94,7 @@ final class JavaMethodInference {
             }
             if (pending.size() == before) {
                 // Prefer evidence from the call. A target can fill remaining
-                // variables and thereby unlock another round of lambda inputs.
+                // variables and thereby unlock another round of callback inputs.
                 TypeSignature result = outputType.substitute(bindings);
                 if (!result.isClosed() && expected != null && !expected.isSyntheticType() && expected != SVoidType.instance) {
                     inference.collectResult(result, TypeSignature.asArgument(signature(expected.getInputType())), Relation.UPPER, false);
@@ -119,20 +119,21 @@ final class JavaMethodInference {
         }
     }
 
-    private record LambdaTarget(int index, List<TypeSignature> inputs, TypeSignature output) {
+    private record CallbackTarget(int index, List<TypeSignature> inputs, TypeSignature output) {
         boolean ready(Map<TypeVariable<?>, TypeSignature> bindings) {
             return inputs.stream().allMatch(input -> input.substitute(bindings).isClosed());
         }
     }
 
-    // Preserve method variables in the SAM signature until the lambda result
+    // Preserve method variables in the SAM signature until the callback result
     // is known. Projecting Function<? super T, ? extends R> here would erase R.
-    private static @Nullable LambdaTarget lambdaTarget(int index, TypeSignature formal, SUnconvertedLambda lambda) {
+    private static @Nullable CallbackTarget callbackTarget(int index, TypeSignature formal, SType actual) {
         if (!(formal instanceof Parameterized type) || !InterfaceHelper.isFuncInterface(type.rawType())) {
             return null;
         }
         Method sam = InterfaceHelper.getFuncInterfaceMethod(type.rawType());
-        if (sam.getParameterCount() != lambda.getParametersCount() || sam.getReturnType() == void.class) {
+        if (sam.getReturnType() == void.class ||
+                actual instanceof SUnconvertedLambda lambda && sam.getParameterCount() != lambda.getParametersCount()) {
             return null;
         }
 
@@ -150,7 +151,7 @@ final class JavaMethodInference {
         var inputs = Arrays.stream(sam.getGenericParameterTypes())
                 .map(t -> TypeSignature.fromJava(t).substitute(bindings))
                 .toList();
-        return new LambdaTarget(index, inputs, output);
+        return new CallbackTarget(index, inputs, output);
     }
 
     // Results flow in the opposite direction from arguments. For example,
