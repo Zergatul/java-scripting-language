@@ -197,7 +197,75 @@ public class IsExpressionConstantPatternTest {
     }
 
     @Test
-    public void stringLiteralTest() {}
+    public void stringLiteralTest() {
+        String code = """
+                import java.lang.Object;
+                import java.lang.String;
+
+                let prefix = "or";
+                let text = prefix + "e";
+                let value: Object = text;
+                let javaText = value as String;
+                let missing: string = null;
+                boolStorage.add(text is "ore");
+                boolStorage.add(value is "ore");
+                boolStorage.add(value is not "ore");
+                boolStorage.add(javaText is "ore");
+                boolStorage.add(javaText is not "stone");
+                boolStorage.add(missing is "ore");
+                boolStorage.add(missing is not "ore");
+                boolStorage.add(1L is "1");
+                boolStorage.add('a' is "a");
+                """;
+
+        compile(ApiRoot.class, code).run();
+        Assertions.assertIterableEquals(ApiRoot.boolStorage.list, List.of(
+                true, true, false, true, true, false, true, false, false));
+    }
+
+    @Test
+    public void charLiteralTest() {
+        String code = """
+                import java.lang.Object;
+                import java.lang.Character;
+
+                let letter = 'a';
+                let boxed: Object = 'ї';
+                let missing: Character = null;
+                boolStorage.add(letter is 'a');
+                boolStorage.add(letter is not 'a');
+                boolStorage.add(letter is not 'b');
+                boolStorage.add(boxed is 'ї');
+                boolStorage.add(boxed is not 'ї');
+                boolStorage.add(missing is 'a');
+                boolStorage.add(missing is not 'a');
+                boolStorage.add(97 is 'a');
+                boolStorage.add("a" is 'a');
+                """;
+
+        compile(ApiRoot.class, code).run();
+        Assertions.assertIterableEquals(ApiRoot.boolStorage.list, List.of(
+                true, false, true, true, false, false, true, false, false));
+    }
+
+    @Test
+    public void mixedNumericLiteralTypesTest() {
+        String code = """
+                function read(): long {
+                    intStorage.add(1);
+                    return 1L;
+                }
+
+                boolStorage.add(1 is 1L);
+                boolStorage.add(1 is not 1.0);
+                boolStorage.add(read() is 1);
+                boolStorage.add(1.0 is not 1L);
+                """;
+
+        compile(ApiRoot.class, code).run();
+        Assertions.assertIterableEquals(ApiRoot.boolStorage.list, List.of(false, true, false, true));
+        Assertions.assertIterableEquals(ApiRoot.intStorage.list, List.of(1));
+    }
 
     public static class ApiRoot {
         public static BoolStorage boolStorage;

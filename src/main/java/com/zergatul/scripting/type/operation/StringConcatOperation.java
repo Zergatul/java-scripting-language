@@ -3,6 +3,7 @@ package com.zergatul.scripting.type.operation;
 import com.zergatul.scripting.compiler.BufferedMethodVisitor;
 import com.zergatul.scripting.compiler.CompilerContext;
 import com.zergatul.scripting.parser.BinaryOperator;
+import com.zergatul.scripting.type.SNull;
 import com.zergatul.scripting.type.SString;
 import com.zergatul.scripting.type.SStringConvertible;
 import com.zergatul.scripting.type.SType;
@@ -69,6 +70,10 @@ public class StringConcatOperation extends BinaryOperation {
     }
 
     private static SType compileConversion(MethodVisitor visitor, CompilerContext context, SType type, boolean convert) {
+        if (type == SNull.instance) {
+            // A literal null has no JVM descriptor. Pass it as a nullable string to makeConcat.
+            return SString.instance;
+        }
         if (convert) {
             SStringConvertible.instance.extractMethod(type).compileInvoke(visitor, context, () -> {});
             return SString.instance;

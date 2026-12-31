@@ -3296,211 +3296,78 @@ public class Compiler {
 
         // at this stage 'current' cannot be BoundNotPattern
         switch (current.getNodeType()) {
-            case CONSTANT_PATTERN -> compileConstantPatternCheck(visitor, is, not, (BoundConstantPatternNode) current);
+            case CONSTANT_PATTERN -> compileConstantPatternCheck(
+                    visitor, context, is.expression.type, not, ((BoundConstantPatternNode) current).expression);
             case TYPE_PATTERN -> compileTypePatternCheck(visitor, is, not, (BoundTypePatternNode) current);
             case DECLARATION_PATTERN -> compileDeclarationPatternCheck(visitor, context, is, not, (BoundDeclarationPatternNode) current);
             default -> throw new InternalException();
         }
     }
 
-    private void compileConstantPatternCheck(MethodVisitor visitor, BoundIsExpressionNode is, boolean not, BoundConstantPatternNode pattern) {
-        switch (pattern.expression.getNodeType()) {
-            case NULL_EXPRESSION -> {
-                if (is.expression.type instanceof SValueType valueType) {
-                    valueType.compileBoxing(visitor);
-                }
-                Label elseLabel = new Label();
-                Label endLabel = new Label();
-                visitor.visitJumpInsn(not ? IFNONNULL : IFNULL, elseLabel);
-                visitor.visitInsn(ICONST_0);
-                visitor.visitJumpInsn(GOTO, endLabel);
-                visitor.visitLabel(elseLabel);
-                visitor.visitInsn(ICONST_1);
-                visitor.visitLabel(endLabel);
-            }
-            case BOOLEAN_LITERAL -> {
-                BoundBooleanLiteralExpressionNode literal = (BoundBooleanLiteralExpressionNode) pattern.expression;
-                if (is.expression.type == SBoolean.instance) {
-                    loadBoolConstantAndCompare(visitor, not != literal.value);
-                } else {
-                    if (is.expression.type instanceof SValueType valueType) {
-                        valueType.compileBoxing(visitor);
-                    }
-                    Label canCastLabel = new Label();
-                    Label endLabel = new Label();
-                    // ..., expr
-                    visitor.visitInsn(DUP);
-                    // ..., expr, expr
-                    visitor.visitTypeInsn(INSTANCEOF, Type.getInternalName(Boolean.class));
-                    // ..., expr, bool
-                    visitor.visitJumpInsn(IFNE, canCastLabel);
-                    // ..., expr
-                    visitor.visitInsn(POP);
-                    // ...
-                    visitor.visitInsn(not ? ICONST_1 : ICONST_0);
-                    // ..., false
-                    visitor.visitJumpInsn(GOTO, endLabel);
-
-                    visitor.visitLabel(canCastLabel);
-                    // ..., expr
-                    visitor.visitTypeInsn(CHECKCAST, Type.getInternalName(Boolean.class));
-                    // ..., (Boolean)(expr)
-                    SBoolean.instance.compileUnboxing(visitor);
-                    loadBoolConstantAndCompare(visitor, not != literal.value);
-
-                    visitor.visitLabel(endLabel);
-                }
-            }
-            case INTEGER_LITERAL -> {
-                BoundIntegerLiteralExpressionNode literal = (BoundIntegerLiteralExpressionNode) pattern.expression;
-                if (is.expression.type == SInt.instance) {
-                    loadInt32ConstantAndCompare(visitor, not, literal.value);
-                } else {
-                    if (is.expression.type instanceof SValueType valueType) {
-                        valueType.compileBoxing(visitor);
-                    }
-                    Label canCastLabel = new Label();
-                    Label endLabel = new Label();
-                    // ..., expr
-                    visitor.visitInsn(DUP);
-                    // ..., expr, expr
-                    visitor.visitTypeInsn(INSTANCEOF, Type.getInternalName(Integer.class));
-                    // ..., expr, bool
-                    visitor.visitJumpInsn(IFNE, canCastLabel);
-                    // ..., expr
-                    visitor.visitInsn(POP);
-                    // ...
-                    visitor.visitInsn(not ? ICONST_1 : ICONST_0);
-                    // ..., false
-                    visitor.visitJumpInsn(GOTO, endLabel);
-
-                    visitor.visitLabel(canCastLabel);
-                    // ..., expr
-                    visitor.visitTypeInsn(CHECKCAST, Type.getInternalName(Integer.class));
-                    // ..., (Boolean)(expr)
-                    SInt.instance.compileUnboxing(visitor);
-                    loadInt32ConstantAndCompare(visitor, not, literal.value);
-
-                    visitor.visitLabel(endLabel);
-                }
-            }
-            case INTEGER64_LITERAL -> {
-                BoundInteger64LiteralExpressionNode literal = (BoundInteger64LiteralExpressionNode) pattern.expression;
-                if (is.expression.type == SInt.instance) {
-                    loadInt64ConstantAndCompare(visitor, not, literal.value);
-                } else {
-                    if (is.expression.type instanceof SValueType valueType) {
-                        valueType.compileBoxing(visitor);
-                    }
-                    Label canCastLabel = new Label();
-                    Label endLabel = new Label();
-                    // ..., expr
-                    visitor.visitInsn(DUP);
-                    // ..., expr, expr
-                    visitor.visitTypeInsn(INSTANCEOF, Type.getInternalName(Long.class));
-                    // ..., expr, bool
-                    visitor.visitJumpInsn(IFNE, canCastLabel);
-                    // ..., expr
-                    visitor.visitInsn(POP);
-                    // ...
-                    visitor.visitInsn(not ? ICONST_1 : ICONST_0);
-                    // ..., false
-                    visitor.visitJumpInsn(GOTO, endLabel);
-
-                    visitor.visitLabel(canCastLabel);
-                    // ..., expr
-                    visitor.visitTypeInsn(CHECKCAST, Type.getInternalName(Long.class));
-                    // ..., (Boolean)(expr)
-                    SInt64.instance.compileUnboxing(visitor);
-                    loadInt64ConstantAndCompare(visitor, not, literal.value);
-
-                    visitor.visitLabel(endLabel);
-                }
-            }
-            case FLOAT_LITERAL -> {
-                BoundFloatLiteralExpressionNode literal = (BoundFloatLiteralExpressionNode) pattern.expression;
-                if (is.expression.type == SInt.instance) {
-                    loadFloat64ConstantAndCompare(visitor, not, literal.value);
-                } else {
-                    if (is.expression.type instanceof SValueType valueType) {
-                        valueType.compileBoxing(visitor);
-                    }
-                    Label canCastLabel = new Label();
-                    Label endLabel = new Label();
-                    // ..., expr
-                    visitor.visitInsn(DUP);
-                    // ..., expr, expr
-                    visitor.visitTypeInsn(INSTANCEOF, Type.getInternalName(Double.class));
-                    // ..., expr, bool
-                    visitor.visitJumpInsn(IFNE, canCastLabel);
-                    // ..., expr
-                    visitor.visitInsn(POP);
-                    // ...
-                    visitor.visitInsn(not ? ICONST_1 : ICONST_0);
-                    // ..., false
-                    visitor.visitJumpInsn(GOTO, endLabel);
-
-                    visitor.visitLabel(canCastLabel);
-                    // ..., expr
-                    visitor.visitTypeInsn(CHECKCAST, Type.getInternalName(Double.class));
-                    // ..., (Boolean)(expr)
-                    SFloat.instance.compileUnboxing(visitor);
-                    loadFloat64ConstantAndCompare(visitor, not, literal.value);
-
-                    visitor.visitLabel(endLabel);
-                }
-            }
-            default -> throw new InternalException();
+    private void compileConstantPatternCheck(MethodVisitor visitor, CompilerContext context, SType input, boolean not, BoundExpressionNode literal) {
+        // A constant pattern requires an exact type match, without numeric promotion.
+        // The input has already been evaluated, even when its type rules out a match.
+        if (input instanceof SValueType && input != literal.type) {
+            visitor.visitInsn(input.isJvmCategoryOneComputationalType() ? POP : POP2);
+            visitor.visitInsn(not ? ICONST_1 : ICONST_0);
+            return;
         }
-    }
 
-    private void loadBoolConstantAndCompare(MethodVisitor visitor, boolean value) {
-        visitor.visitInsn(value ? ICONST_1 : ICONST_0);
-        Label elseLabel = new Label();
-        Label endLabel = new Label();
-        visitor.visitJumpInsn(IF_ICMPEQ, elseLabel);
-        visitor.visitInsn(ICONST_0);
-        visitor.visitJumpInsn(GOTO, endLabel);
-        visitor.visitLabel(elseLabel);
-        visitor.visitInsn(ICONST_1);
-        visitor.visitLabel(endLabel);
-    }
+        if (literal.type == SString.instance) {
+            // Call equals on the literal so null and unrelated objects never match.
+            compileStringLiteral(visitor, (BoundStringLiteralExpressionNode) literal);
+            visitor.visitInsn(SWAP);
+            visitor.visitMethodInsn(INVOKEVIRTUAL, "java/lang/String", "equals", "(Ljava/lang/Object;)Z", false);
+            if (not) {
+                visitor.visitInsn(ICONST_1);
+                visitor.visitInsn(IXOR);
+            }
+            return;
+        }
 
-    private void loadInt32ConstantAndCompare(MethodVisitor visitor, boolean negate, int value) {
-        visitor.visitLdcInsn(value);
-        Label elseLabel = new Label();
-        Label endLabel = new Label();
-        visitor.visitJumpInsn(negate ? IF_ICMPNE : IF_ICMPEQ, elseLabel);
-        visitor.visitInsn(ICONST_0);
-        visitor.visitJumpInsn(GOTO, endLabel);
-        visitor.visitLabel(elseLabel);
-        visitor.visitInsn(ICONST_1);
-        visitor.visitLabel(endLabel);
-    }
+        Label match = new Label();
+        Label mismatch = new Label();
+        Label end = new Label();
+        if (literal.type == SNull.instance) {
+            visitor.visitJumpInsn(IFNULL, match);
+        } else if (literal.type instanceof SValueType primitive) {
+            if (input != primitive) {
+                String boxed = primitive.getBoxed().getInternalName();
+                Label unbox = new Label();
+                visitor.visitInsn(DUP);
+                visitor.visitTypeInsn(INSTANCEOF, boxed);
+                visitor.visitJumpInsn(IFNE, unbox);
+                visitor.visitInsn(POP);
+                visitor.visitJumpInsn(GOTO, mismatch);
 
-    private void loadInt64ConstantAndCompare(MethodVisitor visitor, boolean negate, long value) {
-        visitor.visitLdcInsn(value);
-        Label elseLabel = new Label();
-        Label endLabel = new Label();
-        visitor.visitInsn(LCMP);
-        visitor.visitJumpInsn(negate ? IFNE : IFEQ, elseLabel);
-        visitor.visitInsn(ICONST_0);
-        visitor.visitJumpInsn(GOTO, endLabel);
-        visitor.visitLabel(elseLabel);
-        visitor.visitInsn(ICONST_1);
-        visitor.visitLabel(endLabel);
-    }
-    private void loadFloat64ConstantAndCompare(MethodVisitor visitor, boolean negate, double value) {
-        visitor.visitLdcInsn(value);
-        Label elseLabel = new Label();
-        Label endLabel = new Label();
-        visitor.visitInsn(DCMPL); // TODO: NaN?
-        visitor.visitJumpInsn(negate ? IFNE : IFEQ, elseLabel);
-        visitor.visitInsn(ICONST_0);
-        visitor.visitJumpInsn(GOTO, endLabel);
-        visitor.visitLabel(elseLabel);
-        visitor.visitInsn(ICONST_1);
-        visitor.visitLabel(endLabel);
+                visitor.visitLabel(unbox);
+                visitor.visitTypeInsn(CHECKCAST, boxed);
+                primitive.compileUnboxing(visitor);
+            }
+
+            compileExpression(visitor, context, literal);
+            switch (literal.getNodeType()) {
+                case BOOLEAN_LITERAL, CHAR_LITERAL, INTEGER_LITERAL -> visitor.visitJumpInsn(IF_ICMPEQ, match);
+                case INTEGER64_LITERAL -> {
+                    visitor.visitInsn(LCMP);
+                    visitor.visitJumpInsn(IFEQ, match);
+                }
+                case FLOAT_LITERAL -> {
+                    visitor.visitInsn(DCMPL);
+                    visitor.visitJumpInsn(IFEQ, match);
+                }
+                default -> throw new InternalException();
+            }
+        } else {
+            throw new InternalException();
+        }
+
+        visitor.visitLabel(mismatch);
+        visitor.visitInsn(not ? ICONST_1 : ICONST_0);
+        visitor.visitJumpInsn(GOTO, end);
+        visitor.visitLabel(match);
+        visitor.visitInsn(not ? ICONST_0 : ICONST_1);
+        visitor.visitLabel(end);
     }
 
     private void compileTypePatternCheck(MethodVisitor visitor, BoundIsExpressionNode is, boolean not, BoundTypePatternNode pattern) {

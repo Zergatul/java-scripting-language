@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.compile;
+import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.compileAsync;
 
 public class StringTests {
 
@@ -79,6 +80,34 @@ public class StringTests {
                         "false=",
                         "100!",
                         "3.25#"));
+    }
+
+    @Test
+    public void concatNullTest() {
+        String code = """
+                let missing: string = null;
+                stringStorage.add("a" + null);
+                stringStorage.add(null + "b");
+                stringStorage.add("[" + (null) + ":" + missing + "]");
+                let text = "c";
+                text += null;
+                stringStorage.add(text);
+                """;
+
+        compile(ApiRoot.class, code).run();
+        Assertions.assertIterableEquals(ApiRoot.stringStorage.list, List.of("anull", "nullb", "[null:null]", "cnull"));
+    }
+
+    @Test
+    public void concatNullWithAwaitTest() {
+        String code = """
+                async function text(): string = "abc";
+                stringStorage.add(null + await text());
+                stringStorage.add(await text() + null);
+                """;
+
+        compileAsync(ApiRoot.class, code).run().join();
+        Assertions.assertIterableEquals(ApiRoot.stringStorage.list, List.of("nullabc", "abcnull"));
     }
 
     @Test

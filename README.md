@@ -433,11 +433,13 @@ type Object = Java::java.lang.Object;
 // ...
 let o: Object = func();
 
-// constant patterns
+// Constant patterns require a matching type and value. Strings match by content.
 if (o is null) { /* ... */ }
 if (o is not null) { /* ... */ }
 if (o is 100) { /* ... */ }
 if (o is not 200) { /* ... */ }
+if (o is "hello") { /* ... */ }
+if (o is not 'a') { /* ... */ }
 
 // type patterns
 if (o is int) { /* ... */ }

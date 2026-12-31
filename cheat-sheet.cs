@@ -197,6 +197,7 @@ function typesAndNulls(): void {
 
     let absent = value as ArrayList;  // failed reference cast gives null
     let known = #cast(value, string); // explicit cast can throw
+    check((value is "ore") && (known[0] is 'o'), "string and character patterns");
     let javaText = value as Text;     // same JVM class, Java methods
     check((absent is null) && known.length == javaText.length(), "casts");
     check(#cast(javaText, string) == "ore", "Java string contents");
