@@ -13,6 +13,7 @@ import com.zergatul.scripting.binding.nodes.BoundNodeType;
 import com.zergatul.scripting.parser.nodes.*;
 import com.zergatul.scripting.symbols.*;
 import com.zergatul.scripting.type.*;
+import com.zergatul.scripting.type.JavaInvocable.CallbackReturn;
 import com.zergatul.scripting.type.operation.*;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Label;
@@ -32,6 +33,7 @@ public class Binder {
     private final Map<ImportNode, BoundImportNode> imports = new HashMap<>();
     private CompilerContext context;
     private final @Nullable List<BoundExpressionNode> inferredReturns;
+    private @Nullable Frame trialLambdaFrame;
     private final Map<LambdaExpressionNode, Trials<LambdaTrial>> lambdaTrials;
     private final Map<ExpressionNode, Trials<ArgumentTrial>> argumentTrials;
     private boolean failedNestedCall;
@@ -1719,8 +1721,8 @@ public class Binder {
             NativeMethodReference method, InvocationArguments arguments, Map<Integer, TypeSignature> deferred,
             @Nullable SType expected, JavaInvocable.@Nullable ArgumentResolver resolver
     ) {
-        BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
-                (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, false);
+        JavaInvocable.CallbackResolver returns =
+                (index, target, bound) -> inferCallbackReturns(arguments.expressions.get(index), target, bound);
         boolean hasTarget = expected != null && !expected.isSyntheticType() && expected != SVoidType.instance;
         if (hasTarget && resolver != null) {
             // A List<String> result fits Collection<String>, but a collector
@@ -1745,8 +1747,8 @@ public class Binder {
             return candidate;
         }
         var fallback = method.infer(arguments.types, deferred, expected,
-                (index, target) -> arguments.types.get(index) instanceof SMethodGroup ? List.of() :
-                        inferCallbackReturns(arguments.expressions.get(index), target, false), resolver);
+                (index, target, bound) -> arguments.types.get(index) instanceof SMethodGroup ? List.of() :
+                        returns.resolve(index, target, bound), resolver);
         return fallback.violation() == null && fallback.method().getReturn().isInstanceOf(expected) ? fallback : candidate;
     }
 
@@ -1899,47 +1901,63 @@ public class Binder {
         return Stream.of(argument);
     }
 
-    private List<SType> inferCallbackReturns(BoundExpressionNode argument, SFunctionalInterface target, boolean deferOpenResults) {
+    private List<CallbackReturn> inferCallbackReturns(BoundExpressionNode argument, SFunctionalInterface target, @Nullable SType bound) {
         // A standalone script function has historically been checked against
         // the inferred signature. Using it to infer new overloads can change
         // which Java method is invoked by existing calls.
         if (unwrapParentheses(argument) instanceof BoundFunctionGroupExpressionNode) {
             return List.of();
         }
-        return callbackBranches(argument).flatMap(branch -> inferBranchReturns(branch, target, deferOpenResults)).toList();
+        return callbackBranches(argument).flatMap(branch -> inferBranchReturns(branch, target, bound)).toList();
     }
 
-    private Stream<SType> inferBranchReturns(BoundExpressionNode argument, SFunctionalInterface target, boolean deferOpenResults) {
+    private Stream<CallbackReturn> inferBranchReturns(BoundExpressionNode argument, SFunctionalInterface target, @Nullable SType bound) {
         if (argument instanceof BoundFunctionGroupExpressionNode group) {
             var matches = group.candidates.stream().map(Function::getFunctionType)
                     .filter(f -> f.parametersMatchWithBoxing(target)).toList();
-            return matches.size() == 1 ? Stream.of(matches.getFirst().getReturnType()) : Stream.empty();
+            return matches.size() == 1 ? Stream.of(new CallbackReturn(matches.getFirst().getReturnType())) : Stream.empty();
         }
         if (argument instanceof BoundMethodGroupExpressionNode group) {
             // A callback's inputs can fix the return of a method reference
             // before the surrounding call knows its own result type. Don't
             // let the erasure of an open return preempt a later target.
-            var method = resolveMethodReference(group, target.getParameterTypes(), null);
+            var method = resolveMethodReference(group, target.getParameterTypes(), bound);
             if (method == null || method instanceof JavaInvocable java && java.getOpenResult() != null) {
                 return Stream.empty();
             }
-            return Stream.of(method.getReturn());
+            return Stream.of(new CallbackReturn(method.getReturn()));
         }
         if (!(argument instanceof BoundUnconvertedLambdaExpressionNode lambda)) {
             // A typed callback on one arm can supply the result that a
             // generic reference like Collections::emptyList leaves open.
             var callback = getFunctionalInterface(argument.type);
-            return callback == null ? Stream.empty() : Stream.of(callback.getReturnType());
+            return callback == null ? Stream.empty() : Stream.of(new CallbackReturn(callback.getReturnType()));
         }
         // A conditional is represented as a method group, so the initial
         // arity check for a standalone lambda did not see this branch.
         if (getConversionInfo(lambda, target) == null) {
             return Stream.empty();
         }
-        var trial = tryLambda(lambda, target, SUnknown.instance);
-        return trial.returns.stream()
-                .filter(result -> !deferOpenResults || !trial.targetDependent || inferenceResult(result, true) == null)
-                .map(result -> result.type);
+        var trial = tryLambda(lambda, target, bound == null ? SUnknown.instance : bound);
+        if (bound != null && trial.failed) {
+            return Stream.empty();
+        }
+        return trial.returns.stream().flatMap(result -> trial.targetDependent ?
+                lambdaReturns(result) : Stream.of(new CallbackReturn(result.type)));
+    }
+
+    private Stream<CallbackReturn> lambdaReturns(BoundExpressionNode expression) {
+        // Two factories can have the same erased result but independent
+        // variables, e.g. List.of() and Collections.emptyList().
+        expression = unwrapParentheses(expression);
+        if (expression instanceof BoundConditionalExpressionNode conditional) {
+            return Stream.concat(lambdaReturns(conditional.whenTrue), lambdaReturns(conditional.whenFalse));
+        }
+        if (expression instanceof BoundImplicitCastExpressionNode cast &&
+                (cast.operand.type == SNull.instance || cast.operand.type == SNever.instance)) {
+            return Stream.empty();
+        }
+        return Stream.of(new CallbackReturn(expression.type, inferenceResult(expression, true)));
     }
 
     private LambdaTrial tryLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target, SType result) {
@@ -1955,9 +1973,11 @@ public class Binder {
     }
 
     private BoundExpressionNode convertReturn(BoundExpressionNode expression, SType expected) {
-        if (inferredReturns != null && expected == SUnknown.instance) {
+        if (inferredReturns != null && trialLambdaFrame == context.getFrame().getFunction()) {
             inferredReturns.add(expression);
-            return expression;
+            if (expected == SUnknown.instance) {
+                return expression;
+            }
         }
         return convert(expression, expected);
     }
@@ -1996,6 +2016,11 @@ public class Binder {
         }
 
         pushFunctionScope(actualReturnType, false);
+        // A bound retry needs the expression's own type before conversion.
+        // Returns from a nested lambda belong to a different function.
+        if (inferredReturns != null && trialLambdaFrame == null) {
+            trialLambdaFrame = context.getFrame();
+        }
 
         for (int i = 0; i < parametersCount; i++) {
             context.addLocalParameter2(null, rawParameterTypes[i], null);
@@ -2220,11 +2245,11 @@ public class Binder {
             NativeConstructorReference constructor, InvocationArguments arguments, boolean diamond, @Nullable SType expected,
             Map<ConstructorReference, Original<ConstructorReference>> originals
     ) {
-        BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
-                (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, false);
+        JavaInvocable.CallbackResolver returns =
+                (index, target, bound) -> inferCallbackReturns(arguments.expressions.get(index), target, bound);
         var refined = constructor.infer(diamond, arguments.types, arguments.deferred, expected, returns, arguments.resolver);
         if (!arguments.deferred.isEmpty()) {
-            var original = constructor.infer(diamond, arguments.types, Map.of(), expected, returns);
+            var original = constructor.infer(diamond, arguments.types, Map.of(), expected, returns, null);
             if (original.violation() == null) {
                 if (refined.violation() != null) {
                     return original;
@@ -2242,7 +2267,8 @@ public class Binder {
             var inputs = new ArrayList<>(arguments.types);
             arguments.deferred.keySet().forEach(index -> inputs.set(index, SUnknown.instance));
             var bounded = constructor.infer(diamond, inputs, Map.of(), expected,
-                    (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, true));
+                    (index, target) -> returns.resolve(index, target, null).stream()
+                            .filter(result -> result.open() == null).map(CallbackReturn::type).toList());
             if (bounded.violation() == null) {
                 return bounded;
             }

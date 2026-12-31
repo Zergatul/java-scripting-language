@@ -81,6 +81,13 @@ public class NativeConstructorReference extends ConstructorReference implements 
             boolean diamond, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, @Nullable ArgumentResolver resolver
     ) {
+        return infer(diamond, arguments, deferred, expected, CallbackResolver.fixed(callbackReturns), resolver);
+    }
+
+    public Specialization infer(
+            boolean diamond, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            CallbackResolver callbackReturns, @Nullable ArgumentResolver resolver
+    ) {
         if (diamond) {
             return inferDiamond(arguments, deferred, expected, callbackReturns, resolver);
         }
@@ -99,12 +106,12 @@ public class NativeConstructorReference extends ConstructorReference implements 
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
     ) {
-        return inferDiamond(arguments, deferred, expected, lambdaReturns, null);
+        return inferDiamond(arguments, deferred, expected, CallbackResolver.fixed(lambdaReturns), null);
     }
 
     private Specialization inferDiamond(
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
-            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, @Nullable ArgumentResolver resolver
+            CallbackResolver callbackReturns, @Nullable ArgumentResolver resolver
     ) {
         Class<?> raw = constructor.getDeclaringClass();
         var parameters = raw.getTypeParameters();

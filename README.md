@@ -836,6 +836,22 @@ also supply the input type of another callback in the same call. When another ar
 has already fixed a type, the lambda result must convert to it. For example,
 `Objects::requireNonNullElseGet(5L, () => 0)` converts the fallback value to a boxed long.
 
+If a lambda returns an empty factory call or a diamond constructor, the compiler
+can infer missing type arguments from the enclosing call's target, another return
+or a Java type parameter bound. For example, `toCollection` requires its supplier
+to produce a collection of the stream's element type. The result keeps the
+concrete collection type returned by the lambda.
+
+```ts
+import java.util.*;
+import java.util.stream.Collectors;
+
+let empty: Optional<List<string>> = Optional::of("Ada").map(x => List::of());
+let names = List::of("Ada", "Grace");
+let items = names.stream().collect(Collectors::toCollection(() => new ArrayList<>()));
+let first = items.get(0); // items is ArrayList<string>, first is string
+```
+
 A declared variable type, assignment destination, return type or array element type
 can supply missing type arguments. For example,
 `let names: Collection<string> = Collections::emptyList();` infers `string`

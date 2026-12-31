@@ -111,6 +111,13 @@ public class NativeMethodReference extends MethodReference implements JavaInvoca
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, @Nullable ArgumentResolver resolver
     ) {
+        return infer(arguments, deferred, expected, CallbackResolver.fixed(callbackReturns), resolver);
+    }
+
+    public Specialization infer(
+            List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            CallbackResolver callbackReturns, @Nullable ArgumentResolver resolver
+    ) {
         var result = JavaMethodInference.infer(method, types, arguments, deferred, expected, callbackReturns, resolver);
         return specialize(result.bindings(), result);
     }
