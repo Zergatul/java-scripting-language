@@ -25,20 +25,20 @@ final class JavaMethodInference {
         this.variables = Set.of(variables);
     }
 
-    record Result(Map<TypeVariable<?>, TypeSignature> bindings, @Nullable TypeSignature openResult) {}
+    record Result(Map<TypeVariable<?>, TypeSignature> bindings, @Nullable TypeSignature openResult, @Nullable TypeSignature deferredResult) {}
 
     static Result infer(
             Method method, JavaTypeContext owner, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
-            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns
+            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, JavaInvocable.@Nullable ArgumentResolver resolver
     ) {
         return infer(method, method.getTypeParameters(), owner, owner.signature(method.getGenericReturnType()),
-                arguments, deferred, expected, callbackReturns);
+                arguments, deferred, expected, callbackReturns, resolver);
     }
 
     static Result infer(
             Executable executable, TypeVariable<?>[] variables, JavaTypeContext owner, TypeSignature outputType,
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
-            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns
+            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, JavaInvocable.@Nullable ArgumentResolver resolver
     ) {
         JavaMethodInference inference = new JavaMethodInference(variables);
         Type[] parameters = executable instanceof Method ? executable.getGenericParameterTypes() :
@@ -64,10 +64,13 @@ final class JavaMethodInference {
         }
         // A supplier can determine the input of another callback, even when
         // the consumer occurs first. Never guess parameter types from a body.
-        var bindings = inference.solve(owner);
+        Map<TypeVariable<?>, TypeSignature> bindings = new HashMap<>();
+        Set<Integer> nested = resolver == null ? Set.of() : new HashSet<>();
+        TypeSignature deferredResult = null;
         TypeSignature openResult = null;
         boolean useFallback = !deferred.isEmpty();
         while (true) {
+            inference.solve(owner).forEach(bindings::putIfAbsent);
             int before = pending.size();
             for (Iterator<CallbackTarget> it = pending.iterator(); it.hasNext();) {
                 CallbackTarget target = it.next();
@@ -99,12 +102,23 @@ final class JavaMethodInference {
                 if (!result.isClosed() && expected != null && !expected.isSyntheticType() && expected != SVoidType.instance) {
                     inference.collectResult(result, TypeSignature.asArgument(signature(expected.getInputType())), Relation.UPPER, false);
                     expected = null;
+                } else if (resolver != null && inference.resolveNested(resolver, owner, parameters, bindings, nested)) {
+                    // This probe can close the result for standalone use.
+                    // Retain its earlier shape so a wrapper can still target
+                    // collect(toList()) as List<Object> instead of List<String>.
+                    if (deferredResult == null && !result.isClosed()) {
+                        deferredResult = result;
+                    }
+                    continue;
                 } else if (useFallback) {
                     // An open nested call is weak evidence. Prefer concrete
                     // sibling arguments and the outer target over its erasure.
                     // With neither, preserve the original standalone behavior.
                     openResult = result.isClosed() ? null : result;
                     for (int i : deferred.keySet()) {
+                        if (nested.contains(i)) {
+                            continue;
+                        }
                         SType actual = arguments.get(i);
                         if (!actual.isSyntheticType() && actual != SVoidType.instance) {
                             inference.collect(owner.signature(parameters[i]).substitute(bindings), actual, Relation.LOWER);
@@ -112,11 +126,52 @@ final class JavaMethodInference {
                     }
                     useFallback = false;
                 } else {
-                    return new Result(bindings, result.isClosed() ? openResult : result);
+                    // Keep all slots that depended on erasure open, even
+                    // when some other variable still has no binding at all.
+                    if (openResult == null && !result.isClosed()) {
+                        openResult = result;
+                    }
+                    return new Result(bindings, openResult, deferredResult != null ? deferredResult : openResult);
                 }
             }
-            inference.solve(owner).forEach(bindings::putIfAbsent);
         }
+    }
+
+    // Stream<String>.collect accepts Collector<? super String, A, R>.
+    // Supply the known input to groupingBy without fixing A or R to Object.
+    // The concrete collector then supplies both missing arguments.
+    private boolean resolveNested(
+            JavaInvocable.ArgumentResolver resolver, JavaTypeContext owner, Type[] parameters,
+            Map<TypeVariable<?>, TypeSignature> bindings, Set<Integer> nested
+    ) {
+        int before = nested.size();
+        for (int i = 0; i < parameters.length; i++) {
+            if (nested.contains(i) || !(owner.signature(parameters[i]).substitute(bindings) instanceof Parameterized type)) {
+                continue;
+            }
+            SType target = partialTarget(type);
+            if (target == null) {
+                continue;
+            }
+            SType actual = resolver.resolve(i, target);
+            if (actual != null) {
+                nested.add(i);
+                collect(type, actual, Relation.LOWER);
+            }
+        }
+        return nested.size() != before;
+    }
+
+    private static @Nullable SType partialTarget(Parameterized type) {
+        if (type.isClosed() || type.owner() != null && !type.owner().isClosed()) {
+            return null;
+        }
+        var unknown = new Wildcard(TypeSignature.of(SJavaObject.instance), null);
+        var args = type.arguments().stream().map(arg -> arg.isClosed() ? arg : unknown).toList();
+        if (args.stream().allMatch(unknown::equals)) {
+            return null;
+        }
+        return new Parameterized(type.rawType(), type.owner(), args).toType();
     }
 
     private record CallbackTarget(int index, List<TypeSignature> inputs, TypeSignature output) {

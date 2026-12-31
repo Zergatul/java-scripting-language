@@ -26,7 +26,7 @@ public class NativeMethodReference extends MethodReference implements JavaInvoca
     private final @Nullable SType owner;
     private final JavaTypeContext types;
     private final @Nullable NativeMethodReference inferredFrom;
-    private final @Nullable TypeSignature openResult;
+    private final JavaMethodInference.@Nullable Result inference;
 
     public NativeMethodReference(Method method) {
         this(method, null);
@@ -41,23 +41,30 @@ public class NativeMethodReference extends MethodReference implements JavaInvoca
         this.types = types;
         this.method = method;
         this.inferredFrom = null;
-        this.openResult = null;
+        this.inference = null;
     }
 
-    private NativeMethodReference(NativeMethodReference original, JavaTypeContext types, boolean inferred, @Nullable TypeSignature openResult) {
+    private NativeMethodReference(NativeMethodReference original, JavaTypeContext types, JavaMethodInference.@Nullable Result inference) {
         this.method = original.method;
         this.owner = original.owner;
         this.types = types;
-        this.inferredFrom = inferred ? original : null;
-        this.openResult = openResult;
+        this.inferredFrom = inference == null ? null : original;
+        this.inference = inference;
     }
 
     public @Nullable TypeSignature getOpenResult() {
-        if (inferredFrom != null || method.getTypeParameters().length == 0) {
-            return openResult;
+        if (inference != null) {
+            return inference.openResult();
+        }
+        if (method.getTypeParameters().length == 0) {
+            return null;
         }
         TypeSignature result = types.signature(method.getGenericReturnType());
         return result.isClosed() ? null : result;
+    }
+
+    public @Nullable TypeSignature getDeferredResult() {
+        return inference == null ? getOpenResult() : inference.deferredResult();
     }
 
     public NativeMethodReference beforeInference() {
@@ -75,7 +82,7 @@ public class NativeMethodReference extends MethodReference implements JavaInvoca
         for (int i = 0; i < parameters.length; i++) {
             bindings.put(parameters[i], TypeSignature.asArgument(TypeSignature.of(arguments.get(i))));
         }
-        return specialize(bindings, false, null);
+        return specialize(bindings, null);
     }
 
     public Specialization infer(List<SType> arguments) {
@@ -97,17 +104,24 @@ public class NativeMethodReference extends MethodReference implements JavaInvoca
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
     ) {
-        var result = JavaMethodInference.infer(method, types, arguments, deferred, expected, lambdaReturns);
-        return specialize(result.bindings(), true, result.openResult());
+        return infer(arguments, deferred, expected, lambdaReturns, null);
     }
 
-    private Specialization specialize(Map<TypeVariable<?>, TypeSignature> bindings, boolean inferred, @Nullable TypeSignature openResult) {
+    public Specialization infer(
+            List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, @Nullable ArgumentResolver resolver
+    ) {
+        var result = JavaMethodInference.infer(method, types, arguments, deferred, expected, callbackReturns, resolver);
+        return specialize(result.bindings(), result);
+    }
+
+    private Specialization specialize(Map<TypeVariable<?>, TypeSignature> bindings, JavaMethodInference.@Nullable Result inference) {
         if (bindings.isEmpty()) {
             return new Specialization(this, null);
         }
         var parameters = method.getTypeParameters();
         var context = types.withArguments(parameters, bindings);
-        var candidate = new NativeMethodReference(this, context, inferred, openResult);
+        var candidate = new NativeMethodReference(this, context, inference);
         return new Specialization(candidate, context.checkTypeArguments(parameters));
     }
 

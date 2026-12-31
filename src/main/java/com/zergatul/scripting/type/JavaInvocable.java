@@ -7,7 +7,16 @@ public interface JavaInvocable extends Invocable {
 
     record BoundViolation(int index, String parameter, SType argument, SType bound) {}
 
+    @FunctionalInterface
+    interface ArgumentResolver {
+        @Nullable SType resolve(int index, SType target);
+    }
+
     JavaInvocable beforeInference();
 
     @Nullable TypeSignature getOpenResult();
+
+    // A nested argument can complete the result, yet a different target
+    // from an enclosing invocation can still change that specialization.
+    @Nullable TypeSignature getDeferredResult();
 }

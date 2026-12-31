@@ -859,6 +859,25 @@ let names = new ArrayList<string>(List::of());
 let groups: List<List<string>> = List::of(Collections::emptyList());
 ```
 
+When only part of a parameter type is known, the compiler can use it to type
+a nested callback. For example, a stream of strings supplies the input type
+for `groupingBy`. The callback then determines the key type of the resulting map.
+
+```ts
+import java.util.*;
+import java.util.stream.Collectors;
+
+let names = List::of("Ada", "Grace");
+let byLength = names.stream().collect(Collectors::groupingBy(name => name.length));
+// byLength has type Map<int, List<string>>
+let first = byLength.get(3).get(0); // "Ada"
+```
+
+This can give existing variables a narrower type. For example,
+`let items = names.stream().collect(Collectors::toList());` now infers
+`List<string>`, so `items.add(1)` fails to compile. To store mixed values,
+declare `items` as `List<Java::java.lang.Object>` at initialization.
+
 An overload that accepts the original argument takes priority over one that needs
 a target for the nested call. If several targets fit equally well, specify the
 inner type arguments explicitly. A raw variable keeps its erased type, and a

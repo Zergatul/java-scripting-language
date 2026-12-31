@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.Function;
+import java.util.stream.Collector;
 
 import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -108,6 +109,155 @@ public class JavaNestedInferenceTests {
                 ints.add(strings.get(0).length);
                 """).run();
         assertEquals(List.of(2, 2, 3, 1), Root.ints.list);
+    }
+
+    @Test
+    public void nestedCollectorsTest() {
+        compile(Root.class, """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                let names = List::of("a", "bb", "cc");
+                let groups = names.stream().collect(Collectors::groupingBy(api.length));
+                ints.add(groups.get(2).get(1).length);
+                let lengths = names.stream().collect(Collectors::toMap(api.identity, api.length));
+                ints.add(lengths.get("a"));
+                let copy = names.stream().collect(Collectors::toList());
+                ints.add(copy.get(2).length);
+                let all: Collection<string> = names.stream().collect(Collectors::toList());
+                ints.add(all.size());
+                let byLength = names.stream().collect(Collectors::groupingBy(x => x.length));
+                ints.add(byLength.get(1).get(0).length);
+                let typed: Map<int, List<string>> = names.stream().collect(Collectors::groupingBy(api.length));
+                ints.add(typed.get(2).size());
+                """).run();
+        assertEquals(List.of(2, 1, 2, 3, 1, 2), Root.ints.list);
+    }
+
+    @Test
+    public void downstreamCollectorsTest() {
+        compile(Root.class, """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                let names = List::of("a", "bb", "cc");
+                let lengths = names.stream().collect(Collectors::mapping(api.length, Collectors::toList()));
+                ints.add(lengths.get(1));
+                let all: Collection<int> = names.stream().collect(Collectors::mapping(api.length, Collectors::toList()));
+                ints.add(all.iterator().next());
+                let incremented = names.stream().collect(Collectors::mapping(x => x.length + 1, Collectors::toList()));
+                ints.add(incremented.get(1));
+                let groups = names.stream().collect(Collectors::groupingBy(
+                        api.length, Collectors::mapping(api.identity, Collectors::toList())));
+                ints.add(groups.get(2).get(1).length);
+                let counts = names.stream().collect(Collectors::groupingBy(api.length, Collectors::counting()));
+                if (counts.get(2) == 2L) { ints.add(counts.size()); }
+                """).run();
+        assertEquals(List.of(2, 1, 3, 2, 2), Root.ints.list);
+    }
+
+    @Test
+    public void outerCollectorTargetsTest() {
+        compile(Root.class, """
+                import java.lang.Object;
+                import java.util.*;
+                import java.util.stream.Collectors;
+                function size(values: List<Object>): int = values.size();
+                let names = List::of("abc");
+                let copy: List<Object> = List::copyOf(names.stream().collect(Collectors::toList()));
+                let items: List<Object> = api.identity(names.stream().collect(Collectors::toList()));
+                items.add(1);
+                ints.add(copy.size());
+                ints.add(items.size());
+                ints.add(size(api.identity(names.stream().collect(Collectors::toList()))));
+                let inferred = api.identity(names.stream().collect(Collectors::toList()));
+                ints.add(inferred.get(0).length);
+                let groups: Map<string, List<Object>> = api.identity(
+                        names.stream().collect(Collectors::groupingBy(x => "k")));
+                groups.get("k").add(2);
+                ints.add(groups.get("k").size());
+                let lists: Map<string, List<string>> = api.identity(
+                        names.stream().collect(Collectors::toMap(x => "k", x => new ArrayList<>())));
+                lists.get("k").add("ok");
+                ints.add(lists.get("k").get(0).length);
+                let empty: List<string> = api.identity(api.apply("abc", api.makeFunction(x => List::of())));
+                ints.add(empty.size());
+                """).run();
+        assertEquals(List.of(1, 2, 1, 3, 2, 2, 0), Root.ints.list);
+    }
+
+    @Test
+    public void collectorCaptureAcrossRetriesTest() {
+        compile(Root.class, """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                let names = List::of("abc", "d", "e");
+                let count = names.stream().collect(Collectors::collectingAndThen(
+                        Collectors::groupingBy(api.length), groups => groups.size()));
+                ints.add(count);
+                let first = names.stream().collect(Collectors::collectingAndThen(
+                        Collectors::toList(), items => items.get(0).length));
+                ints.add(first);
+                let groups = names.stream().collect(Collectors::groupingBy(api.length,
+                        Collectors::collectingAndThen(Collectors::toList(), items => items.size())));
+                ints.add(groups.get(1));
+                """).run();
+        assertEquals(List.of(2, 3, 2), Root.ints.list);
+        // Two distinct calls must still have independent hidden accumulators.
+        error(BinderErrors.MethodInvalidArguments.code(), """
+                import java.util.stream.Collectors;
+                api.sameAccumulator(Collectors::toList(), Collectors::toList(), "a");
+                """);
+    }
+
+    @Test
+    public void deepCollectorTargetsTest() {
+        int depth = 6;
+        String mapping = "Collectors::mapping(x => 1, ".repeat(depth) + "Collectors::toSet()" + ")".repeat(depth);
+        compile(Root.class, """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                let names = List::of("abc");
+                let values = names.stream().collect(%s);
+                ints.add(values.iterator().next());
+                let groups = names.stream().collect(Collectors::groupingBy(x => x.length,
+                        Collectors::groupingBy(y => y.length, Collectors::groupingBy(z => z.length))));
+                ints.add(groups.get(3).get(3).get(3).get(0).length);
+                """.formatted(mapping)).run();
+        assertEquals(List.of(1, 3), Root.ints.list);
+    }
+
+    @Test
+    public void nestedCallbackTargetsTest() {
+        compile(Root.class, """
+                type Run = Java::%s;
+                type Fn = Java::%s;
+                let a = api.apply("abc", api.makeFunction(api.length));
+                let b = new Run<>("abcd", (api.makeFunction(x => x.length)));
+                let c = api.apply("ab", new Fn<>(api.length));
+                ints.add(a + 1);
+                ints.add(b.value + 1);
+                ints.add(c + 1);
+                """.formatted(Run.class.getName(), Fn.class.getName())).run();
+        assertEquals(List.of(4, 5, 3), Root.ints.list);
+    }
+
+    @Test
+    public void incompatibleNestedCallbacksTest() {
+        error(BinderErrors.MethodInvalidArguments.code(), """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                let names = List::of("a").stream().collect(Collectors::toList());
+                names.add(1);
+                """);
+        error(BinderErrors.MethodInvalidArguments.code(), """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                List::of(1).stream().collect(Collectors::groupingBy(api.length));
+                """);
+        error(BinderErrors.MethodInvalidArguments.code(), """
+                import java.util.*;
+                import java.util.stream.Collectors;
+                let wrong: Map<int, List<int>> = List::of("a").stream().collect(Collectors::groupingBy(api.length));
+                """);
     }
 
     @Test
@@ -214,8 +364,22 @@ public class JavaNestedInferenceTests {
         public static Api api;
     }
 
+    public static class Run<T, R> {
+        public final R value;
+        public Run(T item, Function<T, R> f) { value = f.apply(item); }
+    }
+
+    public static class Fn<T, R> implements Function<T, R> {
+        private final Function<T, R> f;
+        public Fn(Function<T, R> f) { this.f = f; }
+        public R apply(T item) { return f.apply(item); }
+    }
+
     public static class Api {
         public int calls;
+        public int length(String value) { return value.length(); }
+        public <T, R> R apply(T item, Function<T, R> f) { return f.apply(item); }
+        public <T, A> void sameAccumulator(Collector<? super T, A, List<T>> a, Collector<? super T, A, List<T>> b, T item) {}
         public int acceptNames(List<String> names) { return names.size(); }
         public int collection(Collection<String> names) { return names.size(); }
         public <T> T identity(T value) { return value; }

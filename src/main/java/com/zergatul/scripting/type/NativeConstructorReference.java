@@ -21,7 +21,7 @@ public class NativeConstructorReference extends ConstructorReference implements 
     private final @Nullable SClassType owner;
     private final JavaTypeContext types;
     private final @Nullable NativeConstructorReference inferredFrom;
-    private final @Nullable TypeSignature openResult;
+    private final JavaMethodInference.@Nullable Result inference;
 
     public NativeConstructorReference(Constructor<?> constructor) {
         this(constructor, null);
@@ -32,17 +32,17 @@ public class NativeConstructorReference extends ConstructorReference implements 
         this.owner = owner;
         this.types = owner == null ? JavaTypeContext.EMPTY : owner.context();
         this.inferredFrom = null;
-        this.openResult = null;
+        this.inference = null;
     }
 
     private NativeConstructorReference(
-            NativeConstructorReference original, @Nullable SClassType owner, JavaTypeContext types, @Nullable TypeSignature openResult
+            NativeConstructorReference original, @Nullable SClassType owner, JavaTypeContext types, JavaMethodInference.Result inference
     ) {
         this.constructor = original.constructor;
         this.owner = owner;
         this.types = types;
         this.inferredFrom = original;
-        this.openResult = openResult;
+        this.inference = inference;
     }
 
     public NativeConstructorReference beforeInference() {
@@ -61,7 +61,11 @@ public class NativeConstructorReference extends ConstructorReference implements 
     }
 
     public @Nullable TypeSignature getOpenResult() {
-        return openResult;
+        return inference == null ? null : inference.openResult();
+    }
+
+    public @Nullable TypeSignature getDeferredResult() {
+        return inference == null ? null : inference.deferredResult();
     }
 
     public record Specialization(NativeConstructorReference constructor, @Nullable BoundViolation violation) {}
@@ -70,23 +74,37 @@ public class NativeConstructorReference extends ConstructorReference implements 
             boolean diamond, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
     ) {
+        return infer(diamond, arguments, deferred, expected, lambdaReturns, null);
+    }
+
+    public Specialization infer(
+            boolean diamond, List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, @Nullable ArgumentResolver resolver
+    ) {
         if (diamond) {
-            return inferDiamond(arguments, deferred, expected, lambdaReturns);
+            return inferDiamond(arguments, deferred, expected, callbackReturns, resolver);
         }
 
         // The owner is already fixed. Only the constructor's own variables
         // participate, but their bounds can refer to the owner's arguments.
         var variables = constructor.getTypeParameters();
         var result = JavaMethodInference.infer(constructor, variables, types, TypeSignature.of(getOwner()),
-                arguments, deferred, null, lambdaReturns);
+                arguments, deferred, null, callbackReturns, resolver);
         var context = types.withArguments(variables, result.bindings());
-        return new Specialization(new NativeConstructorReference(this, owner, context, null),
+        return new Specialization(new NativeConstructorReference(this, owner, context, result),
                 context.checkTypeArguments(variables));
     }
 
     public Specialization inferDiamond(
             List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
             BiFunction<Integer, SFunctionalInterface, List<SType>> lambdaReturns
+    ) {
+        return inferDiamond(arguments, deferred, expected, lambdaReturns, null);
+    }
+
+    private Specialization inferDiamond(
+            List<SType> arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected,
+            BiFunction<Integer, SFunctionalInterface, List<SType>> callbackReturns, @Nullable ArgumentResolver resolver
     ) {
         Class<?> raw = constructor.getDeclaringClass();
         var parameters = raw.getTypeParameters();
@@ -97,10 +115,10 @@ public class NativeConstructorReference extends ConstructorReference implements 
         var output = new TypeSignature.Parameterized(raw, null,
                 Arrays.stream(parameters).<TypeSignature>map(TypeSignature.Variable::new).toList());
         var result = JavaMethodInference.infer(constructor, variables, JavaTypeContext.EMPTY, output,
-                arguments, deferred, expected, lambdaReturns);
+                arguments, deferred, expected, callbackReturns, resolver);
         var context = JavaTypeContext.EMPTY.withArguments(variables, result.bindings());
         var type = (SClassType) context.substitute(output).toType();
-        return new Specialization(new NativeConstructorReference(this, type, context, result.openResult()),
+        return new Specialization(new NativeConstructorReference(this, type, context, result),
                 context.checkTypeArguments(variables));
     }
 

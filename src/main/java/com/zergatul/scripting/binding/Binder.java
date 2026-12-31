@@ -1659,9 +1659,9 @@ public class Binder {
                             if (expected == SUnknown.instance && !(java.getUnderlying().getGenericReturnType() instanceof Class<?>)) {
                                 targetDependentReturn = true;
                             }
-                            var candidate = inferJavaMethod(java, arguments, arguments.deferred, expected);
+                            var candidate = inferJavaMethod(java, arguments, arguments.deferred, expected, arguments.resolver);
                             if (!arguments.deferred.isEmpty()) {
-                                var original = inferJavaMethod(java, arguments, Map.of(), expected);
+                                var original = inferJavaMethod(java, arguments, Map.of(), expected, null);
                                 if (original.violation() == null) {
                                     if (candidate.violation() != null) {
                                         return original;
@@ -1695,12 +1695,24 @@ public class Binder {
     }
 
     private NativeMethodReference.Specialization inferJavaMethod(
-            NativeMethodReference method, InvocationArguments arguments, Map<Integer, TypeSignature> deferred, @Nullable SType expected
+            NativeMethodReference method, InvocationArguments arguments, Map<Integer, TypeSignature> deferred,
+            @Nullable SType expected, JavaInvocable.@Nullable ArgumentResolver resolver
     ) {
-        var candidate = method.infer(arguments.types, deferred, expected,
-                (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, false));
-        if (expected == null || expected.isSyntheticType() || expected == SVoidType.instance ||
-                arguments.types.stream().noneMatch(SMethodGroup.class::isInstance)) {
+        BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
+                (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, false);
+        boolean hasTarget = expected != null && !expected.isSyntheticType() && expected != SVoidType.instance;
+        if (hasTarget && resolver != null) {
+            // A List<String> result fits Collection<String>, but a collector
+            // producing that list is invariant in its result type. Let the
+            // inner call complete the signature before applying a wider target.
+            var standalone = method.infer(arguments.types, deferred, null, returns, resolver);
+            if (standalone.violation() == null && standalone.method().getOpenResult() == null &&
+                    standalone.method().getReturn().isInstanceOf(expected)) {
+                return standalone;
+            }
+        }
+        var candidate = method.infer(arguments.types, deferred, expected, returns, resolver);
+        if (!hasTarget || arguments.types.stream().noneMatch(SMethodGroup.class::isInstance)) {
             return candidate;
         }
         // A reference returning String can also supply Object. If inferring
@@ -1712,7 +1724,7 @@ public class Binder {
         }
         var fallback = method.infer(arguments.types, deferred, expected,
                 (index, target) -> arguments.types.get(index) instanceof SMethodGroup ? List.of() :
-                        inferCallbackReturns(arguments.expressions.get(index), target, false));
+                        inferCallbackReturns(arguments.expressions.get(index), target, false), resolver);
         return fallback.violation() == null && fallback.method().getReturn().isInstanceOf(expected) ? fallback : candidate;
     }
 
@@ -1783,6 +1795,24 @@ public class Binder {
 
         private final Set<String> names = new HashSet<>();
         private final Map<Key, T> results = new HashMap<>();
+        private final Map<Class<?>, SClassType> captures = new HashMap<>();
+
+        // A wildcard belongs to the argument expression. Retrying its
+        // enclosing call must preserve that identity too, even when the
+        // capture passes through another method's type variable.
+        SType capture(SType source) {
+            if (source instanceof SClassType type && type.getSignature() != null &&
+                    type.getSignature().arguments().stream().anyMatch(TypeSignature.Wildcard.class::isInstance)) {
+                var previous = captures.get(type.getJavaClass());
+                if (previous != null) {
+                    return type.captureForRetry(previous);
+                }
+                var captured = type.capture();
+                captures.put(type.getJavaClass(), captured);
+                return captured;
+            }
+            return source.capture();
+        }
 
         Trials(ExpressionNode expression) {
             if (expression instanceof LambdaExpressionNode lambda) {
@@ -1837,7 +1867,7 @@ public class Binder {
         }
         var trial = tryLambda(lambda, target, SUnknown.instance);
         return trial.returns.stream()
-                .filter(result -> !deferOpenResults || !trial.targetDependent || openResult(result) == null)
+                .filter(result -> !deferOpenResults || !trial.targetDependent || inferenceResult(result, true) == null)
                 .map(result -> result.type)
                 .toList();
     }
@@ -2122,7 +2152,7 @@ public class Binder {
     ) {
         BiFunction<Integer, SFunctionalInterface, List<SType>> returns =
                 (index, target) -> inferCallbackReturns(arguments.expressions.get(index), target, false);
-        var refined = constructor.infer(diamond, arguments.types, arguments.deferred, expected, returns);
+        var refined = constructor.infer(diamond, arguments.types, arguments.deferred, expected, returns, arguments.resolver);
         if (!arguments.deferred.isEmpty()) {
             var original = constructor.infer(diamond, arguments.types, Map.of(), expected, returns);
             if (original.violation() == null) {
@@ -2160,10 +2190,11 @@ public class Binder {
         return bindInvocableArguments(argumentsListNode, candidates, unknown, bindArguments(argumentsListNode), Map.of());
     }
 
-    private record ArgumentTrial(BoundExpressionNode expression, boolean failed, boolean targetDependent) {}
+    private record ArgumentTrial(BoundExpressionNode expression, SType source, boolean failed, boolean targetDependent) {}
 
     private record InvocationArguments(
-            List<BoundExpressionNode> expressions, List<SType> types, ArgumentTrial[] trials, Map<Integer, TypeSignature> deferred
+            List<BoundExpressionNode> expressions, List<SType> types, ArgumentTrial[] trials,
+            Map<Integer, TypeSignature> deferred, JavaInvocable.@Nullable ArgumentResolver resolver
     ) {}
 
     private enum ArgumentMatch { MATCH, TARGETED, DISCARD, FAILED }
@@ -2218,25 +2249,27 @@ public class Binder {
         if (expected != SUnknown.instance && !trials.results.containsKey(key) &&
                 ++trials.argumentTargets > Trials.MAX_ARGUMENT_TARGETS) {
             trials.exhausted = true;
-            return new ArgumentTrial(new BoundInvalidExpressionNode(List.of(), node.getRange()), true, false);
+            return new ArgumentTrial(new BoundInvalidExpressionNode(List.of(), node.getRange()), SUnknown.instance, true, false);
         }
         return trials.results.computeIfAbsent(key, ignored -> {
             Binder trial = new Binder(this);
             BoundExpressionNode expression = trial.bindExpression(node, expected);
-            return new ArgumentTrial(expression, trial.failedNestedCall || !trial.diagnostics.isEmpty(), trial.targetDependentReturn);
+            return new ArgumentTrial(expression, trials.capture(expression.type),
+                    trial.failedNestedCall || !trial.diagnostics.isEmpty(), trial.targetDependentReturn);
         });
     }
 
-    private static @Nullable TypeSignature openResult(BoundExpressionNode expression) {
+    private static @Nullable TypeSignature inferenceResult(BoundExpressionNode expression, boolean includeDeferred) {
         return switch (expression) {
             case BoundMethodInvocationExpressionNode call when call.typeArguments == null &&
-                    call.method.method instanceof NativeMethodReference method -> method.getOpenResult();
+                    call.method.method instanceof NativeMethodReference method ->
+                    includeDeferred ? method.getDeferredResult() : method.getOpenResult();
             case BoundObjectCreationExpressionNode creation when creation.constructor instanceof NativeConstructorReference constructor ->
-                    constructor.getOpenResult();
-            case BoundParenthesizedExpressionNode group -> openResult(group.inner);
+                    includeDeferred ? constructor.getDeferredResult() : constructor.getOpenResult();
+            case BoundParenthesizedExpressionNode group -> inferenceResult(group.inner, includeDeferred);
             case BoundConditionalExpressionNode conditional -> {
-                TypeSignature first = openResult(conditional.whenTrue);
-                yield first != null && first.equals(openResult(conditional.whenFalse)) ? first : null;
+                TypeSignature first = inferenceResult(conditional.whenTrue, includeDeferred);
+                yield first != null && first.equals(inferenceResult(conditional.whenFalse, includeDeferred)) ? first : null;
             }
             default -> null;
         };
@@ -2244,25 +2277,40 @@ public class Binder {
 
     private InvocationArguments bindArguments(ArgumentsListNode node) {
         List<BoundExpressionNode> arguments = new ArrayList<>(node.arguments.size());
+        List<SType> types = new ArrayList<>(node.arguments.size());
         ArgumentTrial[] trials = new ArgumentTrial[node.arguments.size()];
         Map<Integer, TypeSignature> deferred = new LinkedHashMap<>();
+        boolean retryFailed = false;
         for (ExpressionNode argument : node.arguments.getNodes()) {
             if (canUseTarget(argument)) {
                 int index = arguments.size();
                 ArgumentTrial trial = tryArgument(argument, SUnknown.instance);
                 trials[index] = trial;
+                retryFailed |= trial.targetDependent && trial.failed;
                 arguments.add(trial.expression);
-                TypeSignature open = trial.targetDependent ? openResult(trial.expression) : null;
+                types.add(trial.source);
+                TypeSignature open = trial.targetDependent ? inferenceResult(trial.expression, true) : null;
                 if (open != null) {
                     deferred.put(index, open);
                 }
             } else {
-                arguments.add(bindExpression(argument));
+                var bound = bindExpression(argument);
+                arguments.add(bound);
+                types.add(bound.type.capture());
             }
         }
-        // Give each argument its own wildcard captures, even for two variables
-        // with the same declared type. Inference and conversion must share them.
-        return new InvocationArguments(arguments, arguments.stream().map(a -> a.type.capture()).toList(), trials, deferred);
+        JavaInvocable.ArgumentResolver resolver = deferred.isEmpty() && !retryFailed ? null : (index, target) -> {
+            ArgumentTrial trial = trials[index];
+            if (trial == null || !trial.targetDependent || !trial.failed && !deferred.containsKey(index)) {
+                return null;
+            }
+            var retry = tryArgument(node.arguments.getNodeAt(index), target);
+            if (retry.failed || inferenceResult(retry.expression, false) != null) {
+                return null;
+            }
+            return retry.source.isInstanceOf(target) ? retry.source : null;
+        };
+        return new InvocationArguments(arguments, types, trials, deferred, resolver);
     }
 
     private record Original<T>(T invocable, boolean preserveResult) {}
@@ -2279,7 +2327,9 @@ public class Binder {
             return refined;
         }
         var fallback = matchArguments(node, bound, original.invocable, unknown, overloaded);
-        if (fallback == null) {
+        // If both probes failed, retain the open result for an enclosing
+        // call to retry. The fallback may already have erased its variables.
+        if (fallback == null || refined != null && fallback.match == ArgumentMatch.FAILED) {
             return refined;
         }
         if (refined == null || refined.match == ArgumentMatch.FAILED) {
@@ -2319,9 +2369,7 @@ public class Binder {
             if (trial != null && trial.targetDependent && (conversion == null || trial.failed)) {
                 var retry = tryArgument(argumentsListNode.arguments.getNodeAt(i), expected);
                 if (!retry.failed || trial.failed) {
-                    SType source = retry.expression.type instanceof SClassType type ?
-                            type.captureForRetry(bound.types.get(i)) : retry.expression.type.capture();
-                    conversion = getConversionInfo(retry.expression, source, expected);
+                    conversion = getConversionInfo(retry.expression, retry.source, expected);
                     targets.set(i);
                     failed |= retry.failed;
                 }
