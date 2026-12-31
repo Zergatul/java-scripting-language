@@ -232,50 +232,30 @@ public abstract class SType {
         if (clazz == boolean.class) {
             return SBoolean.instance;
         }
-        if (clazz == Boolean.class) {
-            return SBoolean.instance.getBoxed();
-        }
         if (clazz == byte.class) {
             return SInt8.instance;
-        }
-        if (clazz == Byte.class) {
-            return SInt8.instance.getBoxed();
         }
         if (clazz == short.class) {
             return SInt16.instance;
         }
-        if (clazz == Short.class) {
-            return SInt16.instance.getBoxed();
-        }
         if (clazz == int.class) {
             return SInt.instance;
-        }
-        if (clazz == Integer.class) {
-            return SInt.instance.getBoxed();
         }
         if (clazz == long.class) {
             return SInt64.instance;
         }
-        if (clazz == Long.class) {
-            return SInt64.instance.getBoxed();
-        }
         if (clazz == float.class) {
             return SFloat32.instance;
-        }
-        if (clazz == Float.class) {
-            return SFloat32.instance.getBoxed();
         }
         if (clazz == double.class) {
             return SFloat.instance;
         }
-        if (clazz == Double.class) {
-            return SFloat.instance.getBoxed();
-        }
         if (clazz == char.class) {
             return SChar.instance;
         }
-        if (clazz == Character.class) {
-            return SChar.instance.getBoxed();
+        SBoxedType boxed = SBoxedType.forClass(clazz);
+        if (boxed != null) {
+            return boxed;
         }
         if (clazz == String.class) {
             return SString.instance;

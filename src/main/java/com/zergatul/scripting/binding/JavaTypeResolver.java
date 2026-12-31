@@ -266,8 +266,6 @@ class JavaTypeResolver {
     private @Nullable SClassType load(String name) {
         return cache.computeIfAbsent(name, key -> {
             try {
-                // TODO: Preserve Java members while sharing SBoxedType's arithmetic and
-                // unboxing. For explicit Integer, x + 1 works but x + x and let n: int = x fail.
                 return Optional.of(SClassType.create(Class.forName(key, false, context.getJavaTypeClassLoader())));
             } catch (ClassNotFoundException e) {
                 return Optional.empty();

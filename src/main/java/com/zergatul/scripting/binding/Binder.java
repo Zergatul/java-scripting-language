@@ -686,8 +686,7 @@ public class Binder {
             result = resolveBinaryOperation(left.type, operator, right.type, false);
         }
 
-        if (result == null || left.type instanceof SBoxedType &&
-                result.operation.getResultType() instanceof SValueType value && value.getBoxed() != left.type) {
+        if (result == null || !canStoreCompoundResult(left.type, result.operation.getResultType())) {
             addDiagnostic(
                     BinderErrors.BinaryOperatorNotDefined,
                     operatorNode,
@@ -712,6 +711,19 @@ public class Binder {
                 operatorNode,
                 result.operation,
                 right);
+    }
+
+    private boolean canStoreCompoundResult(SType destination, SType result) {
+        if (result == SUnknown.instance) {
+            return true;
+        }
+        // In particular, string concatenation must not store a String into a numeric slot.
+        if (destination instanceof SValueType) {
+            return result instanceof SValueType;
+        }
+        SBoxedType boxed = SBoxedType.of(destination);
+        return boxed == null || (result instanceof SValueType value ?
+                value.getBoxed() == boxed : result.isInstanceOf(destination));
     }
 
     private BoundVariableDeclarationNode bindVariableDeclaration(VariableDeclarationNode variableDeclaration) {
@@ -898,6 +910,8 @@ public class Binder {
                 variableType = new BoundLetTypeNode((LetTypeNode) statement.typeNode, arrayType.getElementsType().getInferredType());
             } else {
                 variableType = bindType(statement.typeNode);
+                // TODO: foreach still requires an exact element type. Iterating
+                // Integer[] with an int variable would need an unbox on each load.
                 if (!arrayType.getElementsType().equals(variableType.type)) {
                     addDiagnostic(BinderErrors.ForEachTypesNotMatch, statement.typeNode);
                 }
@@ -2342,7 +2356,7 @@ public class Binder {
 
     private enum ArgumentMatch { MATCH, TARGETED, DISCARD, FAILED }
 
-    private ArgumentMatch checkLambdas(List<BoundExpressionNode> arguments, List<SType> parameters) {
+    private ArgumentMatch checkLambdas(List<BoundExpressionNode> arguments, List<SType> parameters, ConversionCost cost) {
         ArgumentMatch match = ArgumentMatch.MATCH;
         for (int i = 0; i < arguments.size(); i++) {
             BoundExpressionNode argument = arguments.get(i);
@@ -2355,7 +2369,7 @@ public class Binder {
             }
             for (var branch : callbackBranches(argument).toList()) {
                 if (branch instanceof BoundUnconvertedLambdaExpressionNode lambda) {
-                    ArgumentMatch result = checkLambda(lambda, target);
+                    ArgumentMatch result = checkLambda(lambda, target, cost);
                     if (result.compareTo(match) > 0) {
                         match = result;
                     }
@@ -2365,12 +2379,11 @@ public class Binder {
         return match;
     }
 
-    private ArgumentMatch checkLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target) {
+    private ArgumentMatch checkLambda(BoundUnconvertedLambdaExpressionNode lambda, SFunctionalInterface target, ConversionCost cost) {
         // Reuse the inference probe. Rebinding at every level would
         // double the work for each nested lambda that captures a local.
         var trial = tryLambda(lambda, target, target.isFunction() ? SUnknown.instance : SVoidType.instance);
-        if (trial.failed || trial.returns.stream().anyMatch(result ->
-                result.type == SVoidType.instance || getConversionInfo(result, target.getReturnType()) == null)) {
+        if (trial.failed || !matchLambdaReturns(trial, target, cost)) {
             // A call such as () => Collections::emptyList() can become
             // applicable once the SAM's return type is known.
             if (!trial.targetDependent || tryLambda(lambda, target, target.getReturnType()).failed) {
@@ -2385,6 +2398,17 @@ public class Binder {
             return ArgumentMatch.DISCARD;
         }
         return ArgumentMatch.MATCH;
+    }
+
+    private boolean matchLambdaReturns(LambdaTrial trial, SFunctionalInterface target, ConversionCost cost) {
+        for (var result : trial.returns) {
+            ConversionInfo conversion = getConversionInfo(result, target.getReturnType());
+            if (result.type == SVoidType.instance || conversion == null) {
+                return false;
+            }
+            cost.recordBoxedConversion(conversion);
+        }
+        return true;
     }
 
     // Only branches that can produce the value of the expression receive
@@ -2534,7 +2558,7 @@ public class Binder {
             if (original.preserveResult) {
                 return fallback;
             }
-            return new ArgumentsCast<>(candidate, refined.conversions, refined.targets, fallback.match, fallback.count);
+            return new ArgumentsCast<>(candidate, refined.conversions, refined.targets, fallback.match, fallback.cost);
         }
         return refined;
     }
@@ -2546,14 +2570,14 @@ public class Binder {
         int argumentsSize = arguments.size();
         if (invocable == unknown) {
             return new ArgumentsCast<>(unknown, Collections.nCopies(argumentsSize, new ConversionInfo(ConversionType.IDENTITY)),
-                    new BitSet(), ArgumentMatch.MATCH, 0);
+                    new BitSet(), ArgumentMatch.MATCH, new ConversionCost());
         }
 
         List<SType> parameterTypes = invocable.getParameterTypes();
         List<ConversionInfo> conversions = new ArrayList<>();
         BitSet targets = new BitSet();
         boolean failed = false;
-        int count = 0;
+        ConversionCost cost = new ConversionCost();
         for (int i = 0; i < parameterTypes.size(); i++) {
             SType expected = parameterTypes.get(i);
             BoundExpressionNode argument = arguments.get(i);
@@ -2574,20 +2598,21 @@ public class Binder {
             }
             conversions.add(conversion);
             if (conversion.type() == ConversionType.IMPLICIT_CAST) {
-                count++;
+                cost.casts++;
+                cost.recordBoxedConversion(conversion);
             }
         }
         // Keep an erroneous lambda as a fallback so the normal
         // binding pass can report the actual error in its body.
         ArgumentMatch match = invocable instanceof JavaInvocable &&
                 (overloaded || inferredReturns != null) ?
-                checkLambdas(arguments, parameterTypes) : ArgumentMatch.MATCH;
+                checkLambdas(arguments, parameterTypes, cost) : ArgumentMatch.MATCH;
         if (failed) {
             match = ArgumentMatch.FAILED;
         } else if (!targets.isEmpty() && match == ArgumentMatch.MATCH) {
             match = ArgumentMatch.TARGETED;
         }
-        return new ArgumentsCast<>(invocable, conversions, targets, match, count);
+        return new ArgumentsCast<>(invocable, conversions, targets, match, cost);
     }
 
     private <T extends Invocable> BindInvocableArgsResult<T> bindInvocableArguments(
@@ -2612,7 +2637,7 @@ public class Binder {
                     .stream()
                     .map(invocable -> matchCandidate(argumentsListNode, bound, invocable, originals.get(invocable), unknown, invocables.size() > 1))
                     .filter(Objects::nonNull)
-                    .sorted(Comparator.comparing(ArgumentsCast<T>::match).thenComparingInt(ArgumentsCast::count))
+                    .sorted(Comparator.comparing(ArgumentsCast<T>::match).thenComparing(ArgumentsCast::cost))
                     .toList();
 
             if (possibleArgumentsWithCasting.isEmpty()) {
@@ -2621,7 +2646,7 @@ public class Binder {
                 ArgumentsCast<T> overload = possibleArgumentsWithCasting.getFirst();
                 for (int i = 1; i < possibleArgumentsWithCasting.size(); i++) {
                     var candidate = possibleArgumentsWithCasting.get(i);
-                    if (candidate.match != overload.match || candidate.count != overload.count) {
+                    if (candidate.match != overload.match || candidate.cost.compareTo(overload.cost) != 0) {
                         break;
                     }
                     if (prefersOverload(candidate, overload)) {
@@ -2637,7 +2662,7 @@ public class Binder {
                     // Different targets can insert different JVM casts.
                     // Do not choose between those casts in reflection order.
                     for (var candidate : possibleArgumentsWithCasting) {
-                        if (candidate.match != overload.match || candidate.count != overload.count) {
+                        if (candidate.match != overload.match || candidate.cost.compareTo(overload.cost) != 0) {
                             break;
                         }
                         if (candidate == overload || prefersOverload(overload, candidate)) {
@@ -2818,6 +2843,17 @@ public class Binder {
         }
 
         if (!left.equals(right)) {
+            // Integer ?? 5L needs both operands as boxed longs so the null
+            // check happens before any conversion of the result to a primitive.
+            if (operator == BinaryOperator.NULL_COALESCING && SBoxedType.of(left) != null && right instanceof SValueType value) {
+                SBoxedType target = value.getBoxed();
+                CastOperation widen = SType.implicitCastTo(left, target);
+                if (widen != null) {
+                    return new BinaryOperationResolveResult(
+                            widen, resolveDirectBinaryOperation(target, operator, target), SType.implicitCastTo(right, target));
+                }
+            }
+
             // try implicit cast right to left
             CastOperation cast = SType.implicitCastTo(right, left);
             if (cast != null) {
@@ -2829,8 +2865,6 @@ public class Binder {
 
             // try implicit cast left to right
             if (allowLeftCast) {
-                // TODO: For Boxed<int> x and <T> T id(T), x ?? id(5L) can unbox x
-                // before the null check and throw. The direct form x ?? 5L gives B003.
                 cast = SType.implicitCastTo(left, right);
                 if (cast != null) {
                     operation = resolveDirectBinaryOperation(right, operator, right);
@@ -2870,7 +2904,7 @@ public class Binder {
         // Boxed equality normally unboxes both operands. A literal null must
         // instead use reference equality, including when it is on the left.
         if ((operator == BinaryOperator.EQUALS || operator == BinaryOperator.NOT_EQUALS) &&
-                (left == SNull.instance && right instanceof SBoxedType || right == SNull.instance && left instanceof SBoxedType)) {
+                (left == SNull.instance && SBoxedType.of(right) != null || right == SNull.instance && SBoxedType.of(left) != null)) {
             return resolveDirectBinaryOperation(SJavaObject.instance, operator, SJavaObject.instance);
         }
 
@@ -3530,6 +3564,12 @@ public class Binder {
             return new ExpressionPair(expression1, expression2);
         }
 
+        // Unboxing the first branch would make nullability depend on branch order.
+        SType boxed = commonBoxedType(expression1.type, expression2.type);
+        if (boxed != null) {
+            return new ExpressionPair(asWrapper(expression1, boxed), asWrapper(expression2, boxed));
+        }
+
         CastOperation operation1 = SType.implicitCastTo(expression1.type, expression2.type);
         if (operation1 != null) {
             expression1 = new BoundImplicitCastExpressionNode(expression1, operation1, expression1.getRange());
@@ -3553,6 +3593,35 @@ public class Binder {
         expression1 = new BoundImplicitCastExpressionNode(expression1, UndefinedCastOperation.instance, expression1.getRange());
         expression2 = new BoundImplicitCastExpressionNode(expression2, UndefinedCastOperation.instance, expression2.getRange());
         return new ExpressionPair(false, expression1, expression2);
+    }
+
+    private @Nullable SType commonBoxedType(SType left, SType right) {
+        if (left instanceof SValueType && right instanceof SValueType) {
+            return null;
+        }
+        SBoxedType a = left instanceof SValueType value ? value.getBoxed() : SBoxedType.of(left);
+        SBoxedType b = right instanceof SValueType value ? value.getBoxed() : SBoxedType.of(right);
+        if (a == null || b == null) {
+            return null;
+        }
+        if (a == b) {
+            // Prefer the explicitly named wrapper so Java members remain accessible.
+            return left instanceof SClassType ? left : right instanceof SClassType ? right : a;
+        }
+        if (SType.implicitCastTo(a, b) != null) {
+            return right instanceof SValueType ? b : right;
+        }
+        if (SType.implicitCastTo(b, a) != null) {
+            return left instanceof SValueType ? a : left;
+        }
+        return null;
+    }
+
+    private BoundExpressionNode asWrapper(BoundExpressionNode expression, SType target) {
+        if (!expression.type.equals(target) && expression.type.isInstanceOf(target)) {
+            return new BoundImplicitCastExpressionNode(expression, new NoOpCastOperation(expression.type, target), expression.getRange());
+        }
+        return convert(expression, target);
     }
 
     private BoundTypeNode bindRuntimeType(TypeNode syntax) {
@@ -4541,7 +4610,48 @@ public class Binder {
         }
     }
 
-    private record ArgumentsCast<T extends Invocable>(T invocable, List<ConversionInfo> conversions, BitSet targets, ArgumentMatch match, int count) {}
+    private record ArgumentsCast<T extends Invocable>(T invocable, List<ConversionInfo> conversions, BitSet targets, ArgumentMatch match, ConversionCost cost) {}
+
+    // Break conversion-count ties by preserving nullable arguments and lambda
+    // results, then prefer exact unboxing over progressively wider primitives.
+    private static class ConversionCost implements Comparable<ConversionCost> {
+        int casts;
+        int boxedConversions;
+        int widening;
+        int unboxings;
+
+        void recordBoxedConversion(ConversionInfo conversion) {
+            CastOperation cast = conversion.cast();
+            if (cast == null || !(cast.getSrcType() instanceof SBoxedType boxed)) {
+                return;
+            }
+            boxedConversions++;
+            if (cast.getDstType() instanceof SValueType) {
+                unboxings++;
+            }
+            // Count reachable primitive types below the destination. For
+            // Integer -> long only int qualifies. Integer -> double also admits long and float32.
+            for (CastOperation step : boxed.getImplicitCasts()) {
+                if (step.getDstType() instanceof SValueType primitive &&
+                        primitive.getBoxed() != cast.getDstType() &&
+                        SType.implicitCastTo(primitive, cast.getDstType()) != null) {
+                    widening++;
+                }
+            }
+        }
+
+        @Override
+        public int compareTo(ConversionCost other) {
+            int result = Integer.compare(casts, other.casts);
+            if (result == 0) {
+                result = Integer.compare(boxedConversions, other.boxedConversions);
+            }
+            if (result == 0) {
+                result = Integer.compare(widening, other.widening);
+            }
+            return result != 0 ? result : Integer.compare(unboxings, other.unboxings);
+        }
+    }
 
     private record BindInvocableArgsResult<T extends Invocable>(
             T invocable,

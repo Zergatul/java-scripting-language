@@ -1044,7 +1044,7 @@ public class Compiler {
             BufferedMethodVisitor buffer = new BufferedMethodVisitor();
             compileExpression(buffer, context, assignment.right);
             assignment.operation.apply(visitor, buffer, context, assignment.left.type, assignment.right.type);
-            if (assignment.left.type instanceof SBoxedType && assignment.operation.getResultType() instanceof SValueType value) {
+            if (SBoxedType.of(assignment.left.type) != null && assignment.operation.getResultType() instanceof SValueType value) {
                 value.compileBoxing(visitor);
             }
         };

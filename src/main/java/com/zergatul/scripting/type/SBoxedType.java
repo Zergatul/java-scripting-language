@@ -2,18 +2,21 @@ package com.zergatul.scripting.type;
 
 import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.Lazy;
-import com.zergatul.scripting.parser.BinaryOperator;
 import com.zergatul.scripting.compiler.BufferedMethodVisitor;
 import com.zergatul.scripting.compiler.CompilerContext;
 import com.zergatul.scripting.type.operation.BinaryOperation;
 import com.zergatul.scripting.type.operation.CastOperation;
 import com.zergatul.scripting.type.operation.UnaryOperation;
+import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+
+import static org.objectweb.asm.Opcodes.*;
 
 public class SBoxedType extends SReferenceType {
 
@@ -26,6 +29,46 @@ public class SBoxedType extends SReferenceType {
         this.clazz = clazz;
     }
 
+    // Explicit Java wrapper names keep their Java members. For operators and
+    // conversions they represent the same boxed values as reflected signatures.
+    public static @Nullable SBoxedType of(SType type) {
+        return switch (type) {
+            case SBoxedType boxed -> boxed;
+            case SClassType java -> forClass(java.getJavaClass());
+            default -> null;
+        };
+    }
+
+    static @Nullable SBoxedType forClass(Class<?> clazz) {
+        if (clazz == Boolean.class) {
+            return SBoolean.instance.getBoxed();
+        }
+        if (clazz == Byte.class) {
+            return SInt8.instance.getBoxed();
+        }
+        if (clazz == Short.class) {
+            return SInt16.instance.getBoxed();
+        }
+        if (clazz == Integer.class) {
+            return SInt.instance.getBoxed();
+        }
+        if (clazz == Long.class) {
+            return SInt64.instance.getBoxed();
+        }
+        if (clazz == Float.class) {
+            return SFloat32.instance.getBoxed();
+        }
+        if (clazz == Double.class) {
+            return SFloat.instance.getBoxed();
+        }
+        if (clazz == Character.class) {
+            return SChar.instance.getBoxed();
+        }
+        return null;
+    }
+
+    // TODO: Method reference adaptation only recognizes inferred wrappers here.
+    // Integer::sum can target BinaryOperator<int>, but not BinaryOperator<Integer>.
     public static boolean match(SType type1, SType type2) {
         if (type1 instanceof SBoxedType boxed) {
             type1 = boxed.underlying;
@@ -52,21 +95,25 @@ public class SBoxedType extends SReferenceType {
 
     @Override
     public List<UnaryOperation> getUnaryOperations() {
+        return getUnaryOperations(this);
+    }
+
+    List<UnaryOperation> getUnaryOperations(SReferenceType operand) {
         List<UnaryOperation> operations = new ArrayList<>();
         for (UnaryOperation operation : underlying.getUnaryOperations()) {
-            operations.add(new WrapperUnaryOperation(this, operation));
+            operations.add(new WrapperUnaryOperation(operand, underlying, operation));
         }
         return operations;
     }
 
     @Override
     public List<BinaryOperation> getBinaryOperations() {
+        return getBinaryOperations(this);
+    }
+
+    List<BinaryOperation> getBinaryOperations(SReferenceType operand) {
         List<BinaryOperation> operations = new ArrayList<>();
-        for (BinaryOperation operation : super.getBinaryOperations()) {
-            if (operation.getOperator() == BinaryOperator.NULL_COALESCING) {
-                operations.add(operation);
-            }
-        }
+        operations.add(new NullCoalescingOperation(operand));
         for (BinaryOperation operation : underlying.getBinaryOperations()) {
             if (operation.getLeft() instanceof SValueType leftValueType && operation.getRight() instanceof SValueType rightValueType) {
                 // convert <value1> <op> <value2> to <boxed1> <op> <boxed2>
@@ -143,8 +190,23 @@ public class SBoxedType extends SReferenceType {
 
         @Override
         public void apply(MethodVisitor visitor) {
+            // Boxed-to-boxed widening preserves null, including before a ?? test.
+            // Push a fresh null so the verifier merges it with the destination type.
+            Label end = new Label();
+            if (getDstType() instanceof SBoxedType) {
+                Label nonNull = new Label();
+                visitor.visitInsn(DUP);
+                visitor.visitJumpInsn(IFNONNULL, nonNull);
+                visitor.visitInsn(POP);
+                visitor.visitInsn(ACONST_NULL);
+                visitor.visitJumpInsn(GOTO, end);
+                visitor.visitLabel(nonNull);
+            }
             boxed.underlying.compileUnboxing(visitor);
             underlying.apply(visitor);
+            if (getDstType() instanceof SBoxedType) {
+                visitor.visitLabel(end);
+            }
         }
     }
 
@@ -193,18 +255,18 @@ public class SBoxedType extends SReferenceType {
 
     private static class WrapperUnaryOperation extends UnaryOperation {
 
-        private final SBoxedType boxed;
+        private final SValueType value;
         private final UnaryOperation underlying;
 
-        protected WrapperUnaryOperation(SBoxedType boxed, UnaryOperation underlying) {
-            super(underlying.getOperator(), underlying.getResultType(), boxed);
-            this.boxed = boxed;
+        protected WrapperUnaryOperation(SReferenceType operand, SValueType value, UnaryOperation underlying) {
+            super(underlying.getOperator(), underlying.getResultType(), operand);
+            this.value = value;
             this.underlying = underlying;
         }
 
         @Override
         public void apply(MethodVisitor visitor, CompilerContext context) {
-            boxed.underlying.compileUnboxing(visitor);
+            value.compileUnboxing(visitor);
             underlying.apply(visitor, context);
         }
     }

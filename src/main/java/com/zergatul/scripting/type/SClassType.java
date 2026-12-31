@@ -4,6 +4,9 @@ import com.zergatul.scripting.Getter;
 import com.zergatul.scripting.InterfaceHelper;
 import com.zergatul.scripting.Setter;
 import com.zergatul.scripting.type.TypeSignature.Parameterized;
+import com.zergatul.scripting.type.operation.BinaryOperation;
+import com.zergatul.scripting.type.operation.CastOperation;
+import com.zergatul.scripting.type.operation.UnaryOperation;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.*;
@@ -98,6 +101,24 @@ public class SClassType extends SReferenceType {
     @Override
     public Class<?> getJavaClass() {
         return this.clazz;
+    }
+
+    @Override
+    public List<UnaryOperation> getUnaryOperations() {
+        SBoxedType boxed = SBoxedType.forClass(clazz);
+        return boxed != null ? boxed.getUnaryOperations(this) : super.getUnaryOperations();
+    }
+
+    @Override
+    public List<BinaryOperation> getBinaryOperations() {
+        SBoxedType boxed = SBoxedType.forClass(clazz);
+        return boxed != null ? boxed.getBinaryOperations(this) : super.getBinaryOperations();
+    }
+
+    @Override
+    public List<CastOperation> getImplicitCasts() {
+        SBoxedType boxed = SBoxedType.forClass(clazz);
+        return boxed != null ? boxed.getImplicitCasts() : super.getImplicitCasts();
     }
 
     @Override

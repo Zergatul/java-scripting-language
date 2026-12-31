@@ -529,8 +529,30 @@ let restored = saved ?? [new ArrayList<>()];
 ```
 
 ### Boxing
-Wrapper classes (Java terminology) or boxed classes (C# terminology) are described like this: `Boxed<int>` (however you can't use such syntax in the code, you have to use `Java::java.lang.Integer` instead).
-Normally you don't need to use them explicitly, but you may often see them as parameters or return types when working with Java interop. Language supports automatic boxing/unboxing.
+The compiler displays boxed Java values as `Boxed<int>`, `Boxed<long>`, etc.
+In scripts, use the Java class name, such as `Java::java.lang.Integer`, or import it.
+Explicit wrappers keep their Java members and support arithmetic, comparisons
+and implicit widening. Built-in operators take precedence over matching extension
+operators. Use `x += 1` or `x -= 1` for an `Integer`, since wrappers do not support
+postfix `++` or `--`.
+
+```c#
+import java.lang.Integer;
+
+let x: Integer = 20;
+let y: Integer = 6;
+let sum: int = x + y;
+let wide: long = x;
+let comparison = x.compareTo(y);
+x += y;
+```
+
+Arithmetic and numeric comparisons unbox the operands. For example, `x == y`
+compares integer values even when the objects are distinct. Unboxing `null`
+throws `NullPointerException`. Comparing with a literal `null` is safe.
+Widening to another wrapper preserves `null`, so `x ?? 5L` returns `5L` when
+`x` is null. A conditional like `flag ? x : 0` keeps the wrapper type and can
+return `null` in either branch order.
 
 For example, API method may return `Future<Boxed<boolean>>`, because `Future` type corresponds to `CompletableFuture` under the hood, and it actually has `java.lang.Boolean` as type parameter. But you can write code like this:
 ```c#
