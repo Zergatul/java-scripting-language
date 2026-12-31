@@ -102,8 +102,6 @@ public class BinderErrors {
 
     public static final ErrorCode AmbiguousImport = new ErrorCode("B100", "Ambiguous type '%s' matches both '%s' and '%s'");
 
-    public static final ErrorCode GenericOverrideRequiresBridge = new ErrorCode("B101", "Overriding '%s' requires a generic Java bridge method, which is not supported yet");
-
     public static final ErrorCode NotGenericType = new ErrorCode("B102", "Type '%s' does not accept type arguments");
     public static final ErrorCode GenericArityMismatch = new ErrorCode("B103", "Type '%s' expects %d type argument(s), got %d");
     public static final ErrorCode InvalidTypeArgumentBound = new ErrorCode("B104", "Type argument '%s' must satisfy the bound '%s' of '%s'");

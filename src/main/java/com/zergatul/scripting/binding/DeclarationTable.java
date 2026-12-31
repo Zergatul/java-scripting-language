@@ -136,6 +136,14 @@ public class DeclarationTable {
                 .forEachOrdered(entry -> consumer.accept(entry.getKey(), entry.getValue()));
     }
 
+    public void forEachClassBaseFirst(BiConsumer<ClassNode, ClassDeclaration> consumer) {
+        classNodeMap.entrySet().stream()
+                .sorted(Comparator.<Map.Entry<ClassNode, ClassDeclaration>>comparingInt(
+                                entry -> entry.getValue().getDeclaredType().getInheritanceDepth())
+                        .thenComparingInt(entry -> entry.getKey().getRange().getPosition()))
+                .forEachOrdered(entry -> consumer.accept(entry.getKey(), entry.getValue()));
+    }
+
     public void forEachExtension(BiConsumer<ExtensionNode, ExtensionDeclaration> consumer) {
         extensionNodeMap.entrySet().stream()
                 .sorted(Comparator.comparingInt(entry -> entry.getKey().getRange().getPosition()))

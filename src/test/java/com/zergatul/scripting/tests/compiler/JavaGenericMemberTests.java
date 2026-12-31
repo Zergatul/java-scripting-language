@@ -146,13 +146,17 @@ public class JavaGenericMemberTests {
 
     @Test
     public void scriptOverrideRequiringBridgeTest() {
-        var diagnostics = getDiagnostics(Root.class, """
+        compile(Root.class, """
                 import com.zergatul.scripting.tests.compiler.JavaGenericMemberTests$Names;
                 class Test : Names {
                     override get(): string = "name";
                 }
-                """);
-        assertEquals(List.of(BinderErrors.GenericOverrideRequiresBridge.code()), diagnostics.stream().map(d -> d.code).toList());
+                let test = new Test();
+                let names: Names = test;
+                strings.add(test.get());
+                strings.add(names.get());
+                """).run();
+        assertEquals(List.of("name", "name"), Root.strings.list);
     }
 
     @Test

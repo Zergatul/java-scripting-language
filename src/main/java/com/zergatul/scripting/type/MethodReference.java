@@ -125,6 +125,10 @@ public abstract class MethodReference extends MemberReference implements Invocab
                 expected = left.getElementsType();
                 actual = right.getElementsType();
             }
+            // A boxed type argument such as Consumer<int> is spelled Integer in a declaration.
+            if (expected instanceof SBoxedType && actual instanceof SClassType) {
+                return expected.hasSameErasure(actual);
+            }
             if (expected instanceof SClassType parameterized && parameterized.getSignature() != null &&
                     actual instanceof SClassType raw && raw.getSignature() == null) {
                 return parameterized.getJavaClass() == raw.getJavaClass();

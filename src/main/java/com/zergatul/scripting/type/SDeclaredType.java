@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public class SDeclaredType extends SReferenceType {
 
@@ -26,6 +27,7 @@ public class SDeclaredType extends SReferenceType {
     private final List<PropertyReference> properties = new ArrayList<>();
     private final List<ConstructorReference> constructors = new ArrayList<>();
     private final List<MethodReference> methods = new ArrayList<>();
+    private final List<Bridge> bridges = new ArrayList<>();
     private final List<DeclaredUnaryOperationReference> unaryOperations = new ArrayList<>();
     private final List<DeclaredBinaryOperationReference> binaryOperations = new ArrayList<>();
     private final List<SType> interfaces = new ArrayList<>();
@@ -71,7 +73,122 @@ public class SDeclaredType extends SReferenceType {
         return method;
     }
 
+    // Bridges participate in JVM dispatch only. Script lookup sees the typed method.
+    public record Bridge(Method contract, MethodReference target) {}
+
+    public List<Bridge> getBridges() {
+        return bridges;
+    }
+
+    public void buildBridges(Consumer<String> reportClash) {
+        if (baseType == null && interfaces.isEmpty()) {
+            return;
+        }
+        // Member lookup hides overridden declarations. We need every Java descriptor,
+        // including distinct erasures that specialize to the same script signature.
+        List<MethodReference> classMethods = new ArrayList<>();
+        Set<SType> visited = new HashSet<>();
+        List<MethodReference> allMethods = new ArrayList<>();
+        for (SType type = this; type != null; type = type.getBaseType()) {
+            for (MethodReference method : type.getDeclaredMethods()) {
+                if (type == this || isBridgeCandidate(method)) {
+                    classMethods.add(method);
+                }
+            }
+            for (SType iface : type.getInterfaces()) {
+                // Repeating a raw interface already implemented by the base adds no contract.
+                if (!(type instanceof SDeclaredType declared) || !declared.getBaseType().isInstanceOf(iface)) {
+                    collectInterfaceMethods(iface, visited, allMethods);
+                }
+            }
+        }
+        allMethods.addAll(classMethods);
+        for (MethodReference method : allMethods) {
+            if (!(method instanceof NativeMethodReference contract) || contract.isStatic() || !contract.requiresBridge()) {
+                continue;
+            }
+            // A more specific Java declaration can hide an inherited bridge from script lookup.
+            if (methods.stream().anyMatch(m -> occupiesBridge(m, contract))) {
+                reportClash.accept(contract.getName());
+                return;
+            }
+            MethodReference target = classMethods.stream()
+                    .filter(m -> !m.isStatic() && !reducesVisibility(m.getVisibility(), contract.getVisibility()))
+                    .filter(m -> matchesBridgeTarget(m, contract))
+                    .findFirst().orElse(null);
+            if (target == null || target.isAbstract()) {
+                continue;
+            }
+
+            Method erased = contract.getUnderlying();
+            if (target instanceof NativeMethodReference javaTarget &&
+                    (signatureMatches(javaTarget.getUnderlying(), contract) ||
+                            erased.getDeclaringClass().isAssignableFrom(javaTarget.getUnderlying().getDeclaringClass()))) {
+                // A Java class already implementing the contract supplies its own bridges.
+                continue;
+            }
+            if (allMethods.stream().anyMatch(other -> occupiesBridge(other, contract) &&
+                    (other.isStatic() || !matchesBridgeTarget(target, other)))) {
+                reportClash.accept(contract.getName());
+                return;
+            }
+            if (!hasBridge(contract)) {
+                bridges.add(new Bridge(erased, target));
+            }
+        }
+    }
+
+    private static void collectInterfaceMethods(SType type, Set<SType> visited, List<MethodReference> methods) {
+        if (visited.add(type)) {
+            for (MethodReference method : type.getDeclaredMethods()) {
+                if (!method.isStatic() && isBridgeCandidate(method)) {
+                    methods.add(method);
+                }
+            }
+            for (SType parent : type.getInterfaces()) {
+                collectInterfaceMethods(parent, visited, methods);
+            }
+        }
+    }
+
+    private static boolean isBridgeCandidate(MethodReference method) {
+        // Custom types can expose javac bridges for visibility. They are forwarding
+        // methods, not independent contracts or implementations.
+        return method.getVisibility() != Visibility.PRIVATE &&
+                !(method instanceof NativeMethodReference nativeMethod && nativeMethod.getUnderlying().isBridge());
+    }
+
+    private static boolean matchesBridgeTarget(MethodReference target, MethodReference contract) {
+        // A Java override can narrow the return type. The script declaration is
+        // checked against that override, but also needs to serve its wider contracts.
+        return target.getName().equals(contract.getName()) &&
+                contract.matchesOverrideParameters(target.getParameterTypes()) &&
+                (contract.matchesOverrideReturn(target.getReturn()) || target.getReturn().isInstanceOf(contract.getReturn()));
+    }
+
+    private static boolean occupiesBridge(MethodReference method, NativeMethodReference contract) {
+        if (method instanceof NativeMethodReference nativeMethod) {
+            return signatureMatches(nativeMethod.getUnderlying(), contract);
+        }
+        return contract.getName().equals(method.getName()) &&
+                contract.hasSameErasedParameters(method.getParameterTypes()) &&
+                method.getReturn().hasErasure(contract.getUnderlying().getReturnType());
+    }
+
+    private boolean hasBridge(NativeMethodReference contract) {
+        for (Bridge bridge : bridges) {
+            if (signatureMatches(bridge.contract(), contract) &&
+                    !reducesVisibility(bridge.target().getVisibility(), contract.getVisibility())) {
+                return true;
+            }
+        }
+        return baseType instanceof SDeclaredType base && base.hasBridge(contract);
+    }
+
     public boolean hasConcreteImplementation(MethodReference contract) {
+        if (contract instanceof NativeMethodReference nativeContract && hasBridge(nativeContract)) {
+            return true;
+        }
         Implementation classImplementation = findClassImplementation(
                 contract,
                 new HashSet<>(),

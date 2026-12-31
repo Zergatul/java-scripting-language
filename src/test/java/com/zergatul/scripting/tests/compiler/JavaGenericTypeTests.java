@@ -260,7 +260,7 @@ public class JavaGenericTypeTests {
         assertEquals(BinderErrors.DuplicateInterface.code(), error("""
                 class C : Java::java.util.function.Supplier<string>, Java::java.util.function.Supplier<int> {}
                 """));
-        assertEquals(BinderErrors.GenericOverrideRequiresBridge.code(), error("""
+        assertEquals(BinderErrors.OverrideMissing.code(), error("""
                 class C : Java::java.util.function.Supplier<C> { get(): C = this; }
                 """));
     }

@@ -133,7 +133,8 @@ public class NativeMethodReference extends MethodReference implements JavaInvoca
     }
 
     public boolean requiresBridge() {
-        return owner instanceof SClassType clazz && clazz.getSignature() != null &&
+        SType type = owner instanceof SCustomType custom ? custom.javaType() : owner;
+        return type instanceof SClassType clazz && clazz.getSignature() != null &&
                 (!getReturn().hasErasure(method.getReturnType()) || !hasSameErasedParameters(getParameterTypes()));
     }
 

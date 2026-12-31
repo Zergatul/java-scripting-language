@@ -249,6 +249,12 @@ public class Compiler {
             for (BoundClassMemberNode member : classNode.members) {
                 compileClassMember(innerWriter, member, classContext);
             }
+            for (SDeclaredType.Bridge bridge : classNode.getDeclaredType().getBridges()) {
+                MethodReference target = bridge.target();
+                String descriptor = target instanceof NativeMethodReference nativeMethod ?
+                        Type.getMethodDescriptor(nativeMethod.getUnderlying()) : target.getDescriptor();
+                buildBridge(innerWriter, name, bridge.contract(), descriptor, getVisibilityModifier(target.getVisibility()));
+            }
 
             // add default constructor
             if (classNode.defaultBaseConstructor != null) {
@@ -756,34 +762,38 @@ public class Compiler {
 
     private void buildInterfaceBridges(ClassWriter writer, String owner, SFunctionalInterface target, String descriptor) {
         for (var method : InterfaceHelper.getFuncInterfaceMethods(target.getJavaClass())) {
-            String bridge = Type.getMethodDescriptor(method);
-            if (bridge.equals(descriptor)) {
-                continue;
-            }
-            MethodVisitor visitor = writer.visitMethod(ACC_PUBLIC | ACC_BRIDGE | ACC_SYNTHETIC,
-                    method.getName(), bridge, null, null);
-            visitor.visitCode();
-            visitor.visitVarInsn(ALOAD, 0);
-            Type[] inputs = Type.getArgumentTypes(descriptor);
-            Type[] arguments = Type.getArgumentTypes(bridge);
-            int index = 1;
-            for (int i = 0; i < arguments.length; i++) {
-                Type argument = arguments[i];
-                visitor.visitVarInsn(argument.getOpcode(ILOAD), index);
-                if (!inputs[i].equals(argument)) {
-                    visitor.visitTypeInsn(CHECKCAST, inputs[i].getInternalName());
-                }
-                index += argument.getSize();
-            }
-            visitor.visitMethodInsn(INVOKEVIRTUAL, owner, method.getName(), descriptor, false);
-            Type result = Type.getReturnType(bridge);
-            if (!result.equals(Type.getReturnType(descriptor))) {
-                visitor.visitTypeInsn(CHECKCAST, result.getInternalName());
-            }
-            visitor.visitInsn(result.getOpcode(IRETURN));
-            visitor.visitMaxs(0, 0);
-            visitor.visitEnd();
+            buildBridge(writer, owner, method, descriptor, ACC_PUBLIC);
         }
+    }
+
+    private void buildBridge(ClassWriter writer, String owner, Method method, String descriptor, int visibility) {
+        String bridge = Type.getMethodDescriptor(method);
+        if (bridge.equals(descriptor)) {
+            return;
+        }
+        MethodVisitor visitor = writer.visitMethod(visibility | ACC_BRIDGE | ACC_SYNTHETIC,
+                method.getName(), bridge, null, null);
+        visitor.visitCode();
+        visitor.visitVarInsn(ALOAD, 0);
+        Type[] inputs = Type.getArgumentTypes(descriptor);
+        Type[] arguments = Type.getArgumentTypes(bridge);
+        int index = 1;
+        for (int i = 0; i < arguments.length; i++) {
+            Type argument = arguments[i];
+            visitor.visitVarInsn(argument.getOpcode(ILOAD), index);
+            if (!inputs[i].equals(argument)) {
+                visitor.visitTypeInsn(CHECKCAST, inputs[i].getInternalName());
+            }
+            index += argument.getSize();
+        }
+        visitor.visitMethodInsn(INVOKEVIRTUAL, owner, method.getName(), descriptor, false);
+        Type result = Type.getReturnType(bridge);
+        if (!result.equals(Type.getReturnType(descriptor))) {
+            visitor.visitTypeInsn(CHECKCAST, result.getInternalName());
+        }
+        visitor.visitInsn(result.getOpcode(IRETURN));
+        visitor.visitMaxs(0, 0);
+        visitor.visitEnd();
     }
 
     private void buildExpressionEvaluatorMainMethod(BoundExpressionUnitNode unit, ClassWriter writer, CompilerContext classContext) {

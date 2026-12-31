@@ -622,6 +622,20 @@ class FakeList : Java::java.util.Vector {
 }
 ```
 
+For generic Java classes and interfaces, declare the override with the substituted types.
+```c#
+import java.util.function.Function;
+
+class Upper : Function<string, string> {
+    override apply(value: string): string = value.toUpper();
+}
+let upper: Function<string, string> = new Upper();
+let result = upper.apply("hello"); // "HELLO"
+```
+The compiler generates JVM bridge methods so Java callers reach the same override.
+Primitive type arguments use boxed values. For example, implement `Consumer<int>` with
+`override accept(value: Java::java.lang.Integer): void` so the method can receive `null`.
+
 Constructor initializers:
 ```c#
 class BaseClass {
@@ -1164,7 +1178,7 @@ value ??= throw new RuntimeException();
 - Diamond inference applies only to constructor calls. Wildcard syntax is pending.
 - Raw collections can be passed to `List<?>` and similar unbounded Java parameters. Converting a raw collection to a specific element type requires an explicit `#cast`. This checks only the raw Java class at runtime. An incompatible element can fail when read.
 - Java erases type arguments. Use raw types for `is` and `as`. You can declare `List<int>[]` but cannot create it with `new` or overload methods solely by type arguments.
-- Script overrides that require a JVM bridge method produce diagnostic `B101`.
+- If two overrides need the same erased JVM method to dispatch to different implementations, the compiler reports `B110`.
 
 ### Comparison Table
 | C#            | Scripting Language |

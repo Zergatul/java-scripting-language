@@ -3771,7 +3771,8 @@ public class Binder {
         }
 
         // process class members
-        declarationTable.forEachClassDeclaration((classNode, classDeclaration) -> {
+        declarationTable.forEachClassBaseFirst((classNode, classDeclaration) -> {
+            int previousErrors = diagnostics.size();
             for (ClassMemberNode classMember : classNode.members) {
                 switch (classMember.getNodeType()) {
                     case CLASS_FIELD -> buildClassFieldDeclaration(classDeclaration, (ClassFieldNode) classMember);
@@ -3782,6 +3783,10 @@ public class Binder {
                 }
             }
             validateInterfaceArguments(classNode, classDeclaration.getDeclaredType());
+            if (diagnostics.size() == previousErrors) {
+                classDeclaration.getDeclaredType().buildBridges(name ->
+                        addDiagnostic(BinderErrors.InheritedMethodErasureClash, classNode.name, name));
+            }
             validateInheritedMethods(classNode, classDeclaration);
         });
 
@@ -4155,8 +4160,6 @@ public class Binder {
             if (overrideCandidateBaseMethod != null) {
                 if (!overrideCandidateBaseMethod.matchesOverrideReturn(actualReturnType)) {
                     addDiagnostic(BinderErrors.MethodOverrideReturnMismatch, methodNode.name);
-                } else if (overrideCandidates.stream().anyMatch(m -> m instanceof NativeMethodReference nativeMethod && nativeMethod.requiresBridge())) {
-                    addDiagnostic(BinderErrors.GenericOverrideRequiresBridge, methodNode.name, methodName);
                 } else {
                     if (overrideCandidates.stream()
                             .filter(candidate -> candidate.matchesOverrideReturn(actualReturnType))

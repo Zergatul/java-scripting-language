@@ -23,6 +23,11 @@ public class DeclaredMethodReference extends MethodReference {
     }
 
     @Override
+    public String getDescriptor() {
+        return functionType.getMethodDescriptor();
+    }
+
+    @Override
     public SType getOwner() {
         return owner;
     }
