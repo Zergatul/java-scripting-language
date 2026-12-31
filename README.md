@@ -136,6 +136,17 @@ let a3: int[] = a1 + a2 + 10; // a3=[1,2,3,7,8,9,10]
 
 Array length is **static**, it cannot be resized. "+" operation always creates new array.
 
+With an array target, each item in a collection literal is checked against the
+element type. This also applies to nested literals and arguments to functions.
+Without a target, all items must have the same type and determine a usable array
+element type. For example, `let items: string[] = [null];` is valid, while
+`let items = [null];` needs a type annotation.
+
+A literal passed to a `List<string>[]` parameter allocates a Java `List[]`, so
+the callee can store different list implementations. Assigning an existing array
+or a method result to a wider array type preserves its runtime component class.
+For example, storing a `LinkedList` into an `ArrayList[]` throws `ArrayStoreException`.
+
 ### Static variables
 Static variables should be defined in the beginning of the script, along with functions/classes.
 These variables preserve values across multiple script invocations (meaning when mod engine executes script in response to some event).
@@ -501,6 +512,21 @@ and a non-null value skips the setter.
 The fallback in `??=` follows the same conversion rules as ordinary assignment.
 For example, `names ??= new ArrayList<>();` infers `string` when `names` has type
 `List<string>`. A raw `List` requires an explicit `#cast`.
+
+With `??`, the destination can supply missing Java type arguments on either side.
+Without a destination, the compiler keeps a compatible fallback's own type.
+If the operands are incompatible, it tries the left operand's type as the
+target for a generic call, diamond constructor or collection literal.
+
+```ts
+import java.util.*;
+
+let names: List<string> = null;
+let items = names ?? new ArrayList<>(); // List<string>
+let rows: List<string>[] = [new ArrayList<>(), Collections::emptyList()];
+let saved: List<string>[] = null;
+let restored = saved ?? [new ArrayList<>()];
+```
 
 ### Boxing
 Wrapper classes (Java terminology) or boxed classes (C# terminology) are described like this: `Boxed<int>` (however you can't use such syntax in the code, you have to use `Java::java.lang.Integer` instead).

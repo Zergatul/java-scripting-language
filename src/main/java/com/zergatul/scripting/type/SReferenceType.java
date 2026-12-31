@@ -95,7 +95,7 @@ public abstract class SReferenceType extends SType {
         }
     }
 
-    private static class NullCoalescingOperation extends BinaryOperation {
+    static class NullCoalescingOperation extends BinaryOperation {
 
         public NullCoalescingOperation(SReferenceType type) {
             super(BinaryOperator.NULL_COALESCING, type, type, type);

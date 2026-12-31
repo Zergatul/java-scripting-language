@@ -21,6 +21,7 @@ import org.objectweb.asm.Label;
 import java.lang.invoke.MethodHandles;
 import java.util.*;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 public class Binder {
@@ -1126,7 +1127,7 @@ public class Binder {
             case CHAR_LITERAL -> bindCharLiteralExpression((CharLiteralExpressionNode) expression);
             case PARENTHESIZED_EXPRESSION -> bindParenthesizedExpression((ParenthesizedExpressionNode) expression, expected);
             case UNARY_EXPRESSION -> bindUnaryExpression((UnaryExpressionNode) expression);
-            case BINARY_EXPRESSION -> bindBinaryExpression((BinaryExpressionNode) expression);
+            case BINARY_EXPRESSION -> bindBinaryExpression((BinaryExpressionNode) expression, expected);
             case IS_EXPRESSION -> bindIsExpression((IsExpressionNode) expression);
             case TYPE_CAST_EXPRESSION -> bindTypeCastExpression((TypeCastExpressionNode) expression);
             case CONDITIONAL_EXPRESSION -> bindConditionalExpression((ConditionalExpressionNode) expression, expected, false);
@@ -1141,7 +1142,7 @@ public class Binder {
             case ARRAY_CREATION_EXPRESSION -> bindArrayCreationExpression((ArrayCreationExpressionNode) expression);
             case ARRAY_INITIALIZER_EXPRESSION -> bindArrayInitializerExpression((ArrayInitializerExpressionNode) expression);
             case OBJECT_CREATION_EXPRESSION -> bindObjectCreationExpressionNode((ObjectCreationExpressionNode) expression, expected);
-            case COLLECTION_EXPRESSION -> bindCollectionExpression((CollectionExpressionNode) expression);
+            case COLLECTION_EXPRESSION -> bindCollectionExpression((CollectionExpressionNode) expression, expected);
             case LAMBDA_EXPRESSION -> bindLambdaExpression((LambdaExpressionNode) expression);
             case AWAIT_EXPRESSION -> bindAwaitExpression((AwaitExpressionNode) expression);
             case META_INVALID_EXPRESSION -> bindInvalidMetaExpression((InvalidMetaExpressionNode) expression);
@@ -1197,17 +1198,60 @@ public class Binder {
         return new BoundUnaryExpressionNode(unary, operator, operand);
     }
 
-    private BoundExpressionNode bindBinaryExpression(BinaryExpressionNode binary) {
+    private BoundExpressionNode bindBinaryExpression(BinaryExpressionNode binary, @Nullable SType expected) {
         if (binary.operator.token.is(TokenType.IN)) {
             return bindInExpression(binary);
         }
 
-        BoundExpressionNode left = bindExpression(binary.left);
-        BoundExpressionNode right = binary.operator.operator.isThrowOnTheRightSideAllowed() ?
-                bindExpressionOrThrow(binary.right, null) :
-                bindExpression(binary.right);
+        if (binary.operator.operator == BinaryOperator.NULL_COALESCING) {
+            BoundExpressionNode left = bindExpression(binary.left, expected);
+            SType target = coalescingFallbackTarget(left, binary.right, expected);
+            BoundExpressionNode right = bindExpressionOrThrow(binary.right, target);
+            // Sibling implementations can share a declared interface even
+            // though neither is assignable to the other.
+            if (expected instanceof SReferenceType && !expected.isSyntheticType() &&
+                    left.type.isInstanceOf(expected) && right.type.isInstanceOf(expected) &&
+                    !left.type.isInstanceOf(right.type) && !right.type.isInstanceOf(left.type)) {
+                BinaryOperation operation = resolveDirectBinaryOperation(expected, BinaryOperator.NULL_COALESCING, expected);
+                if (operation != null) {
+                    return new BoundBinaryExpressionNode(binary, left, new BoundBinaryOperatorNode(binary.operator, operation), right);
+                }
+            }
+            return bindBinaryExpression(binary, left, right);
+        }
 
-        return bindBinaryExpression(binary, left, right);
+        return bindBinaryExpression(binary, bindExpression(binary.left), bindExpression(binary.right));
+    }
+
+    private @Nullable SType coalescingFallbackTarget(
+            BoundExpressionNode left, ExpressionNode fallback, @Nullable SType expected
+    ) {
+        // A parameter can provide a wider target than the left operand,
+        // e.g. List<String> for an ArrayList<String> and a new LinkedList<>().
+        if (expected == SUnknown.instance) {
+            targetDependentReturn = true;
+        }
+        if (!(left.type instanceof SReferenceType) || left.type.isSyntheticType() || inferenceResult(left, true) != null ||
+                !anyResult(fallback, Binder::canUseTarget)) {
+            return expected;
+        }
+        boolean arrayLiteral = left.type instanceof SArrayType && anyResult(fallback, CollectionExpressionNode.class::isInstance);
+        boolean hasTarget = expected != null && !expected.isSyntheticType();
+        // A destination such as Object cannot supply the component of [].
+        if (hasTarget && (!arrayLiteral || expected.getInputType() instanceof SArrayType || !left.type.isInstanceOf(expected))) {
+            return expected;
+        }
+        // Keep an already applicable fallback's natural return type. Forcing
+        // <T> T to the left type can introduce an invalid JVM checkcast.
+        var trial = tryArgument(fallback, SUnknown.instance);
+        SType natural = trial.expression.type;
+        if (trial.failed || arrayLiteral && natural.isInstanceOf(left.type)) {
+            return left.type;
+        }
+        if (hasTarget && natural.isInstanceOf(expected)) {
+            return expected;
+        }
+        return resolveBinaryOperation(left.type, BinaryOperator.NULL_COALESCING, natural, true) == null ? left.type : expected;
     }
 
     private BoundBinaryExpressionNode bindBinaryExpression(BinaryExpressionNode binary, BoundExpressionNode left, BoundExpressionNode right) {
@@ -1306,7 +1350,7 @@ public class Binder {
 
         BinaryOperator operator = binary.operator.operator;
         if (operator != BinaryOperator.BOOLEAN_AND && operator != BinaryOperator.BOOLEAN_OR) {
-            return new ConditionFlow(bindBinaryExpression(binary));
+            return new ConditionFlow(bindBinaryExpression(binary, null));
         }
 
         ConditionFlow left = bindExpressionAsConditionFlow(binary.left);
@@ -2341,12 +2385,26 @@ public class Binder {
         return ArgumentMatch.MATCH;
     }
 
+    // Only branches that can produce the value of the expression receive
+    // its target. A condition, receiver or nested call argument does not.
+    private static boolean anyResult(ExpressionNode expression, Predicate<ExpressionNode> matches) {
+        if (matches.test(expression)) {
+            return true;
+        }
+        return switch (expression) {
+            case ParenthesizedExpressionNode group -> anyResult(group.inner, matches);
+            case BinaryExpressionNode binary -> binary.operator.operator == BinaryOperator.NULL_COALESCING &&
+                    (anyResult(binary.left, matches) || anyResult(binary.right, matches));
+            case ConditionalExpressionNode conditional -> anyResult(conditional.whenTrue, matches) || anyResult(conditional.whenFalse, matches);
+            default -> false;
+        };
+    }
+
     private static boolean canUseTarget(ExpressionNode expression) {
         return switch (expression) {
             case InvocationExpressionNode call -> call.typeArguments == null;
             case ObjectCreationExpressionNode creation -> creation.typeNode instanceof ParameterizedTypeNode type && type.isDiamond();
-            case ParenthesizedExpressionNode group -> canUseTarget(group.inner);
-            case ConditionalExpressionNode conditional -> canUseTarget(conditional.whenTrue) || canUseTarget(conditional.whenFalse);
+            case CollectionExpressionNode ignored -> true;
             default -> false;
         };
     }
@@ -2375,6 +2433,29 @@ public class Binder {
             case BoundObjectCreationExpressionNode creation when creation.constructor instanceof NativeConstructorReference constructor ->
                     includeDeferred ? constructor.getDeferredResult() : constructor.getOpenResult();
             case BoundParenthesizedExpressionNode group -> inferenceResult(group.inner, includeDeferred);
+            case BoundBinaryExpressionNode binary when binary.operator.operation.getOperator() == BinaryOperator.NULL_COALESCING -> {
+                // The wider operand supplies the result. An open factory on
+                // that side may narrow once the surrounding call has a target.
+                if (!binary.left.type.equals(binary.type)) {
+                    yield binary.right.type.equals(binary.type) ? inferenceResult(binary.right, includeDeferred) : null;
+                }
+                TypeSignature left = inferenceResult(binary.left, includeDeferred);
+                if (!binary.right.type.equals(binary.type) ||
+                        binary.right instanceof BoundImplicitCastExpressionNode cast && cast.operand.type == SNever.instance) {
+                    yield left;
+                }
+                yield left != null && inferenceResult(binary.right, includeDeferred) != null ? left : null;
+            }
+            case BoundCollectionExpressionNode collection -> {
+                TypeSignature element = null;
+                for (var item : collection.list) {
+                    element = inferenceResult(item, includeDeferred);
+                    if (element == null) {
+                        yield null;
+                    }
+                }
+                yield element == null ? null : new TypeSignature.Array(element);
+            }
             case BoundConditionalExpressionNode conditional -> {
                 TypeSignature first = inferenceResult(conditional.whenTrue, includeDeferred);
                 yield first != null && first.equals(inferenceResult(conditional.whenFalse, includeDeferred)) ? first : null;
@@ -2390,7 +2471,8 @@ public class Binder {
         Map<Integer, TypeSignature> deferred = new LinkedHashMap<>();
         boolean retryFailed = false;
         for (ExpressionNode argument : node.arguments.getNodes()) {
-            if (canUseTarget(argument)) {
+            if (anyResult(argument, expr -> canUseTarget(expr) ||
+                    expr instanceof BinaryExpressionNode binary && binary.operator.operator == BinaryOperator.NULL_COALESCING)) {
                 int index = arguments.size();
                 ArgumentTrial trial = tryArgument(argument, SUnknown.instance);
                 trials[index] = trial;
@@ -2594,7 +2676,12 @@ public class Binder {
                     noArgumentConversions = false;
                     continue;
                 }
-                arguments.set(i, bindArgumentExpression(node, targeted ? parameter : null, false));
+                // A covariant literal must allocate the parameter's component
+                // class so the callee can store any compatible implementation.
+                boolean literal = parameter.getInputType() instanceof SArrayType &&
+                        !(arguments.get(i) instanceof BoundEmptyCollectionExpressionNode) &&
+                        anyResult(node, CollectionExpressionNode.class::isInstance);
+                arguments.set(i, bindArgumentExpression(node, targeted || literal ? parameter : null, false));
             }
             if (selected == null) {
                 continue;
@@ -2711,6 +2798,10 @@ public class Binder {
     }
 
     private @Nullable BinaryOperationResolveResult resolveBinaryOperation(SType left, BinaryOperator operator, SType right, boolean allowLeftCast) {
+        // A void call cannot be an operand or a conversion target for null.
+        if (left == SVoidType.instance || right == SVoidType.instance) {
+            return null;
+        }
         BinaryOperation operation = resolveDirectBinaryOperation(left, operator, right);
         if (operation != null) {
             return new BinaryOperationResolveResult(operation);
@@ -2800,18 +2891,35 @@ public class Binder {
         return null;
     }
 
-    private BoundExpressionNode bindCollectionExpression(CollectionExpressionNode collection) {
+    private BoundExpressionNode bindCollectionExpression(CollectionExpressionNode collection, @Nullable SType expected) {
+        if (expected != null && expected.getInputType() instanceof SArrayType array && !array.isSyntheticType()) {
+            SArrayType creation = array.getCreationType();
+            if (creation != null) {
+                List<BoundExpressionNode> items = collection.list.getNodes().stream()
+                        .map(item -> bindAndConvert(item, creation.getElementsType())).toList();
+                return new BoundCollectionExpressionNode(collection, creation, items);
+            }
+        }
+        if (expected == SUnknown.instance) {
+            targetDependentReturn = true;
+        }
         if (collection.list.size() == 0) {
             return new BoundEmptyCollectionExpressionNode(collection);
         }
-
-        List<BoundExpressionNode> items = collection.list.getNodes().stream().map(this::bindExpression).toList();
+        List<BoundExpressionNode> items = collection.list.getNodes().stream()
+                .map(item -> bindExpression(item, expected == SUnknown.instance ? expected : null)).toList();
         SType type = items.getFirst().type;
         for (int i = 1; i < items.size(); i++) {
             if (!items.get(i).type.equals(type)) {
                 addDiagnostic(BinderErrors.CannotInferCollectionExpressionTypes, collection.list.getNodeAt(i), type, i, items.get(i).type);
-                break;
+                // A failed trial must not fix a generic parameter to the
+                // first element's type before a destination can be tried.
+                return new BoundCollectionExpressionNode(collection, SUnknown.instance, items);
             }
+        }
+        if (type == SVoidType.instance || type.isSyntheticType() && JavaTypeResolver.elementType(type) != SUnknown.instance) {
+            addDiagnostic(BinderErrors.CannotInferCollectionElementType, collection, type);
+            return new BoundCollectionExpressionNode(collection, SUnknown.instance, items);
         }
 
         return new BoundCollectionExpressionNode(collection, new SArrayType(type), items);

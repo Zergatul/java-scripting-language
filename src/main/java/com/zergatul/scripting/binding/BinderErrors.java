@@ -127,5 +127,7 @@ public class BinderErrors {
 
     public static final ErrorCode AmbiguousMethodReferenceTarget = new ErrorCode("B117", "Multiple overloads accept the method reference. Assign it to a typed variable first.");
 
+    public static final ErrorCode CannotInferCollectionElementType = new ErrorCode("B118", "Cannot infer an array element type from '%s'. Specify an array type.");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

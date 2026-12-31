@@ -697,6 +697,7 @@ public class BinderTreeGenerator {
                 case CONDITIONAL_EXPRESSION -> rewriteAsync((BoundConditionalExpressionNode) node);
                 case PARENTHESIZED_EXPRESSION -> rewriteAsync((BoundParenthesizedExpressionNode) node);
                 case BINARY_EXPRESSION -> rewriteAsync((BoundBinaryExpressionNode) node);
+                case COLLECTION_EXPRESSION -> rewriteAsync((BoundCollectionExpressionNode) node);
                 case OBJECT_CREATION_EXPRESSION -> rewriteAsync((BoundObjectCreationExpressionNode) node);
                 case INDEX_EXPRESSION -> rewriteAsync((BoundIndexExpressionNode) node);
                 case OBJECT_INVOCATION -> rewriteAsync((BoundObjectInvocationExpression) node);
@@ -760,16 +761,8 @@ public class BinderTreeGenerator {
             return value;
         }
 
-        LiftedVariable lVar = new LiftedVariable(new LocalVariable(null, node.left.type, null));
-        LiftedVariable rVar = new LiftedVariable(new LocalVariable(null, node.right.type, null));
-
-        storeExpressionValue(lVar, node.left);
-        storeExpressionValue(rVar, node.right);
-
-        return new BoundBinaryExpressionNode(
-                new BoundNameExpressionNode(lVar),
-                node.operator,
-                new BoundNameExpressionNode(rVar));
+        // A null literal in a comparison has no JVM type for a lifted field.
+        return new BoundBinaryExpressionNode(saveValue(node.left), node.operator, saveValue(node.right));
     }
 
     private BoundExpressionNode rewriteAsync(BoundObjectCreationExpressionNode node) {
@@ -810,16 +803,24 @@ public class BinderTreeGenerator {
                 node.refVariables, node.target, node.getRange());
     }
 
+    private BoundCollectionExpressionNode rewriteAsync(BoundCollectionExpressionNode node) {
+        return new BoundCollectionExpressionNode(node.syntaxNode, node.type, rewriteValues(node.list), node.getRange());
+    }
+
     private BoundArgumentsListNode rewriteArguments(BoundArgumentsListNode node) {
+        return new BoundArgumentsListNode(node.syntaxNode, rewriteValues(node.arguments));
+    }
+
+    private List<BoundExpressionNode> rewriteValues(List<BoundExpressionNode> values) {
         // Evaluate once, left to right. Only values preceding another await
         // need storage in the state machine.
-        int lastAwait = node.arguments.size() - 1;
-        while (lastAwait >= 0 && !isAsync(node.arguments.get(lastAwait))) {
+        int lastAwait = values.size() - 1;
+        while (lastAwait >= 0 && !isAsync(values.get(lastAwait))) {
             lastAwait--;
         }
         List<BoundExpressionNode> arguments = new ArrayList<>();
-        for (int i = 0; i < node.arguments.size(); i++) {
-            BoundExpressionNode argument = node.arguments.get(i);
+        for (int i = 0; i < values.size(); i++) {
+            BoundExpressionNode argument = values.get(i);
             if (argument instanceof BoundRefArgumentExpressionNode) {
                 arguments.add(argument);
             } else if (i < lastAwait) {
@@ -835,7 +836,7 @@ public class BinderTreeGenerator {
                 processVariables(argument);
             }
         }
-        return new BoundArgumentsListNode(node.syntaxNode, arguments);
+        return arguments;
     }
 
     private void evaluateForEffects(BoundExpressionNode expression) {

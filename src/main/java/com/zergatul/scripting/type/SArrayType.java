@@ -111,6 +111,7 @@ public class SArrayType extends SReferenceType {
     @Override
     public List<BinaryOperation> getBinaryOperations() {
         return List.of(
+                new NullCoalescingOperation(this),
                 new AddElementOperation(this),
                 new AddArrayOperation(this));
     }

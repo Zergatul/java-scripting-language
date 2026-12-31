@@ -211,6 +211,50 @@ public class NullCoalescingTests extends ComparatorTest {
     }
 
     @Test
+    public void awaitedCollectionFallbackTest() {
+        var future = compileAsync(ApiRoot.class, """
+                import java.util.*;
+                let rows: List<string>[] = null;
+                let result = rows ?? [
+                    List::of(probe.fallback()),
+                    List::of(await probe.load()),
+                    new ArrayList<>()
+                ];
+                result[2].add("last");
+                let same = result ?? [List::of(await probe.load())];
+                foreach (let row in same) {
+                    stringStorage.add(row.get(0));
+                }
+                """).run();
+        Assertions.assertEquals(2, ApiRoot.probe.calls);
+        Assertions.assertFalse(future.isDone());
+        ApiRoot.probe.pending.complete("loaded");
+        Assertions.assertTrue(future.isDone());
+        future.join();
+        Assertions.assertEquals(2, ApiRoot.probe.calls);
+        Assertions.assertEquals(List.of("fallback", "loaded", "last"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
+    public void awaitedNullComparisonInLiteralTest() {
+        var future = compileAsync(ApiRoot.class, """
+                import java.util.*;
+                let rows: List<string>[] = [
+                    await probe.load() == null ? List::of("missing") : List::of(),
+                    null != await probe.load() ? List::of("present") : List::of()
+                ];
+                stringStorage.add(rows[0].get(0));
+                stringStorage.add(rows[1].get(0));
+                """).run();
+        Assertions.assertEquals(1, ApiRoot.probe.calls);
+        ApiRoot.probe.pending.complete(null);
+        Assertions.assertEquals(2, ApiRoot.probe.calls);
+        ApiRoot.probe.pending.complete("loaded");
+        future.join();
+        Assertions.assertEquals(List.of("missing", "present"), ApiRoot.stringStorage.list);
+    }
+
+    @Test
     public void awaitedThrowFallbackTest() {
         var future = compileAsync(ApiRoot.class, """
                 import java.lang.RuntimeException;
