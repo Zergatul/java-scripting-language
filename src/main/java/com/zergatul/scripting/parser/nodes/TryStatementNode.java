@@ -49,6 +49,7 @@ public class TryStatementNode extends StatementNode {
     @Override
     public List<Locatable> getChildNodes() {
         List<Locatable> children = new ArrayList<>();
+        children.add(keyword);
         children.add(block);
         if (catchClause != null) {
             children.add(catchClause);

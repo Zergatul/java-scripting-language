@@ -30,6 +30,6 @@ public class UnaryExpressionNode extends ExpressionNode {
 
     @Override
     public List<Locatable> getChildNodes() {
-        return List.of(operand);
+        return List.of(operator, operand);
     }
 }

@@ -595,6 +595,33 @@ public class BasicTests extends ParserTestBase {
     }
 
     @Test
+    public void expressionAndPatternSourceTest() {
+        for (String code : List.of(
+                "let value = /* before */ null /* after */;",
+                "let n = - /* sign */ (+value); let flag = !!ready;",
+                "if (value is /* type */ string /* name */ text) { log(text); }",
+                "if (value is not null) { log(value); }")) {
+            comparator.assertEquals(List.of(), parse(code).diagnostics());
+        }
+    }
+
+    @Test
+    public void tryStatementSourceTest() {
+        String code = """
+                function run() {
+                    /* before */ try /* after */ {
+                        start();
+                    } catch (error) {
+                        log(error);
+                    } finally {
+                        stop();
+                    }
+                }
+                """;
+        comparator.assertEquals(List.of(), parse(code).diagnostics());
+    }
+
+    @Test
     public void blockFunctionSourceTest() {
         String code = "function f(): int { return 42; }";
         Assertions.assertEquals(code, parse(code).unit().asFullSource(code));

@@ -32,6 +32,6 @@ public class DeclarationPatternNode extends PatternNode {
 
     @Override
     public List<Locatable> getChildNodes() {
-        return List.of();
+        return List.of(typeNode, identifier);
     }
 }

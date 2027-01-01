@@ -27,6 +27,6 @@ public class NullExpressionNode extends ExpressionNode {
 
     @Override
     public List<Locatable> getChildNodes() {
-        return List.of();
+        return List.of(token);
     }
 }

@@ -11,7 +11,9 @@ public class TreeValidation {
 
     public static void check(LexerOutput lexerOutput, ParserOutput parserOutput, String code) {
         checkLexer(lexerOutput, code);
-        //Assertions.assertEquals(code, parserOutput.unit().asFullSource());
+        if (parserOutput.diagnostics().isEmpty()) {
+            Assertions.assertEquals(code, parserOutput.unit().asFullSource(code));
+        }
     }
 
     public static void checkLexer(LexerOutput lexerOutput, String code) {
