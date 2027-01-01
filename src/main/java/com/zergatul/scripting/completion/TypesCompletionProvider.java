@@ -42,6 +42,10 @@ public class TypesCompletionProvider<T> extends AbstractCompletionProvider<T> {
         }
 
         List<T> suggestions = new ArrayList<>();
+        boolean javaAllowed = parameters.getInteropPolicy() == null || parameters.getInteropPolicy().isJavaTypeUsageAllowed();
+        if (javaAllowed) {
+            suggestions.add(factory.getJavaTypeSuggestion(new ClassSuggestion("Java::", ClassSuggestionType.PACKAGE)));
+        }
         if (!baseType) {
             for (SType type : PREDEFINED_TYPES) {
                 suggestions.addAll(factory.getTypeSuggestion(type));
@@ -79,8 +83,7 @@ public class TypesCompletionProvider<T> extends AbstractCompletionProvider<T> {
             }
         }
 
-        if (provider != null && !packages.isEmpty() &&
-                (parameters.getInteropPolicy() == null || parameters.getInteropPolicy().isJavaTypeUsageAllowed())) {
+        if (javaAllowed && provider != null && !packages.isEmpty()) {
             // A name in two wildcard packages requires an explicit import to be usable.
             Set<String> candidates = new LinkedHashSet<>();
             for (String prefix : packages) {

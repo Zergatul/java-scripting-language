@@ -8,7 +8,8 @@ import com.zergatul.scripting.binding.nodes.*;
 import com.zergatul.scripting.binding.nodes.BoundNodeType;
 import com.zergatul.scripting.lexer.Token;
 import com.zergatul.scripting.lexer.TokenType;
-import com.zergatul.scripting.parser.nodes.CustomTypeNode;
+import com.zergatul.scripting.parser.nodes.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -104,8 +105,34 @@ public class CompletionContext {
             }
             return new CompletionContext(ContextType.NO_CODE, line, column);
         } else {
-            return new CompletionContext(entry, line, column);
+            return new CompletionContext(entry, line, column).recoverNewExpression();
         }
+    }
+
+    // Whitespace after new can put the cursor on an enclosing assignment, call,
+    // or block. Look through conversions and other wrappers at the preceding token.
+    private CompletionContext recoverNewExpression() {
+        if (prev == null || prev.isMissing()) {
+            return this;
+        }
+        TextRange range = prev.getRange();
+        SearchEntry last = find(entry, prev, range.getLine2(), range.getColumn2());
+        if (last == null || !(last.node instanceof BoundInvalidExpressionNode invalid) ||
+                invalid.syntaxNode == null || invalid.syntaxNode.nodes.isEmpty() ||
+                !(invalid.syntaxNode.nodes.getFirst() instanceof Token keyword) || !keyword.is(TokenType.NEW)) {
+            return this;
+        }
+
+        Token token = switch (invalid.syntaxNode.nodes.getLast()) {
+            case Token t -> t;
+            case CustomTypeNode type -> type.token;
+            case PredefinedTypeNode type -> type.token;
+            default -> null;
+        };
+        if (token != null && token.getTrailingTrivia().stream().anyMatch(t -> t.getRange().containsOrEnds(line, column))) {
+            return new CompletionContext(last, range.getLine2(), range.getColumn2());
+        }
+        return this;
     }
 
     public CompletionContext up() {
@@ -135,7 +162,7 @@ public class CompletionContext {
             return false;
         }
         SearchEntry owner = entry.node instanceof BoundTypeNode ? entry.parent : entry;
-        return owner.node instanceof BoundClassNode clazz && clazz.syntaxNode.colon != null &&
+        return !(entry.node instanceof BoundJavaTypeNode) && owner.node instanceof BoundClassNode clazz && clazz.syntaxNode.colon != null &&
                 TextRange.isBetween(line, column, clazz.syntaxNode.colon, clazz.syntaxNode.openBrace);
     }
 
@@ -540,6 +567,36 @@ public class CompletionContext {
         };
     }
 
+    // Until '(' or '[' is typed, the parser keeps the type on an invalid new expression.
+    @Nullable TypeNode incompleteNewType() {
+        if (entry == null || !(entry.node instanceof BoundInvalidExpressionNode invalid) ||
+                invalid.syntaxNode == null || invalid.syntaxNode.nodes.size() != 2 ||
+                !(invalid.syntaxNode.nodes.getFirst() instanceof Token keyword) || !keyword.is(TokenType.NEW) ||
+                !(invalid.syntaxNode.nodes.getLast() instanceof TypeNode typeNode)) {
+            return null;
+        }
+        return typeAtCursor(typeNode);
+    }
+
+    private @Nullable TypeNode typeAtCursor(ParserNode node) {
+        for (var child : node.getChildNodes()) {
+            if (child instanceof ParserNode nested && child.getRange().containsOrEnds(line, column)) {
+                TypeNode found = typeAtCursor(nested);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return node instanceof TypeNode type && node.getRange().containsOrEnds(line, column) ? type : null;
+    }
+
+    private boolean afterNewKeyword() {
+        return entry.node instanceof BoundInvalidExpressionNode invalid &&
+                invalid.syntaxNode != null && invalid.syntaxNode.nodes.size() == 1 &&
+                invalid.syntaxNode.nodes.getFirst() instanceof Token token && token.is(TokenType.NEW) &&
+                token.getRange().isBefore(line, column);
+    }
+
     private boolean canTypeInternal() {
         if (canUnitMember()) {
             return true;
@@ -547,6 +604,10 @@ public class CompletionContext {
 
         if (entry == null) {
             return false;
+        }
+
+        if (afterNewKeyword()) {
+            return true;
         }
 
         return switch (entry.node.getNodeType()) {
@@ -634,16 +695,11 @@ public class CompletionContext {
             }
 
             case INVALID_EXPRESSION -> {
-                BoundInvalidExpressionNode invalidExpression = (BoundInvalidExpressionNode) entry.node;
-                if (invalidExpression.syntaxNode != null) {
-                    if (invalidExpression.syntaxNode.nodes.size() == 1 && invalidExpression.syntaxNode.nodes.getFirst() instanceof Token token) {
-                        yield token.is(TokenType.NEW) && token.getRange().isBefore(line, column);
-                    }
-                    if (invalidExpression.syntaxNode.nodes.size() == 2 && invalidExpression.syntaxNode.nodes.getLast() instanceof CustomTypeNode custom) {
-                        yield custom.getRange().containsOrEnds(line, column);
-                    }
+                TypeNode type = incompleteNewType();
+                if (type instanceof ParameterizedTypeNode generic) {
+                    yield TextRange.isBetween2(line, column, generic.open, generic.close);
                 }
-                yield false;
+                yield type instanceof CustomTypeNode || type instanceof InvalidTypeNode || type instanceof PredefinedTypeNode;
             }
 
             default -> canStatement();
@@ -655,7 +711,7 @@ public class CompletionContext {
     }
 
     private boolean canVoidInternal() {
-        if (entry == null) {
+        if (entry == null || entry.node instanceof BoundJavaTypeNode) {
             return false;
         }
 

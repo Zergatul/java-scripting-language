@@ -10,6 +10,7 @@ import com.zergatul.scripting.compiler.JavaInteropPolicy;
 import com.zergatul.scripting.lexer.Token;
 import com.zergatul.scripting.lexer.TokenType;
 import com.zergatul.scripting.parser.nodes.JavaQualifiedTypeNameNode;
+import com.zergatul.scripting.parser.nodes.JavaTypeNode;
 
 import java.util.List;
 
@@ -30,12 +31,12 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
             start = imported.syntaxNode.keyword;
             name = imported.syntaxNode.name;
         } else {
-            BoundJavaTypeNode javaType = getJavaType(context);
+            JavaTypeNode javaType = getJavaType(context);
             if (javaType == null) {
                 return List.of();
             }
-            start = javaType.syntaxNode.separator;
-            name = javaType.syntaxNode.name;
+            start = javaType.separator;
+            name = javaType.name;
         }
 
         if (!TextRange.isBetween2(context.line, context.column, start.getRange(), name.getRange().getEnd())) {
@@ -53,18 +54,18 @@ public class JavaTypeCompletionProvider<T> extends AbstractCompletionProvider<T>
                 .toList();
     }
 
-    private static BoundJavaTypeNode getJavaType(CompletionContext context) {
+    private static JavaTypeNode getJavaType(CompletionContext context) {
         if (context.entry == null) {
             return null;
         }
         if (context.entry.node instanceof BoundJavaTypeNode javaType) {
-            return javaType;
+            return javaType.syntaxNode;
         }
         if (context.entry.node instanceof BoundStaticReferenceExpression staticReference &&
                 staticReference.typeNode instanceof BoundJavaTypeNode javaType) {
-            return javaType;
+            return javaType.syntaxNode;
         }
-        return null;
+        return context.incompleteNewType() instanceof JavaTypeNode javaType ? javaType : null;
     }
 
     private static String getPrefix(String code, JavaQualifiedTypeNameNode name, int line, int column) {

@@ -1,5 +1,10 @@
 package com.zergatul.scripting.tests.completion;
 
+import com.zergatul.scripting.analysis.Analyzer;
+import com.zergatul.scripting.compiler.CompilationParametersBuilder;
+import com.zergatul.scripting.compiler.JavaInteropPolicy;
+import com.zergatul.scripting.completion.CompletionProviderFactory;
+import com.zergatul.scripting.completion.SuggestionInfoFactory;
 import com.zergatul.scripting.completion.ClassSuggestion;
 import com.zergatul.scripting.completion.ClassSuggestionType;
 import com.zergatul.scripting.completion.JavaInteropSuggestionProvider;
@@ -28,6 +33,7 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.function.Function;
 
+import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.javaPrefix;
 import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.types;
 
 public class JavaTypeTests {
@@ -61,7 +67,7 @@ public class JavaTypeTests {
     @Test
     public void importedBaseTypeTest() {
         assertSuggestions("import java.util.ArrayList; class Items : <cursor> {}",
-                context -> List.of(new JavaTypeNameSuggestion(new ClassSuggestion("ArrayList", ClassSuggestionType.CLASS))));
+                context -> List.of(javaPrefix, new JavaTypeNameSuggestion(new ClassSuggestion("ArrayList", ClassSuggestionType.CLASS))));
     }
 
     @Test
@@ -76,6 +82,43 @@ public class JavaTypeTests {
         CompletionTestHelper.assertSuggestions(
                 ApiRoot.class, "import java.util.*; import java.sql.*; let x: <cursor>;", provider,
                 context -> Lists.of(types, new JavaTypeNameSuggestion(list)));
+    }
+
+    @Test
+    public void incompleteCreationTest() {
+        assertJavaTypeSuggestions("let list = new Java::<cursor>", "");
+        assertJavaTypeSuggestions("let list = new Java::java.util.<cursor>", "java.util");
+        assertJavaTypeSuggestions("let list = new Java::java.util.Arr<cursor>;", "java.util");
+        assertJavaTypeSuggestions("new Java::java.util.Arr<cursor><string>", "java.util");
+        assertJavaTypeSuggestions("new Java::java.util.List<Java::java.lang.<cursor>>", "java.lang");
+        assertJavaTypeSuggestions("new Java::java.util.<cursor>();", "java.util");
+        assertSuggestions("new Java::java.util.List<<cursor>>", context -> types);
+        assertSuggestions("let list = new <cursor>;", context -> types);
+    }
+
+    @Test
+    public void newAfterWhitespaceTest() {
+        for (String code : List.of(
+                "let x = 1; x = new <cursor>;",
+                "x = 1 + new <cursor>;",
+                "x = new A <cursor>;",
+                "x += new <cursor>;",
+                "return new <cursor>;",
+                "throw new <cursor>;",
+                "if (new <cursor>) {}",
+                "let y = true ? new <cursor> : 1;",
+                "let y = (new <cursor>);",
+                "let y = [new <cursor>];",
+                "function f(): int = new <cursor>;",
+                "{ let y = new <cursor> }")) {
+            assertSuggestions(code, context -> types);
+        }
+    }
+
+    @Test
+    public void qualifiedDeclarationTest() {
+        assertJavaTypeSuggestions("function f(): Java::java.util.<cursor>", "java.util");
+        assertJavaTypeSuggestions("class C : Java::java.util.<cursor> {}", "java.util");
     }
 
     @Test
@@ -116,6 +159,24 @@ public class JavaTypeTests {
     @Test
     public void dollarIsNotSeparatorTest() {
         assertJavaTypeSuggestions("Java::com.example.Outer$In<cursor>", "com.example");
+    }
+
+    @Test
+    public void disabledInteropTest() {
+        var parameters = new CompilationParametersBuilder().setRoot(ApiRoot.class).setPolicy(new JavaInteropPolicy() {
+            public boolean isMethodVisible(Method method) { return true; }
+            public boolean isJavaTypeUsageAllowed() { return false; }
+            public String getJavaTypeUsageError() { return "Disabled"; }
+            public ClassLoader getClassLoader() { return getClass().getClassLoader(); }
+        }).build();
+        var factory = new CompletionProviderFactory<>(new SuggestionInfoFactory(), prefix -> {
+            throw new AssertionError("Unexpected Java lookup: " + prefix);
+        });
+        for (String code : List.of("let a = new ", "let a = new Java::java.util.", "let a: ", "import java.")) {
+            var output = new Analyzer().analyze(code, parameters).binderOutput();
+            var suggestions = factory.getSuggestions(parameters, output, 1, code.length() + 1);
+            Assertions.assertFalse(suggestions.stream().anyMatch(item -> item.insertText().equals("Java::")));
+        }
     }
 
     @Test

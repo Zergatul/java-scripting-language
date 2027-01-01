@@ -213,6 +213,7 @@ public class ClassTests {
                 class ClassB : <cursor>
                 """,
                 context -> List.of(
+                        javaPrefix,
                         new ClassSuggestion(context, "ClassA")));
     }
 
@@ -224,6 +225,7 @@ public class ClassTests {
                 let x = 123;
                 """,
                 context -> List.of(
+                        javaPrefix,
                         new ClassSuggestion(context, "ClassA")));
     }
 
@@ -234,6 +236,7 @@ public class ClassTests {
                 class ClassB : C<cursor> {}
                 """,
                 context -> List.of(
+                        javaPrefix,
                         new ClassSuggestion(context, "ClassA")));
     }
 
@@ -245,6 +248,7 @@ public class ClassTests {
                 class ClassB : <cursor>
                 """,
                 context -> List.of(
+                        javaPrefix,
                         new ClassSuggestion(context, "ClassA"),
                         new TypeAliasSuggestion(new SAliasType("Runnable", SType.fromJavaType(Runnable.class)))));
     }
@@ -257,6 +261,7 @@ public class ClassTests {
                 class ClassB : ClassA, <cursor>
                 """,
                 context -> List.of(
+                        javaPrefix,
                         new ClassSuggestion(context, "ClassA"),
                         new TypeAliasSuggestion(new SAliasType("Runnable", SType.fromJavaType(Runnable.class)))));
     }

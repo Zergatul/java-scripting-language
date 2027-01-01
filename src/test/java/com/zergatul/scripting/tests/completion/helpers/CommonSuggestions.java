@@ -1,6 +1,9 @@
 package com.zergatul.scripting.tests.completion.helpers;
 
+import com.zergatul.scripting.completion.ClassSuggestion;
+import com.zergatul.scripting.completion.ClassSuggestionType;
 import com.zergatul.scripting.lexer.TokenType;
+import com.zergatul.scripting.tests.completion.suggestions.JavaTypeNameSuggestion;
 import com.zergatul.scripting.runtime.RuntimeType;
 import com.zergatul.scripting.tests.completion.suggestions.CustomTypeSuggestion;
 import com.zergatul.scripting.tests.completion.suggestions.KeywordSuggestion;
@@ -26,7 +29,10 @@ public class CommonSuggestions {
             new KeywordSuggestion(TokenType.EXTENSION),
             new KeywordSuggestion(TokenType.TYPE));
 
+    public static final Suggestion javaPrefix = new JavaTypeNameSuggestion(new ClassSuggestion("Java::", ClassSuggestionType.PACKAGE));
+
     public static final List<Suggestion> types = List.of(
+            javaPrefix,
             new TypeSuggestion(SBoolean.instance),
             new TypeSuggestion(SInt8.instance),
             new TypeSuggestion(SInt16.instance),
