@@ -724,15 +724,12 @@ public class Compiler {
         unit.statements.accept(treeVisitor);
         List<BoundVariableDeclarationNode> prepend = new ArrayList<>();
         for (Variable variable : treeVisitor.getParameters()) {
-            int parameterStackIndex;
-            if (variable instanceof LiftedVariable lifted) {
-                parameterStackIndex = indexes[((ExternalParameter) lifted.getUnderlying()).getIndex()];
-            } else if (variable instanceof ExternalParameter external) {
-                parameterStackIndex = indexes[external.getIndex()];
-                external.setStackIndex(parameterStackIndex);
-            } else {
+            Variable parameter = variable instanceof LiftedVariable lifted ? lifted.getUnderlying() : variable;
+            if (!(parameter instanceof ExternalParameter external)) {
                 throw new InternalException();
             }
+            int parameterStackIndex = indexes[external.getIndex()];
+            external.setStackIndex(parameterStackIndex);
 
             BoundVariableDeclarationNode declaration = new BoundVariableDeclarationNode(
                     new BoundNameExpressionNode(new MutableSymbolRef(variable)),

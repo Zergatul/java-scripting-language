@@ -74,6 +74,24 @@ public class CompileConsumerTests {
     }
 
     @Test
+    public void captureAfterLongParameterTest() {
+        LongIntConsumer program = compile("run.once(() => intStorage.add(value));", LongIntConsumer.class);
+        program.accept(1L, 42);
+        program.accept(2L, 17);
+        Assertions.assertEquals(List.of(42, 17), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void captureAfterDoubleParameterTest() {
+        DoubleIntConsumer program = compile("""
+                intStorage.add(value);
+                run.once(() => run.once(() => intStorage.add(value + 1)));
+                """, DoubleIntConsumer.class);
+        program.accept(1.5, 23);
+        Assertions.assertEquals(List.of(23, 24), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void await1Test() {
         String code = """
                 intStorage.add(value);
@@ -212,6 +230,14 @@ public class CompileConsumerTests {
     @FunctionalInterface
     public interface AsyncIntConsumer {
         CompletableFuture<?> accept(int value);
+    }
+
+    public interface LongIntConsumer {
+        void accept(long prefix, int value);
+    }
+
+    public interface DoubleIntConsumer {
+        void accept(double prefix, int value);
     }
 
     public interface AsyncLongIntConsumer {
