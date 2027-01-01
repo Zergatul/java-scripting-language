@@ -230,7 +230,7 @@ public sealed interface TypeSignature {
 
         @Override
         public String toString() {
-            String name = owner == null ? "Java::" + rawType.getName() : owner + "$" + rawType.getSimpleName();
+            String name = owner == null ? SClassType.displayName(rawType) : owner + "$" + rawType.getSimpleName();
             return arguments.isEmpty() ? name :
                     name + arguments.stream().map(Object::toString).collect(Collectors.joining(", ", "<", ">"));
         }

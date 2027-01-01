@@ -1,6 +1,7 @@
 package com.zergatul.scripting.tests.completion;
 
 import com.zergatul.scripting.HideObjectMethods;
+import com.zergatul.scripting.ScriptApi;
 import com.zergatul.scripting.tests.completion.helpers.CompletionTestHelper;
 import com.zergatul.scripting.tests.completion.helpers.Lists;
 import com.zergatul.scripting.tests.completion.helpers.TestCompletionContext;
@@ -246,6 +247,19 @@ public class ObjectMemberTests {
                 context -> List.of(PropertySuggestion.getInstance(int[].class, "length")));
         assertSuggestions("let f: int => int = x => x; f.<cursor>", context -> List.of());
     }
+
+    @Test
+    public void inheritedScriptApiTest() {
+        assertSuggestions("let obj = new Java::com.zergatul.scripting.tests.completion.ObjectMemberTests$ChildApi(); obj.<cursor>",
+                context -> List.of(MethodSuggestion.getInstance(BaseApi.class, "work")));
+    }
+
+    @ScriptApi
+    public static class BaseApi {
+        public void work() {}
+    }
+
+    public static class ChildApi extends BaseApi {}
 
     private void assertSuggestions(String code, Function<TestCompletionContext, List<Suggestion>> expectedFactory) {
         CompletionTestHelper.assertSuggestions(ApiRoot.class, code, expectedFactory);

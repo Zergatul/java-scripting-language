@@ -2,6 +2,7 @@ package com.zergatul.scripting.type;
 
 import com.zergatul.scripting.Getter;
 import com.zergatul.scripting.InterfaceHelper;
+import com.zergatul.scripting.ScriptApi;
 import com.zergatul.scripting.Setter;
 import com.zergatul.scripting.type.TypeSignature.Parameterized;
 import com.zergatul.scripting.type.operation.BinaryOperation;
@@ -344,6 +345,10 @@ public class SClassType extends SReferenceType {
 
     @Override
     public String toString() {
-        return signature == null ? "Java::" + clazz.getName() : signature.toString();
+        return signature == null ? displayName(clazz) : signature.toString();
+    }
+
+    static String displayName(Class<?> clazz) {
+        return clazz.isAnnotationPresent(ScriptApi.class) ? clazz.getSimpleName() : "Java::" + clazz.getName();
     }
 }

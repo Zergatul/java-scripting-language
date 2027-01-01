@@ -1,6 +1,7 @@
 package com.zergatul.scripting.formatting;
 
 import com.zergatul.scripting.InternalException;
+import com.zergatul.scripting.ScriptApi;
 import com.zergatul.scripting.type.*;
 
 import java.util.HashSet;
@@ -18,7 +19,8 @@ public class TypeDisplayFormatter {
     }
 
     public TypeDisplayFormatter(Function<Class<?>, String> classNameFormatter) {
-        this.classNameFormatter = classNameFormatter;
+        this.classNameFormatter = clazz -> clazz.isAnnotationPresent(ScriptApi.class) ?
+                clazz.getSimpleName() : classNameFormatter.apply(clazz);
     }
 
     public String format(SType type) {

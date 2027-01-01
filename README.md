@@ -1106,6 +1106,11 @@ To hide these methods from completion, annotate the Java API class with `@HideOb
 The annotation applies to subclasses and keeps explicit overrides visible.
 Built-in script types already hide inherited `Object` methods from completion.
 
+For host objects such as `player`, annotate the Java class with `@ScriptApi` to also display
+its simple name in diagnostics and editor hints. Subclasses inherit the annotation.
+Scripts can use `let p = player;` without gaining a new type name such as `PlayerApi`.
+Explicit Java interop still follows the host's usual policy.
+
 #### Accessing Private Members
 To write complex scripts you often have to access private members.
 Language supports unique syntax to simplify this process:

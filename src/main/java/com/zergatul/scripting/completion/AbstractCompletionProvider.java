@@ -1,6 +1,7 @@
 package com.zergatul.scripting.completion;
 
 import com.zergatul.scripting.HideObjectMethods;
+import com.zergatul.scripting.ScriptApi;
 import com.zergatul.scripting.binding.BinderOutput;
 import com.zergatul.scripting.compiler.CompilationParameters;
 import com.zergatul.scripting.compiler.JavaInteropPolicy;
@@ -37,7 +38,8 @@ public abstract class AbstractCompletionProvider<T> {
             receiver = declared.getBaseType();
         }
         if (receiver instanceof SClassType || receiver instanceof SCustomType) {
-            return receiver.getJavaClass().isAnnotationPresent(HideObjectMethods.class);
+            Class<?> clazz = receiver.getJavaClass();
+            return clazz.isAnnotationPresent(HideObjectMethods.class) || clazz.isAnnotationPresent(ScriptApi.class);
         }
         // Built-in types expose a curated set of suggestions.
         return true;

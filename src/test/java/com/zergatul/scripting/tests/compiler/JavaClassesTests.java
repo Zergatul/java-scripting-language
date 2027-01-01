@@ -1,6 +1,7 @@
 package com.zergatul.scripting.tests.compiler;
 
 import com.zergatul.scripting.HideObjectMethods;
+import com.zergatul.scripting.ScriptApi;
 import com.zergatul.scripting.binding.BinderErrors;
 import com.zergatul.scripting.tests.compiler.helpers.BoolStorage;
 import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
@@ -102,6 +103,14 @@ public class JavaClassesTests extends ComparatorTest {
                 """, "⟦⟧", BinderErrors.MethodAlreadyDeclared);
     }
 
+    @Test
+    public void scriptApiDisplayNameTest() {
+        comparator.assertDiagnostics(ApiRoot.class, "let obj = class3; obj.⟦missing⟧();",
+                "⟦⟧", BinderErrors.MemberDoesNotExist, "Class3", "missing");
+        comparator.assertDiagnostics(ApiRoot.class, "let obj: ⟦Class3⟧ = class3;",
+                "⟦⟧", BinderErrors.TypeNotDefined, "Class3");
+    }
+
     public interface Named {
         String toString();
     }
@@ -122,6 +131,7 @@ public class JavaClassesTests extends ComparatorTest {
     }
 
     @SuppressWarnings("unused")
+    @ScriptApi
     public static class Class2 extends Class1 {
         public void do2(int value) {
             ApiRoot.intStorage.add(10 + value);
