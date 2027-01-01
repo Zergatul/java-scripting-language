@@ -29,6 +29,82 @@ public class ClassBinaryOperationTests extends ComparatorTest {
     }
 
     @Test
+    public void incompatibleCompoundResultTest() {
+        for (String statement : List.of(
+                "a += a;", "a -= a;", "items[0] += a;", "holder.value -= a;",
+                "let n = 1; n *= a;", "let n = 1L; n += a;", "let n = (1).toInt8(); n -= a;")) {
+            var diagnostics = getDiagnostics(ApiRoot.class, """
+                    class Foo {
+                        operator [+](a: Foo, b: Foo): int = 1;
+                        operator [-](a: Foo, b: Foo): string = "text";
+                        operator [*](n: int, a: Foo): long = 1L;
+                        operator [+](n: long, a: Foo): int = 1;
+                        operator [-](n: int8, a: Foo): int = 1000;
+                    }
+                    class Holder { value: Foo; }
+                    let a = new Foo();
+                    let items = [a];
+                    let holder = new Holder();
+                    """ + statement);
+            Assertions.assertEquals(List.of(BinderErrors.AugmentedAssignmentInvalidType.code()),
+                    diagnostics.stream().map(d -> d.code).toList(), statement);
+        }
+    }
+
+    @Test
+    public void compoundResultIntegerWideningTest() {
+        compile(ApiRoot.class, """
+                class Foo {
+                    operator [+](n: int, a: Foo): int8 = (7).toInt8();
+                    operator [-](n: int, a: Foo): int16 = (300).toInt16();
+                    operator [+](n: int16, a: Foo): int8 = (8).toInt8();
+                }
+                extension(int) {
+                    operator [*](n: int, a: Foo): char = 'A';
+                }
+                let a = new Foo();
+                let n = 1;
+                n += a;
+                intStorage.add(n);
+                n -= a;
+                intStorage.add(n);
+                n *= a;
+                intStorage.add(n);
+                let small = (1).toInt16();
+                small += a;
+                intStorage.add(small);
+                """).run();
+        Assertions.assertEquals(List.of(7, 300, 65, 8), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void compoundResultNarrowIntegersTest() {
+        compile(ApiRoot.class, """
+                let a = (2).toInt8();
+                let b = (3).toInt16();
+                a += a;
+                b *= b;
+                intStorage.add(a);
+                intStorage.add(b);
+                """).run();
+        Assertions.assertEquals(List.of(4, 9), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void compoundResultSubtypeTest() {
+        compile(ApiRoot.class, """
+                class Base {
+                    operator [+](a: Base, b: Base): Child = new Child();
+                }
+                class Child : Base {}
+                let value = new Base();
+                value += value;
+                boolStorage.add(value is Child);
+                """).run();
+        Assertions.assertEquals(List.of(true), ApiRoot.boolStorage.list);
+    }
+
+    @Test
     public void basicTest() {
         String code = """
                 class Vec2 {

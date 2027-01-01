@@ -61,6 +61,33 @@ public class IsExpressionDeclarationPatternTests extends ComparatorTest {
     }
 
     @Test
+    public void untypedPatternInputTest() {
+        for (String statement : List.of(
+                "let result = ⟦g⟧ is null;",
+                "if (⟦intStorage.add⟧ is not string) {}",
+                "if (⟦(x => x)⟧ is int number) { intStorage.add(number); }",
+                "let result = ⟦[]⟧ is int[];")) {
+            comparator.assertDiagnostics(ApiRoot.class, "function g(): void {} " + statement,
+                    new MarkedDiagnostic("⟦⟧", BinderErrors.RuntimeOperandNeedsType));
+        }
+    }
+
+    @Test
+    public void typedPatternInputTest() {
+        compile(ApiRoot.class, """
+                function g(): void {}
+                let action: () => void = g;
+                let identity: int => int = x => x;
+                let values: int[] = [];
+                boolStorage.add(action is not null);
+                boolStorage.add(identity is not null);
+                boolStorage.add(values is int[]);
+                boolStorage.add(null is null);
+                """).run();
+        Assertions.assertEquals(List.of(true, true, true, true), ApiRoot.boolStorage.list);
+    }
+
+    @Test
     public void declarationWithoutScopeTest() {
         for (String code : List.of(
                 "let result = 1 is int number;",

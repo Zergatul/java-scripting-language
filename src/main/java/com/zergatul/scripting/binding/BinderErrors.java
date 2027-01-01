@@ -29,7 +29,7 @@ public class BinderErrors {
     public static final ErrorCode NotFunction = new ErrorCode("B025", "Not a function");
     public static final ErrorCode CannotCastArgument = new ErrorCode("B026", "Argument '%d' cannot convert from '%s' to '%s'");
     public static final ErrorCode EmptyReturnStatement = new ErrorCode("B027", "Cannot return void");
-    public static final ErrorCode AugmentedAssignmentInvalidType = new ErrorCode("B030", "'%s' operator on types '%s' and '%s' returns '%s', and it does not match with left side");
+    public static final ErrorCode AugmentedAssignmentInvalidType = new ErrorCode("B030", "Operator '%s' on types '%s' and '%s' returns '%s', which cannot be stored in '%2$s' by compound assignment");
     public static final ErrorCode NotAllPathReturnValue = new ErrorCode("B031", "Not all code paths return a value");
     public static final ErrorCode CannotAwaitNonFuture = new ErrorCode("B032", "Only expressions with type Future<?> can be awaited");
     public static final ErrorCode InvalidCallee = new ErrorCode("B033", "Cannot call %s");
@@ -128,6 +128,10 @@ public class BinderErrors {
     public static final ErrorCode CannotInferCollectionElementType = new ErrorCode("B118", "Cannot infer an array element type from '%s'. Specify an array type.");
 
     public static final ErrorCode VoidPatternInput = new ErrorCode("B119", "Cannot apply 'is' to a void expression");
+
+    public static final ErrorCode VoidCastInput = new ErrorCode("B120", "Cannot cast a void expression");
+
+    public static final ErrorCode RuntimeOperandNeedsType = new ErrorCode("B121", "This expression needs a target type. Assign it to an explicitly typed variable first.");
 
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

@@ -686,13 +686,13 @@ public class Binder {
             result = resolveBinaryOperation(left.type, operator, right.type, false);
         }
 
-        if (result == null || !canStoreCompoundResult(left.type, result.operation.getResultType())) {
-            addDiagnostic(
-                    BinderErrors.BinaryOperatorNotDefined,
-                    operatorNode,
-                    operator,
-                    left.type.toString(),
-                    right.type.toString());
+        if (result == null || !canStoreCompoundResult(left.type, result.operation)) {
+            if (result == null) {
+                addDiagnostic(BinderErrors.BinaryOperatorNotDefined, operatorNode, operator, left.type, right.type);
+            } else {
+                addDiagnostic(BinderErrors.AugmentedAssignmentInvalidType, operatorNode,
+                        operator, left.type, right.type, result.operation.getResultType());
+            }
             return new BoundAugmentedAssignmentStatementNode(
                     statement,
                     left,
@@ -713,17 +713,26 @@ public class Binder {
                 right);
     }
 
-    private boolean canStoreCompoundResult(SType destination, SType result) {
-        if (result == SUnknown.instance) {
+    private boolean canStoreCompoundResult(SType destination, BinaryOperation operation) {
+        SType result = operation.getResultType();
+        if (destination == SUnknown.instance || result == SUnknown.instance || result.isInstanceOf(destination)) {
             return true;
         }
-        // In particular, string concatenation must not store a String into a numeric slot.
-        if (destination instanceof SValueType) {
-            return result instanceof SValueType;
+        if (!(result instanceof SValueType value)) {
+            return false;
         }
-        SBoxedType boxed = SBoxedType.of(destination);
-        return boxed == null || (result instanceof SValueType value ?
-                value.getBoxed() == boxed : result.isInstanceOf(destination));
+        // Compound assignments emit boxing but no other conversion instructions.
+        // Widening between JVM int operands needs no extra bytecode.
+        if (destination instanceof SValueType && value.getStoreInst() == destination.getStoreInst() &&
+                SType.implicitCastTo(value, destination) != null) {
+            return true;
+        }
+        // Built-in int8 and int16 arithmetic produces an int on the JVM stack.
+        if (operation instanceof SingleInstructionBinaryOperation && result == SInt.instance &&
+                (destination == SInt8.instance || destination == SInt16.instance)) {
+            return true;
+        }
+        return value.getBoxed() == SBoxedType.of(destination);
     }
 
     private BoundVariableDeclarationNode bindVariableDeclaration(VariableDeclarationNode variableDeclaration) {
@@ -1316,11 +1325,20 @@ public class Binder {
                 flow.allLocals());
     }
 
-    private ConditionFlow bindIsExpressionAsCondition(IsExpressionNode is) {
-        BoundExpressionNode expression = bindExpression(is.expression);
+    private BoundExpressionNode bindRuntimeOperand(ExpressionNode node, ErrorCode voidError) {
+        BoundExpressionNode expression = bindExpression(node);
         if (expression.type == SVoidType.instance) {
-            addDiagnostic(BinderErrors.VoidPatternInput, expression);
+            addDiagnostic(voidError, expression);
+        } else if (expression.type instanceof SMethodGroup || expression.type instanceof SUnconvertedLambda ||
+                expression.type == SEmptyCollection.instance) {
+            // A runtime check cannot supply the target type needed to create the value.
+            addDiagnostic(BinderErrors.RuntimeOperandNeedsType, expression);
         }
+        return expression;
+    }
+
+    private ConditionFlow bindIsExpressionAsCondition(IsExpressionNode is) {
+        BoundExpressionNode expression = bindRuntimeOperand(is.expression, BinderErrors.VoidPatternInput);
         PatternFlow flow = bindPattern(is.pattern);
         return new ConditionFlow(
                 new BoundIsExpressionNode(is, expression, flow.pattern),
@@ -1458,7 +1476,7 @@ public class Binder {
     }
 
     private BoundTypeCastExpressionNode bindTypeCastExpression(TypeCastExpressionNode test) {
-        BoundExpressionNode expression = bindExpression(test.expression);
+        BoundExpressionNode expression = bindRuntimeOperand(test.expression, BinderErrors.VoidCastInput);
         BoundTypeNode type = bindRuntimeType(test.type);
         return new BoundTypeCastExpressionNode(test, expression, type);
     }
@@ -3313,7 +3331,7 @@ public class Binder {
     }
 
     private BoundMetaCastExpressionNode bindMetaCastExpression(MetaCastExpressionNode meta) {
-        BoundExpressionNode expression = bindExpression(meta.expression);
+        BoundExpressionNode expression = bindRuntimeOperand(meta.expression, BinderErrors.VoidCastInput);
         BoundTypeNode type = bindType(meta.type);
         return new BoundMetaCastExpressionNode(meta, expression, type);
     }

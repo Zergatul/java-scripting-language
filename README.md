@@ -393,6 +393,16 @@ async function waitForChestAndCountItems(itemId: string): int {
 ```
 
 ### Type Check/Cast
+The operators `is`, `as` and `#cast` require a value. A `void` call produces no value.
+Give a method reference, lambda or empty array literal a type before checking or casting it.
+
+```ts
+let doubleIt: int => int = x => x * 2;
+let items: int[] = [];
+let hasCallback = doubleIt is not null;
+let isArray = items is int[];
+```
+
 ```c#
 let x = api.getSomething();
 if (x is ItemStack stack) {
@@ -427,7 +437,7 @@ let x = #cast(getInt(), int); // x is 10
 ```
 
 ### `is` operator and pattern matching
-The `is` operator supports basic pattern matching. Its left operand must produce a value, so the compiler rejects calls that return `void`.
+The `is` operator supports basic pattern matching.
 ```c#
 type Object = Java::java.lang.Object;
 // ...
@@ -709,6 +719,9 @@ let v2 = new Vec2(3, 4);
 let v3 = v1 + v2;
 if (v2 == new Vec2(0, 0)) { /* ... */ }
 ```
+
+For a compound assignment such as `a += b`, the result of `a + b` must fit back into `a`.
+If the overload returns a different, incompatible type, use `let result = a + b;` instead.
 
 Limitations:
 - abstract classes not supported

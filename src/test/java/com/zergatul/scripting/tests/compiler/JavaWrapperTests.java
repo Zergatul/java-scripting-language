@@ -323,11 +323,14 @@ public class JavaWrapperTests {
         var diagnostics = getDiagnostics(Root.class, IMPORTS + "let x: Long = 1L; let y: int = x;");
         assertEquals(BinderErrors.CannotImplicitlyConvert.code(), diagnostics.getFirst().code);
         for (String code : List.of(
-                "let x: Integer = 1; x += 2L;",
                 "let x: Integer = 1; x += \"s\"; x.intValue();",
                 "let x = api.id(1); x += \"s\";",
                 "let x = 1; x += \"s\";",
-                "let b: Byte = (1).toInt8(); b += b;",
+                "let b: Byte = (1).toInt8(); b += b;")) {
+            assertEquals(BinderErrors.AugmentedAssignmentInvalidType.code(), getDiagnostics(Root.class, IMPORTS + code).getFirst().code, code);
+        }
+        for (String code : List.of(
+                "let x: Integer = 1; x += 2L;",
                 "let b: Boolean = true; let n = b + b;",
                 "let n: Number = 1; let sum = n + n;")) {
             assertEquals(BinderErrors.BinaryOperatorNotDefined.code(), getDiagnostics(Root.class, IMPORTS + code).getFirst().code, code);

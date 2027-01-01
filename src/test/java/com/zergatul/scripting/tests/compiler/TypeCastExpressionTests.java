@@ -1,6 +1,9 @@
 package com.zergatul.scripting.tests.compiler;
 
+import com.zergatul.scripting.binding.BinderErrors;
 import com.zergatul.scripting.tests.compiler.helpers.*;
+import com.zergatul.scripting.tests.framework.ComparatorTest;
+import com.zergatul.scripting.tests.utility.MarkedDiagnostic;
 import com.zergatul.scripting.type.CustomType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,7 +15,32 @@ import java.util.List;
 
 import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.*;
 
-public class TypeCastExpressionTests {
+public class TypeCastExpressionTests extends ComparatorTest {
+
+    @Test
+    public void voidCastInputTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                function g(): void {}
+                let a = ⟦g()⟧ as string;
+                let b = #cast(⟪g()⟫, string);
+                let c = #cast(⸨intStorage.add(1)⸩, int);
+                """,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.VoidCastInput),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.VoidCastInput),
+                new MarkedDiagnostic("⸨⸩", BinderErrors.VoidCastInput));
+    }
+
+    @Test
+    public void untypedCastInputTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                let a = ⟦intStorage.add⟧ as string;
+                let b = #cast(⟪[]⟫, int[]);
+                let c = ⸨(x => x)⸩ as int;
+                """,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.RuntimeOperandNeedsType),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.RuntimeOperandNeedsType),
+                new MarkedDiagnostic("⸨⸩", BinderErrors.RuntimeOperandNeedsType));
+    }
 
     @BeforeEach
     public void clean() {
