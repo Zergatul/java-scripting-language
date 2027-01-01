@@ -87,6 +87,15 @@ public class ObjectMemberTests {
     }
 
     @Test
+    public void staticReferenceDoubleColonTest() {
+        assertSuggestions("int::<cursor>",
+                context -> List.of(
+                        MethodSuggestion.getStatic(SInt.instance, "tryParse"),
+                        PropertySuggestion.getStatic(SInt.instance, "MIN_VALUE"),
+                        PropertySuggestion.getStatic(SInt.instance, "MAX_VALUE")));
+    }
+
+    @Test
     public void staticReferenceWithSymbolsTest() {
         assertSuggestions("""
                 let x: int = 123;

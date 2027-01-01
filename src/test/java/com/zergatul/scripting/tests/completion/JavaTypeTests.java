@@ -33,6 +33,7 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.function.Function;
 
+import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.expressions;
 import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.javaPrefix;
 import static com.zergatul.scripting.tests.completion.helpers.CommonSuggestions.types;
 
@@ -119,6 +120,31 @@ public class JavaTypeTests {
     public void qualifiedDeclarationTest() {
         assertJavaTypeSuggestions("function f(): Java::java.util.<cursor>", "java.util");
         assertJavaTypeSuggestions("class C : Java::java.util.<cursor> {}", "java.util");
+    }
+
+    @Test
+    public void incompleteDoubleColonTest() {
+        for (String code : List.of(
+                "Java:<cursor>",
+                "int:<cursor>",
+                "{ Java:<cursor> }",
+                "if (int:<cursor>) {}",
+                "let x = 1;\nint:<cursor>\nx.toString();",
+                "type I = int; I:<cursor>",
+                "let x = new Java:<cursor>",
+                "let x: Java:<cursor>",
+                "class C { field: Java:<cursor> }",
+                "Java::java.lang.Math:<cursor>")) {
+            CompletionTestHelper.assertSuggestions(ApiRoot.class, code, prefix -> {
+                throw new AssertionError("Unexpected Java lookup: " + prefix);
+            }, context -> List.of());
+        }
+    }
+
+    @Test
+    public void singleColonTest() {
+        assertSuggestions("let Java:<cursor>", context -> types);
+        CompletionTestHelper.assertSuggestions(Object.class, "let x = true ? Java:<cursor>;", context -> expressions);
     }
 
     @Test

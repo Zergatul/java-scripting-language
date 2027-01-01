@@ -34,6 +34,8 @@ public class ClassTests {
 
     @Test
     public void fieldTypeTest() {
+        assertSuggestions("class Class { Java:<cursor> }",
+                context -> Lists.of(types, new ClassSuggestion(context, "Class")));
         assertSuggestions("class Class { value: <cursor>; }",
                 context -> Lists.of(types, new ClassSuggestion(context, "Class")));
     }

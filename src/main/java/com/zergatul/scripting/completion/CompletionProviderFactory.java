@@ -3,6 +3,7 @@ package com.zergatul.scripting.completion;
 import com.zergatul.scripting.binding.BinderOutput;
 import com.zergatul.scripting.binding.nodes.BoundCompilationUnitNode;
 import com.zergatul.scripting.compiler.CompilationParameters;
+import com.zergatul.scripting.parser.ParserErrors;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -53,6 +54,17 @@ public class CompletionProviderFactory<T> {
     }
 
     public List<T> getSuggestions(CompilationParameters parameters, BinderOutput output, int line, int column) {
+        // While typing :: the parser skips the first colon. The recovered tree alone
+        // would suggest a new statement or repeat completion for the preceding name.
+        for (var diagnostic : output.diagnostics()) {
+            if (diagnostic.range.endsWith(line, column) && diagnostic.range.getLength() == 1 &&
+                    (diagnostic.code.equals(ParserErrors.StatementExpected.code()) ||
+                     diagnostic.code.equals(ParserErrors.ClassMemberExpected.code())) &&
+                    output.code().charAt(diagnostic.range.getPosition()) == ':') {
+                return List.of();
+            }
+        }
+
         BoundCompilationUnitNode unit = output.unit();
         CompletionContext completionContext = CompletionContext.create(unit, line, column);
         List<T> suggestions = new ArrayList<>();
