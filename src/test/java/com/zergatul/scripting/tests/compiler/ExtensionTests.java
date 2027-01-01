@@ -174,6 +174,26 @@ public class ExtensionTests extends ComparatorTest {
     }
 
     @Test
+    public void receiverAndParameterUsedOnlyInAwaitOperandTest() {
+        AsyncRunnable program = compileAsync(ApiRoot.class, """
+                async function log(value: int): void = intStorage.add(value);
+                extension(int) {
+                    async record(offset: int): void {
+                        await futures.create();
+                        await log(this + offset);
+                    }
+                }
+                await (10).record(3);
+                """);
+
+        CompletableFuture<?> future = program.run();
+        Assertions.assertFalse(future.isDone());
+        ApiRoot.futures.get(0).complete(null);
+        future.join();
+        Assertions.assertEquals(List.of(13), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void asyncValueTest() {
         String code = """
                 extension(int) {

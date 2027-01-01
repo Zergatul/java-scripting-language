@@ -27,6 +27,24 @@ public class AsyncFunctionTests extends ComparatorTest {
     }
 
     @Test
+    public void parametersUsedOnlyInAwaitOperandTest() {
+        String code = """
+                async function log(value: long): void = int64Storage.add(value);
+                async function run(value: long, offset: int): void {
+                    await futures.create();
+                    await log(value + offset);
+                }
+                await run(5000000000L, 7);
+                """;
+
+        CompletableFuture<?> future = compileAsync(ApiRoot.class, code).run();
+        Assertions.assertFalse(future.isDone());
+        ApiRoot.futures.get(0).complete(null);
+        future.join();
+        Assertions.assertEquals(List.of(5000000007L), ApiRoot.int64Storage.list);
+    }
+
+    @Test
     public void inferFutureReturningMethodTest() {
         String code = """
                 let create = futures.createInt;

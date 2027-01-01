@@ -21,10 +21,14 @@ public class BoundGeneratorAwaitTransitionNode extends BoundStatementNode {
     }
 
     @Override
-    public void accept(BinderTreeVisitor visitor) {}
+    public void accept(BinderTreeVisitor visitor) {
+        visitor.explicitVisit(this);
+    }
 
     @Override
-    public void acceptChildren(BinderTreeVisitor visitor) {}
+    public void acceptChildren(BinderTreeVisitor visitor) {
+        expression.accept(visitor);
+    }
 
     @Override
     public List<BoundNode> getChildren() {

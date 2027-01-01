@@ -264,6 +264,11 @@ public abstract class BinderTreeVisitor {
         node.acceptChildren(this);
     }
 
+    public void explicitVisit(BoundGeneratorAwaitTransitionNode node) {
+        visit(node);
+        node.acceptChildren(this);
+    }
+
     public void explicitVisit(BoundGeneratorReturnNode node) {
         visit(node);
         node.acceptChildren(this);
@@ -566,6 +571,7 @@ public abstract class BinderTreeVisitor {
     public void visit(BoundFunctionInvocationExpression node) {}
     public void visit(BoundFunctionDeclarationNode node) {}
     public void visit(BoundFunctionNode node) {}
+    public void visit(BoundGeneratorAwaitTransitionNode node) {}
     public void visit(BoundGeneratorReturnNode node) {}
     public void visit(BoundImportNode node) {}
     public void visit(BoundJavaTypeNode node) {}
