@@ -63,6 +63,33 @@ public class Int16Tests {
     }
 
     @Test
+    public void compoundAssignmentOverflowTest() {
+        compile(ApiRoot.class, """
+                class Holder { value: int16; }
+                let local = (20000).toInt16();
+                let holder = new Holder();
+                holder.value = local;
+                let array = [local];
+
+                intStorage.add(local + local);
+                local += local;
+                holder.value += holder.value;
+                array[0] += array[0];
+                intStorage.add(local);
+                intStorage.add(holder.value);
+                intStorage.add(array[0]);
+
+                let min = (-32768).toInt16();
+                min -= (1).toInt16();
+                intStorage.add(min);
+                min *= (2).toInt16();
+                intStorage.add(min);
+                """).run();
+
+        Assertions.assertEquals(List.of(40000, -25536, -25536, -25536, 32767, -2), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void subtractTest() {
         String code = """
                 let i1: int16 = (123).toInt16();

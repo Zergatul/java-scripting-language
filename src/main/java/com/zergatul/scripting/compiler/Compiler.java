@@ -1044,7 +1044,12 @@ public class Compiler {
             BufferedMethodVisitor buffer = new BufferedMethodVisitor();
             compileExpression(buffer, context, assignment.right);
             assignment.operation.apply(visitor, buffer, context, assignment.left.type, assignment.right.type);
-            if (SBoxedType.of(assignment.left.type) != null && assignment.operation.getResultType() instanceof SValueType value) {
+            // Narrow before storing so JVM int locals wrap just like fields and array elements.
+            if (assignment.left.type == SInt8.instance) {
+                visitor.visitInsn(I2B);
+            } else if (assignment.left.type == SInt16.instance) {
+                visitor.visitInsn(I2S);
+            } else if (SBoxedType.of(assignment.left.type) != null && assignment.operation.getResultType() instanceof SValueType value) {
                 value.compileBoxing(visitor);
             }
         };

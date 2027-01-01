@@ -60,6 +60,33 @@ public class Int8Tests {
     }
 
     @Test
+    public void compoundAssignmentOverflowTest() {
+        compile(ApiRoot.class, """
+                class Holder { value: int8; }
+                let local = (100).toInt8();
+                let holder = new Holder();
+                holder.value = local;
+                let array = [local];
+
+                intStorage.add(local + local);
+                local += local;
+                holder.value += holder.value;
+                array[0] += array[0];
+                intStorage.add(local);
+                intStorage.add(holder.value);
+                intStorage.add(array[0]);
+
+                let min = (-128).toInt8();
+                min -= (1).toInt8();
+                intStorage.add(min);
+                min *= (2).toInt8();
+                intStorage.add(min);
+                """).run();
+
+        Assertions.assertEquals(List.of(200, -56, -56, -56, 127, -2), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void subtractTest() {
         String code = """
                 let i1: int8 = (123).toInt8();

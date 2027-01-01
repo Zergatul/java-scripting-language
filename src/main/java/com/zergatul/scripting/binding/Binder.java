@@ -721,13 +721,12 @@ public class Binder {
         if (!(result instanceof SValueType value)) {
             return false;
         }
-        // Compound assignments emit boxing but no other conversion instructions.
         // Widening between JVM int operands needs no extra bytecode.
         if (destination instanceof SValueType && value.getStoreInst() == destination.getStoreInst() &&
                 SType.implicitCastTo(value, destination) != null) {
             return true;
         }
-        // Built-in int8 and int16 arithmetic produces an int on the JVM stack.
+        // The compiler narrows the int result of built-in int8 and int16 arithmetic on assignment.
         if (operation instanceof SingleInstructionBinaryOperation && result == SInt.instance &&
                 (destination == SInt8.instance || destination == SInt16.instance)) {
             return true;

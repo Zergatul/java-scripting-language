@@ -64,6 +64,15 @@ debug.write("Hello World!");
 Unsigned integer types are not supported.
 Language is not well adapted for using `int8`/`int16`/`float32`. If you can, you should better use `int` and `float` instead.
 
+Arithmetic on two `int8` or two `int16` values produces an `int`. Compound assignment wraps the
+result to the signed range of the destination, whether it's a local, a field or an array element.
+
+```ts
+let x = (100).toInt8();
+let sum = x + x; // int, 200
+x += x;          // int8, -56
+```
+
 #### string
 The built-in `string` type is directly backed by `java.lang.String` on the JVM.
 - At runtime, a value of type `string` is a normal Java `java.lang.String` instance.

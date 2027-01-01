@@ -82,6 +82,12 @@ function basics(): void {
     check((mask & 3) == 3 && (mask | 16) == 31, "bitwise operators");
     check(letter == 'A' && ticks > wide, "characters and longs");
     check(small == 3 && medium == 3 && single == 3, "narrower numbers");
+
+    // Arithmetic produces int. Compound assignment wraps to the width of int8 or int16.
+    let x = (100).toInt8();
+    let sum = x + x;
+    x += x;
+    check(sum == 200 && x == -56, "narrow integer overflow");
 }
 
 // 03  Strings, parsing and ref parameters
