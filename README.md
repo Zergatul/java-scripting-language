@@ -234,11 +234,21 @@ function factorial(value: int): int {
 debug.write(factorial(10).toString());
 ```
 
-Use `=` for an expression body. The return type is required, including `void`. The arrow `=>` is used for function types and lambdas.
+Omitting the return type means `void`. This applies to functions, class methods and extension methods, including `async` declarations.
+For a `void` body, use `=` with a call, `await`, `new`, an assignment, `++`, `--` or `throw`. A call can discard its result.
+Conditional calls such as `flag ? start() : stop()` and null guards such as `value ?? throw new Failure()` also work.
+A standalone value such as `42` is invalid in a void body.
+For a function that returns a value, declare its return type. Write either `= expression;` or a block with `return`.
+Use `=>` for function types and lambdas.
 ```c#
+function log(message: string) { debug.write(message); }
+function greet() = log("Hello");
+function goodbye(): void = log("Goodbye"); // explicit void is also valid
 function sum(a: int, b: int): int = a + b;
 function createAdder(a: int): int => int = b => a + b;
 ```
+
+You can call `greet();` on its own. A declaration like `let result = greet();` is invalid because the call produces no value.
 
 Function overloading is supported:
 ```c#
@@ -282,12 +292,12 @@ inventory.findAndMoveToHotbar(1, filterSword);
 Class methods can be used as functions:
 ```c#
 class MyClass {
-    method(x: int): void {
+    method(x: int) {
         debug.write((x * x).toString());
     }
 }
 
-function test(func: int => void): void {
+function test(func: int => void) {
     func(10);
 }
 
@@ -316,7 +326,7 @@ type Mappers = (int => string)[];  // array of mappers
 
 You can use them as function parameters:
 ```c#
-function run(func: () => void, times: int): void {
+function run(func: () => void, times: int) {
     for (let i = 0; i < times; i++) {
         func();
     }
@@ -335,7 +345,7 @@ debug.write(add3(5).toString()); // writes 8
 
 Functions can be cast to functional type:
 ```c#
-function write(value: string): void {
+function write(value: string) {
     debug.write(value);
 }
 
@@ -354,7 +364,7 @@ for (let i = 0; i < 10; i++) {
 
 You can declare your own async functions:
 ```c#
-async function loop(): void {
+async function loop() {
     for (let i = 0; i < 5; i++) {
         ui.systemMessage(game.getTick().toString());
         await delay.ticks(10);
@@ -370,7 +380,7 @@ if (api.getSomething()) {
 
 You can call async function without await. In this case function will run in "background":
 ```c#
-async function loop(): void {
+async function loop() {
     for (let i = 0; i < 5; i++) {
         ui.systemMessage(game.getTick().toString());
         await delay.ticks(10);
@@ -600,7 +610,7 @@ if (type == #type(string)) {
 ```
 
 ### Classes
-Fields use `name: Type`. Methods omit the top-level `function` keyword and keep the explicit return type.
+Fields use `name: Type`. Methods omit the top-level `function` keyword. Omit `: void` for methods that return no value.
 Classes should be defined in the beginning of the script, before all script statements.
 Class can have fields, constructors, methods, operator overloads.
 Class without constructors receives implicit parameterless constructor:
@@ -633,11 +643,11 @@ class MyClass {
     // or
     // getX(): int = x;
     
-    inc(): void {
+    inc() {
         x++;
     }
     // or
-    // inc(): void = x++;
+    // inc() = x++;
 }
 ```
 
@@ -666,7 +676,7 @@ Using `virtual`/`override` is required for polymorphism. Methods/fields shadowin
 You can also extend Java classes:
 ```c#
 class MyList : Java::java.util.Vector {
-    add(value: int): void = base.add(value);
+    add(value: int) = base.add(value);
     get2(index: int): int = base.get(index) as int;
 }
 class FakeList : Java::java.util.Vector {

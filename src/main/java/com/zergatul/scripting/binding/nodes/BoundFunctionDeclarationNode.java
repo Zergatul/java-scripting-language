@@ -64,7 +64,8 @@ public class BoundFunctionDeclarationNode extends BoundCompilationUnitMemberNode
 
     @Override
     public boolean isOpen() {
-        return syntaxNode.parameters.isOpen() || returnType.isMissing() || body.isOpen();
+        boolean incompleteReturnType = returnType.isMissing() && !(returnType instanceof BoundVoidTypeNode);
+        return syntaxNode.parameters.isOpen() || incompleteReturnType || body.isOpen();
     }
 
     @Override

@@ -12,6 +12,7 @@
 // Quick rules for writing scripts
 //   let name: Type = value;       Local types can be inferred.
 //   function f(x: int): int = x;  Use = for an expression body. Methods omit function.
+//   function run() = work();      Omitted return type means void. A call's result is discarded.
 //   let f: int => int = x => x;   Use => for function types and lambdas.
 //   Type::member                  Named types also accept Type.member. Use object.member for instances.
 //   Java::java.lang.Math::abs(-1) Fully qualified Java call.
@@ -50,7 +51,7 @@ function check(ok: boolean, topic: string): void {
 }
 
 // 02  Variables, numbers and operators
-function basics(): void {
+function basics() {
     let count = 3;                    // inferred int
     let total: int;                   // defaults to 0
     let enabled: boolean = true;
@@ -91,11 +92,9 @@ function basics(): void {
 }
 
 // 03  Strings, parsing and ref parameters
-function increment(value: ref int): void {
-    value++;
-}
+function increment(value: ref int) = value++;
 
-function strings(): void {
+function strings() {
     let word: string = "stone";
     let first = word[0];
     let line = "item: \"" + word + "\"\n";
@@ -113,7 +112,7 @@ function strings(): void {
 }
 
 // 04  Arrays and loops
-function arrays(): void {
+function arrays() {
     let values = [1, 2, 3];
     let empty: int[] = [];            // an empty literal needs an element type
     let slots = new int[3];
@@ -157,7 +156,7 @@ function firstMatch(values: int[], accepts: Predicate): int {
     return -1;
 }
 
-function callbacks(): void {
+function callbacks() {
     let combine: Combine = add;       // the target type selects the overload
     let doubleIt: int => int = x => x * 2;
     let factory: int => int => int = makeAdder; // returns an int => int function
@@ -183,7 +182,7 @@ function textLength(value: Object): int {
     return text.length;               // the guard above established the type
 }
 
-function typesAndNulls(): void {
+function typesAndNulls() {
     let missing: string = null;
     let fallback = missing ?? "unknown";
     missing ??= "default";            // evaluates the right side only if null
@@ -225,12 +224,12 @@ class Counter {
     }
 
     public current(): int = value;
-    virtual advance(): void { value += step; }
+    virtual advance() { value += step; }
 }
 
 class DoubleCounter : Counter {
     constructor(start: int) : base(start) {}
-    override advance(): void {
+    override advance() {
         base.advance();
         base.advance();
     }
@@ -268,7 +267,7 @@ extension(int[]) {
     }
 }
 
-function objects(): void {
+function objects() {
     let counter: Counter = new DoubleCounter(10);
     counter.advance();
     check(counter.current() == 12, "virtual dispatch");
@@ -286,7 +285,7 @@ class Uppercase : Function<string, string> {
     override apply(value: string): string = value.toUpper();
 }
 
-function collections(): void {
+function collections() {
     let names: List<string> = new ArrayList<>();  // <> infers from the target
     names.add("oak");
     names.add("ash");
@@ -348,7 +347,7 @@ function collections(): void {
 function required(value: string): string =
     value ?? throw new IllegalArgumentException("missing name");
 
-function exceptions(): void {
+function exceptions() {
     let caught = false;
     let cleaned = false;
     try {
@@ -369,7 +368,7 @@ class Source {
     async loadCount(): int = 21;
 }
 
-async function asyncExample(): void {
+async function asyncExample() {
     let source = new Source();
     let pending = source.loadCount();
     let count = await pending;

@@ -249,7 +249,7 @@ public class Parser {
             update = null;
         } else {
             if (isPossibleExpression()) {
-                update = parseSimpleStatementNotDeclaration(false);
+                update = parseSimpleStatementNotDeclaration(StatementContext.STATEMENT);
             } else {
                 addDiagnostic(ParserErrors.SimpleStatementExpected, current, current.getRawValue(code));
                 update = new InvalidStatementNode(createMissingTokenRangeBeforeCurrent());
@@ -497,7 +497,7 @@ public class Parser {
         if (current.is(TokenType.LET)) {
             return parseVariableDeclaration();
         } else {
-            return parseSimpleStatementNotDeclaration(false);
+            return parseSimpleStatementNotDeclaration(StatementContext.STATEMENT);
         }
     }
 
@@ -722,10 +722,10 @@ public class Parser {
         NameExpressionNode name = parseDeclarationName();
         if (current.is(TokenType.LEFT_PARENTHESES) || modifiersNode.hasMethodModifiers()) {
             ParameterListNode parameters = parseParameterList();
-            Token colon = advance(TokenType.COLON);
-            TypeNode type = parseTypeOrVoidNode();
+            ReturnAnnotation annotation = parseReturnAnnotation(parameters);
             Token equal = current.is(TokenType.EQUAL) ? advance() : null;
-            return new ClassMethodNode(modifiersNode, name, parameters, colon, type, equal, parseBody(equal));
+            return new ClassMethodNode(modifiersNode, name, parameters, annotation.colon, annotation.type, equal,
+                    parseBody(equal, annotation.bodyContext()));
         }
 
         Token colon = advance(TokenType.COLON);
@@ -752,7 +752,7 @@ public class Parser {
         }
 
         Token equal = current.is(TokenType.EQUAL) ? advance() : null;
-        StatementNode body = parseBody(equal);
+        StatementNode body = parseBody(equal, StatementContext.VOID_BODY);
         return new ClassConstructorNode(modifiers, keyword, parameters, colon, initializer, equal, body, TextRange.combine(modifiers, body));
     }
 
@@ -813,7 +813,7 @@ public class Parser {
         Token equal = current.is(TokenType.EQUAL) ? advance() : null;
         return new ClassOperatorOverloadNode(
                 keyword, openBracket, operatorToken, closeBracket,
-                parameters, colon, type, equal, parseBody(equal));
+                parameters, colon, type, equal, parseBody(equal, StatementContext.EXPRESSION_BODY));
     }
 
     private TypeAliasNode parseTypeAlias() {
@@ -860,15 +860,30 @@ public class Parser {
             return new FunctionNode(modifiers, keyword, name, parameters, new Token(TokenType.COLON, range),
                     new InvalidTypeNode(createMissingIdentifier(range)), null, createMissingBlockStatement(range));
         }
-        Token colon = advance(TokenType.COLON);
-        TypeNode returnType = parseTypeOrVoidNode();
+        ReturnAnnotation annotation = parseReturnAnnotation(parameters);
         Token equal = current.is(TokenType.EQUAL) ? advance() : null;
-        return new FunctionNode(modifiers, keyword, name, parameters, colon, returnType, equal, parseBody(equal));
+        return new FunctionNode(modifiers, keyword, name, parameters, annotation.colon, annotation.type, equal,
+                parseBody(equal, annotation.bodyContext()));
     }
 
-    private StatementNode parseBody(@Nullable Token equal) {
+    private record ReturnAnnotation(Token colon, TypeNode type) {
+        StatementContext bodyContext() {
+            return type.is(ParserNodeType.VOID_TYPE) ? StatementContext.VOID_BODY : StatementContext.EXPRESSION_BODY;
+        }
+    }
+
+    private ReturnAnnotation parseReturnAnnotation(ParameterListNode parameters) {
+        if (!parameters.isOpen() && (current.is(TokenType.LEFT_CURLY_BRACKET) || current.is(TokenType.EQUAL))) {
+            // Anchor implicit void at ')' so the signature ends before any body trivia.
+            TextRange range = createMissingTokenRangeAfterLast();
+            return new ReturnAnnotation(new Token(TokenType.COLON, range), new VoidTypeNode(new Token(TokenType.VOID, range)));
+        }
+        return new ReturnAnnotation(advance(TokenType.COLON), parseTypeOrVoidNode());
+    }
+
+    private StatementNode parseBody(@Nullable Token equal, StatementContext context) {
         if (equal != null) {
-            return withSemicolon(parseSimpleStatementNotDeclaration(true));
+            return withSemicolon(parseSimpleStatementNotDeclaration(context));
         }
         if (current.is(TokenType.LEFT_CURLY_BRACKET)) {
             return parseBlockStatement();
@@ -960,8 +975,28 @@ public class Parser {
         return new VariableDeclarationNode(keyword, name, colon, type, equal, expression, createMissingTokenBeforeCurrent(TokenType.SEMICOLON));
     }
 
-    private StatementNode parseSimpleStatementNotDeclaration(boolean canBeExpression) {
-        if (!canBeExpression && current.is(TokenType.THROW)) {
+    private enum StatementContext { STATEMENT, VOID_BODY, EXPRESSION_BODY }
+
+    private boolean isStatementExpression(ExpressionNode expression) {
+        return expression.is(ParserNodeType.INVOCATION_EXPRESSION) ||
+                expression.is(ParserNodeType.OBJECT_CREATION_EXPRESSION) ||
+                expression.is(ParserNodeType.AWAIT_EXPRESSION);
+    }
+
+    // Preserve conditional calls and null guards in legacy expression-bodied void declarations.
+    private boolean isVoidBodyExpression(ExpressionNode expression) {
+        return switch (expression) {
+            case ParenthesizedExpressionNode group -> isVoidBodyExpression(group.inner);
+            case ConditionalExpressionNode conditional ->
+                    isVoidBodyExpression(conditional.whenTrue) && isVoidBodyExpression(conditional.whenFalse);
+            case BinaryExpressionNode binary ->
+                    binary.operator.operator == BinaryOperator.NULL_COALESCING && isVoidBodyExpression(binary.right);
+            default -> isStatementExpression(expression) || expression.is(ParserNodeType.THROW_EXPRESSION);
+        };
+    }
+
+    private StatementNode parseSimpleStatementNotDeclaration(StatementContext context) {
+        if (context != StatementContext.EXPRESSION_BODY && current.is(TokenType.THROW)) {
             Token keyword = advance();
             ExpressionNode expression = null;
             if (isPossibleExpression()) {
@@ -999,15 +1034,13 @@ public class Parser {
                 }
                 return new PostfixStatementNode(ParserNodeType.DECREMENT_STATEMENT, expression1, minusMinus, null);
             } else {
-                if (!canBeExpression) {
-                    ParserNodeType nodeType = expression1.getNodeType();
-                    boolean notAStatement =
-                            nodeType != ParserNodeType.INVOCATION_EXPRESSION &&
-                            nodeType != ParserNodeType.OBJECT_CREATION_EXPRESSION &&
-                            nodeType != ParserNodeType.AWAIT_EXPRESSION;
-                    if (notAStatement) {
-                        addDiagnostic(ParserErrors.NotAStatement, expression1);
-                    }
+                boolean valid = switch (context) {
+                    case STATEMENT -> isStatementExpression(expression1);
+                    case VOID_BODY -> isVoidBodyExpression(expression1);
+                    case EXPRESSION_BODY -> true;
+                };
+                if (!valid && !expression1.isMissing()) {
+                    addDiagnostic(ParserErrors.NotAStatement, expression1);
                 }
                 return new ExpressionStatementNode(expression1, null);
             }
@@ -1424,7 +1457,7 @@ public class Parser {
             statement = parseBlockStatement();
         } else {
             if (isPossibleExpression()) {
-                statement = parseSimpleStatementNotDeclaration(true);
+                statement = parseSimpleStatementNotDeclaration(StatementContext.EXPRESSION_BODY);
             } else {
                 statement = new InvalidStatementNode(createMissingTokenRangeBeforeCurrent());
                 addDiagnostic(ParserErrors.SimpleStatementExpected, current, current.getRawValue(code));

@@ -2,12 +2,14 @@ package com.zergatul.scripting.tests.compiler;
 
 import com.zergatul.scripting.DiagnosticMessage;
 import com.zergatul.scripting.SingleLineTextRange;
+import com.zergatul.scripting.binding.BinderErrors;
 import com.zergatul.scripting.parser.ParserErrors;
 import com.zergatul.scripting.tests.compiler.helpers.BoolStorage;
 import com.zergatul.scripting.tests.compiler.helpers.FloatStorage;
 import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
 import com.zergatul.scripting.tests.compiler.helpers.StringStorage;
 import com.zergatul.scripting.tests.framework.ComparatorTest;
+import com.zergatul.scripting.tests.utility.MarkedDiagnostic;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,29 @@ public class LetTests extends ComparatorTest {
         ApiRoot.intStorage = new IntStorage();
         ApiRoot.floatStorage = new FloatStorage();
         ApiRoot.stringStorage = new StringStorage();
+    }
+
+    @Test
+    public void voidInitializerTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                function f(): void {}
+                let x = ⟦f()⟧;
+                let y = ⟪intStorage.add(1)⟫;
+                let z = x + 1;
+                """,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.VoidInitializer),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.VoidInitializer));
+    }
+
+    @Test
+    public void voidInitializerContextsTest() {
+        for (String declaration : List.of(
+                "let x = ⟦(f())⟧;",
+                "for (let i = ⟦f()⟧; ; ) {}",
+                "async function run() { let x = ⟦await task()⟧; }")) {
+            comparator.assertDiagnostics(ApiRoot.class, "function f() {} async function task() {} " + declaration,
+                    new MarkedDiagnostic("⟦⟧", BinderErrors.VoidInitializer));
+        }
     }
 
     @Test

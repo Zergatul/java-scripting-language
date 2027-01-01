@@ -135,5 +135,7 @@ public class BinderErrors {
 
     public static final ErrorCode VoidTypeOfInput = new ErrorCode("B122", "Cannot apply '#typeof' to a void expression");
 
+    public static final ErrorCode VoidInitializer = new ErrorCode("B123", "Cannot initialize a variable with a void expression");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

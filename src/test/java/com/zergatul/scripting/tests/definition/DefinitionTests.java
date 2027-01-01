@@ -34,6 +34,16 @@ public class DefinitionTests extends ComparatorTest {
     }
 
     @Test
+    public void implicitVoidFunctionTest() {
+        checkDefinition("""
+                function func() /* comment */ {}
+                func();
+                """,
+                2, 1,
+                new SingleLineTextRange(1, 1, 0, 15));
+    }
+
+    @Test
     public void functionParameterTest() {
         checkDefinition("""
                 function func(value: int): int {

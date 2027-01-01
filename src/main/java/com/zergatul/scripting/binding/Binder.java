@@ -753,6 +753,10 @@ public class Binder {
                 if (expression.type == SNull.instance) {
                     addDiagnostic(BinderErrors.LetNull, variableDeclaration.type);
                 }
+                if (expression.type == SVoidType.instance) {
+                    addDiagnostic(BinderErrors.VoidInitializer, expression);
+                    expression = new BoundInvalidExpressionNode(List.of(expression), expression.getRange());
+                }
             } else {
                 TextRange range = variableDeclaration.name.getRange();
                 expression = new BoundInvalidExpressionNode(List.of(), new SingleLineTextRange(range.getLine1(), range.getColumn1(), range.getPosition(), 0));

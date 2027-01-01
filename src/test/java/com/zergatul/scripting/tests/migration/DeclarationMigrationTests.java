@@ -69,6 +69,19 @@ public class DeclarationMigrationTests {
     }
 
     @Test
+    public void conditionalVoidBodyTest() {
+        check("""
+                void log(boolean flag) => flag ? ints.add(1) : ints.add(2);
+                log(true);
+                log(false);
+                """, """
+                function log(flag: boolean): void = flag ? ints.add(1) : ints.add(2);
+                log(true);
+                log(false);
+                """, 1, 2);
+    }
+
+    @Test
     public void membersAndOperatorsTest() {
         check("""
                 class Box {

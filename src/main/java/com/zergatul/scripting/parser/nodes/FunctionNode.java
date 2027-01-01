@@ -57,6 +57,11 @@ public class FunctionNode extends CompilationUnitMemberNode {
 
     @Override
     public List<Locatable> getChildNodes() {
-        return List.of(modifiers, keyword, name, parameters, colon, returnType, equal, body);
+        List<Locatable> nodes = new ArrayList<>(List.of(modifiers, keyword, name, parameters, colon, returnType));
+        if (equal != null) {
+            nodes.add(equal);
+        }
+        nodes.add(body);
+        return nodes;
     }
 }

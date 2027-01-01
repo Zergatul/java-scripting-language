@@ -576,6 +576,31 @@ public class BasicTests extends ParserTestBase {
     }
 
     @Test
+    public void optionalVoidSourceTest() {
+        String code = """
+                function first() /* before block */ {}
+                function second() = first();
+                function explicit(): void {}
+                class C {
+                    run() { first(); }
+                    stop() /* before equals */ = second();
+                }
+                extension(int) {
+                    log() = first();
+                }
+                """;
+        ParserOutput result = parse(code);
+        comparator.assertEquals(List.of(), result.diagnostics());
+        Assertions.assertEquals(code, result.unit().asFullSource(code));
+    }
+
+    @Test
+    public void blockFunctionSourceTest() {
+        String code = "function f(): int { return 42; }";
+        Assertions.assertEquals(code, parse(code).unit().asFullSource(code));
+    }
+
+    @Test
     public void oldDeclarationSyntaxTest() {
         for (String code : List.of(
                 "typealias Old = int;",
@@ -583,7 +608,9 @@ public class BasicTests extends ParserTestBase {
                 "static int x;",
                 "void f() {}",
                 "function f(int x): void {}",
-                "function f() {}",
+                "function f(): {}",
+                "function f() int = 42;",
+                "function f() => 42;",
                 "function f(): int => 42;",
                 "class C { int x; }",
                 "foreach (int x in values) {}")) {

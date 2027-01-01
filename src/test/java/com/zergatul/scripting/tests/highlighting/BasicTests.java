@@ -265,6 +265,19 @@ public class BasicTests extends ComparatorTest {
     }
 
     @Test
+    public void implicitVoidFunctionTest() {
+        comparator.assertSemanticEquals(
+                List.of(
+                        new SemanticToken(SemanticTokenType.KEYWORD, new SingleLineTextRange(1, 1, 0, 8)),
+                        new SemanticToken(SemanticTokenType.IDENTIFIER, List.of(SemanticTokenModifier.FUNCTION), new SingleLineTextRange(1, 10, 9, 4)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 14, 13, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 15, 14, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 17, 16, 1)),
+                        new SemanticToken(SemanticTokenType.BRACKET, new SingleLineTextRange(1, 18, 17, 1))),
+                highlight("function func() {}"));
+    }
+
+    @Test
     public void functionTest() {
         String code = """
                 function func(): void{}

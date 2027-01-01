@@ -7,6 +7,7 @@ import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
 import com.zergatul.scripting.tests.compiler.helpers.Run;
 import com.zergatul.scripting.tests.compiler.helpers.StringStorage;
 import com.zergatul.scripting.tests.framework.ComparatorTest;
+import com.zergatul.scripting.tests.utility.MarkedDiagnostic;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.compile;
+import static com.zergatul.scripting.tests.compiler.helpers.CompilerHelper.compileAsync;
 
 public class FunctionTests extends ComparatorTest {
 
@@ -23,6 +25,113 @@ public class FunctionTests extends ComparatorTest {
         ApiRoot.floatStorage = new FloatStorage();
         ApiRoot.stringStorage = new StringStorage();
         ApiRoot.run = new Run();
+    }
+
+    @Test
+    public void implicitVoidTest() {
+        compile(ApiRoot.class, """
+                function func1() { intStorage.add(1); }
+                function func2() = func1();
+                function log(x: int): int {
+                    intStorage.add(x);
+                    return x;
+                }
+                function discard() = log(2);
+                function grouped(): void = (log(4));
+                function increment(x: ref int) = x++;
+
+                let callback: () => void = func2;
+                callback();
+                discard();
+                let n = 2;
+                increment(ref n);
+                intStorage.add(n);
+                grouped();
+                """).run();
+        Assertions.assertEquals(List.of(1, 2, 3, 4), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void implicitVoidMethodsTest() {
+        compile(ApiRoot.class, """
+                class Base {
+                    virtual run(): void {}
+                }
+                class Child : Base {
+                    private value: int;
+                    set(x: int) = value = x;
+                    override run() { value.log(); }
+                }
+                extension(int) {
+                    log() = intStorage.add(this);
+                }
+                let child = new Child();
+                child.set(42);
+                let baseValue: Base = child;
+                baseValue.run();
+                """).run();
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void implicitVoidAsyncTest() {
+        compileAsync(ApiRoot.class, """
+                async function first() { intStorage.add(1); }
+                async function second() = await first();
+                class Worker {
+                    async run() { await second(); }
+                }
+                extension(Worker) {
+                    async start() = await this.run();
+                }
+                await new Worker().start();
+                """).run().join();
+        Assertions.assertEquals(List.of(1), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void voidBodyRequiresStatementTest() {
+        for (String body : List.of("42", "1 + 2", "x => x", "[]", "intStorage.add", "f", "true ? (42).toString() : \"text\"")) {
+            for (String annotation : List.of("", ": void")) {
+                comparator.assertDiagnostics(ApiRoot.class,
+                        "function f()" + annotation + " = ⟦" + body + "⟧;",
+                        new MarkedDiagnostic("⟦⟧", ParserErrors.NotAStatement));
+            }
+        }
+        for (String declaration : List.of(
+                "class C { f() = ⟦42⟧; }",
+                "class C { constructor() = ⟦42⟧; }",
+                "extension(int) { f(): void = ⟦42⟧; }")) {
+            comparator.assertDiagnostics(ApiRoot.class, declaration, new MarkedDiagnostic("⟦⟧", ParserErrors.NotAStatement));
+        }
+    }
+
+    @Test
+    public void voidBodyConditionalAndThrowTest() {
+        for (String annotation : List.of("", ": void")) {
+            String declarations = """
+                    type Failure = Java::java.lang.IllegalArgumentException;
+                    function require(value: string)%1$s = value ?? throw new Failure("missing");
+                    function fail()%1$s = throw new Failure("failed");
+                    function choose(flag: boolean)%1$s = flag ? require("ok") : fail();
+                    """.formatted(annotation);
+            Runnable choose = compile(ApiRoot.class, declarations + "choose(true); choose(false);");
+            Runnable require = compile(ApiRoot.class, declarations + "require(null);");
+            Assertions.assertEquals("failed", Assertions.assertThrows(IllegalArgumentException.class, choose::run).getMessage());
+            Assertions.assertEquals("missing", Assertions.assertThrows(IllegalArgumentException.class, require::run).getMessage());
+        }
+
+        Runnable program = compile(ApiRoot.class, """
+                class C { constructor() = throw new Java::java.lang.IllegalArgumentException(); }
+                new C();
+                """);
+        Assertions.assertThrows(IllegalArgumentException.class, program::run);
+    }
+
+    @Test
+    public void implicitVoidReturnValueTest() {
+        comparator.assertDiagnostics(ApiRoot.class, "function f() { return ⟦42⟧; }",
+                new MarkedDiagnostic("⟦⟧", BinderErrors.CannotImplicitlyConvert, "int", "void"));
     }
 
     @Test

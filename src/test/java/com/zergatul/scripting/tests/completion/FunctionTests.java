@@ -81,6 +81,23 @@ public class FunctionTests {
     }
 
     @Test
+    public void implicitVoidBodyTest() {
+        assertSuggestions("function f() {<cursor>}",
+                context -> Lists.of(statements, new StaticConstantSuggestion(context, "intStorage"),
+                        new FunctionSuggestion(context, "f")));
+        assertSuggestions("function f() = <cursor>",
+                context -> Lists.of(expressions, new StaticConstantSuggestion(context, "intStorage"),
+                        new FunctionSuggestion(context, "f")));
+    }
+
+    @Test
+    public void afterImplicitVoidFunctionTest() {
+        assertSuggestions("function f() {}\n<cursor>",
+                context -> Lists.of(unitMembers, statements, new KeywordSuggestion(TokenType.ASYNC),
+                        new StaticConstantSuggestion(context, "intStorage"), new FunctionSuggestion(context, "f")));
+    }
+
+    @Test
     public void simpleTest() {
         assertSuggestions("""
                 function func(): void {}
