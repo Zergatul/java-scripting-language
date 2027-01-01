@@ -73,7 +73,21 @@ public class CompletionContext {
         // while its missing operand extends through whitespace to the next token.
         CompletionContext scope = context.type == ContextType.AFTER_LAST_WITH_STATEMENTS ?
                 getAtLastContext(unit, line, column) : context;
+        // An unbraced body can end at the same token as its enclosing if or loop.
+        while ((scope.prev instanceof BoundIfStatementNode branch && !branch.syntaxNode.closeParen.isMissing()) ||
+                scope.prev instanceof BoundWhileLoopStatementNode ||
+                scope.prev instanceof BoundForLoopStatementNode ||
+                scope.prev instanceof BoundForEachLoopStatementNode) {
+            scope = new CompletionContext(new SearchEntry(scope.entry, scope.prev), line, column);
+        }
+        if (scope.atStatementOperand(scope.prev)) {
+            return new CompletionContext(new SearchEntry(scope.entry, scope.prev), line, column);
+        }
         BoundNode operand = switch (scope.prev) {
+            case BoundReturnStatementNode statement -> statement.expression;
+            case BoundThrowStatementNode statement -> statement.expression;
+            case BoundExpressionStatementNode statement when statement.expression instanceof BoundAwaitExpressionNode ->
+                    statement.expression;
             case BoundIfStatementNode branch when branch.syntaxNode.closeParen.isMissing() -> branch.condition;
             case BoundVariableDeclarationNode variable when variable.isOpen() ->
                     variable.expression != null ? variable.expression : variable.type;
@@ -492,6 +506,31 @@ public class CompletionContext {
         return TextRange.isBetween2(line, column, left, right);
     }
 
+    private boolean atStatementOperand(@Nullable BoundNode node) {
+        return switch (node) {
+            case BoundReturnStatementNode statement -> {
+                var syntax = statement.syntaxNode;
+                yield atKeywordOperand(syntax.keyword, syntax.expression, syntax.semicolon);
+            }
+            case BoundThrowStatementNode statement -> {
+                var syntax = statement.syntaxNode;
+                yield atKeywordOperand(syntax.keyword, syntax.expression, syntax.semicolon);
+            }
+            case null, default -> false;
+        };
+    }
+
+    private boolean atKeywordOperand(Token keyword, @Nullable ExpressionNode expression, @Nullable Token semicolon) {
+        if (expression != null) {
+            return between(keyword, expression);
+        }
+        if (semicolon != null && !semicolon.isMissing()) {
+            return between(keyword, semicolon);
+        }
+        return keyword.getRange().endsWith(line, column) ||
+                keyword.getTrailingTrivia().stream().anyMatch(t -> t.getRange().containsOrEnds(line, column));
+    }
+
     private boolean atElementStart(Token open, SeparatedList<ExpressionNode> items, Token close) {
         Token separator = open;
         for (int i = 0; i < items.size(); i++) {
@@ -613,6 +652,15 @@ public class CompletionContext {
                 var group = ((BoundParenthesizedExpressionNode) entry.node).syntaxNode;
                 yield between(group.openParen, group.inner) || canStatement();
             }
+            case RETURN_STATEMENT, THROW_STATEMENT -> atStatementOperand(entry.node) || canStatement();
+            case AWAIT_EXPRESSION -> {
+                var await = ((BoundAwaitExpressionNode) entry.node).syntaxNode;
+                yield between(await.keyword, await.expression) || canStatement();
+            }
+            case THROW_EXPRESSION -> {
+                var statement = ((BoundThrowExpressionNode) entry.node).syntaxNode;
+                yield between(statement.keyword, statement.expression);
+            }
             case UNARY_OPERATOR -> entry.node.getRange().endsWith(line, column);
             case UNARY_EXPRESSION -> {
                 var unary = ((BoundUnaryExpressionNode) entry.node).syntaxNode;
@@ -637,6 +685,10 @@ public class CompletionContext {
                 yield between(array.openBracket, array.lengthExpression);
             }
             case INVALID_EXPRESSION -> {
+                // A non-void return without a value has a synthetic invalid expression.
+                if (entry.parent.node instanceof BoundReturnStatementNode statement && statement.syntaxNode.expression == null) {
+                    yield atStatementOperand(statement);
+                }
                 // An empty pair of brackets after new is parsed as an array type.
                 yield incompleteNewType() instanceof ArrayTypeNode array && between(array.openBracket, array.closeBracket);
             }

@@ -32,6 +32,17 @@ public class AwaitTests {
     }
 
     @Test
+    public void awaitOperandTest() {
+        assertSuggestions("async function f() { let x = 1; await <cursor>; }",
+                context -> Lists.of(
+                        expressions,
+                        new KeywordSuggestion(TokenType.AWAIT),
+                        new StaticConstantSuggestion(context, "intStorage"),
+                        new FunctionSuggestion(context, "f"),
+                        new LocalVariableSuggestion(context, "x")));
+    }
+
+    @Test
     public void statementListTest() {
         assertAsyncSuggestions("""
                 let a: int;
