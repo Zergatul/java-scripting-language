@@ -72,7 +72,8 @@ public class SearchEntry {
 
             case WHILE_LOOP_STATEMENT -> {
                 BoundWhileLoopStatementNode statement = (BoundWhileLoopStatementNode) node;
-                yield   statement.condition.getRange().isEmpty() &&
+                yield   statement.syntaxNode.openParen.isMissing() &&
+                        statement.condition.getRange().isEmpty() &&
                         statement.body.getNodeType() == BoundNodeType.INVALID_STATEMENT;
             }
 

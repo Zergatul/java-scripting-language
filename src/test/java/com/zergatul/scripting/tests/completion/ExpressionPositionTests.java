@@ -58,6 +58,9 @@ public class ExpressionPositionTests {
                 "let y = [x, x <cursor>];",
                 "let y = [1][x <cursor>];",
                 "let y = new int[x <cursor>];",
+                "for (; x <cursor>; ) {}",
+                "for (;; x++ <cursor>) {}",
+                "foreach (let i in x <cursor>) {}",
                 "while (x <cursor>) {}")) {
             CompletionTestHelper.assertSuggestions(Object.class, "let x = 1; " + code, context -> List.of());
         }
@@ -76,6 +79,31 @@ public class ExpressionPositionTests {
                 "let y = 1 as <cursor>;",
                 "if (1 is <cursor>) {}",
                 "if (1 is not <cursor>) {}")) {
+            CompletionTestHelper.assertSuggestions(Object.class, code, context -> types);
+        }
+    }
+
+    @Test
+    public void incompleteStatementTest() {
+        assertExpression("let y = <cursor>;");
+        assertExpression("let y = x + <cursor>;");
+        assertExpression("let y = <cursor>; let z = 2;");
+        assertExpression("{ x += <cursor> }");
+        assertExpression("{ x = <cursor> }");
+        assertExpression("x = <cursor>\nlet z = 2;");
+        assertExpression("{ x = x + <cursor> }");
+        assertExpression("{ x += x + <cursor> }");
+        assertExpression("{ let y = true ? <cursor> }");
+        assertExpression("{ let y = <cursor>\n}");
+        assertExpression("while (<cursor>");
+        for (String code : List.of(
+                "{ let y: <cursor> }",
+                "{ let y = 1 as <cursor> }",
+                "{ let y = 1 is <cursor> }",
+                "{ let y = new <cursor> }",
+                "if (1 is <cursor>",
+                "if (1 is not <cursor>",
+                "{ if (1 is <cursor> }")) {
             CompletionTestHelper.assertSuggestions(Object.class, code, context -> types);
         }
     }

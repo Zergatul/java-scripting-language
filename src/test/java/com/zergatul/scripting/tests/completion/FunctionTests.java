@@ -92,6 +92,9 @@ public class FunctionTests {
 
     @Test
     public void afterImplicitVoidFunctionTest() {
+        assertSuggestions("function f(x: int) { let y = x; }<cursor>",
+                context -> Lists.of(unitMembers, statements, new KeywordSuggestion(TokenType.ASYNC),
+                        new StaticConstantSuggestion(context, "intStorage"), new FunctionSuggestion(context, "f")));
         assertSuggestions("function f() {}\n<cursor>",
                 context -> Lists.of(unitMembers, statements, new KeywordSuggestion(TokenType.ASYNC),
                         new StaticConstantSuggestion(context, "intStorage"), new FunctionSuggestion(context, "f")));

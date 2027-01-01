@@ -15,6 +15,9 @@ public class StatementsCompletionProvider<T> extends AbstractCompletionProvider<
 
     @Override
     public List<T> provide(CompilationParameters parameters, BinderOutput output, CompletionContext context) {
+        if (context.atLoopInitializer()) {
+            return List.of(factory.getKeywordSuggestion(TokenType.LET));
+        }
         if (context.canStatement()) {
             List<T> suggestions = new ArrayList<>();
             suggestions.add(factory.getKeywordSuggestion(TokenType.LET));

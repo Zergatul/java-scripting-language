@@ -54,6 +54,16 @@ public class VariableDeclarationTests {
     }
 
     @Test
+    public void missingSemicolonAfterInitializerTest() {
+        for (String code : List.of("let x = 1\n<cursor>", "{ let x = 1\n<cursor> }")) {
+            assertSuggestions(code, context -> Lists.of(
+                    statements,
+                    new StaticConstantSuggestion(context, "intStorage"),
+                    new LocalVariableSuggestion(context, "x")));
+        }
+    }
+
+    @Test
     public void variablesTest() {
         assertSuggestions("""
                 let a: int = 0;
@@ -115,6 +125,34 @@ public class VariableDeclarationTests {
                         new StaticConstantSuggestion(context, "intStorage"),
                         new LocalVariableSuggestion(context, "a"),
                         LocalVariableSuggestion.getParameter(context, "c")));
+    }
+
+    @Test
+    public void catchVariableTest() {
+        assertSuggestions("try {} catch (ex) { <cursor> }", context -> Lists.of(
+                statements,
+                new StaticConstantSuggestion(context, "intStorage"),
+                new LocalVariableSuggestion(context, "ex")));
+        for (String code : List.of(
+                "try {} catch (ex) { let y = <cursor>; }",
+                "try {} catch (ex) { if (true) { let y = <cursor>; } }",
+                "try {} catch (ex) { let y = <cursor>; let f: () => string = () => ex.toString(); }")) {
+            assertSuggestions(code, context -> Lists.of(
+                    expressions,
+                    new StaticConstantSuggestion(context, "intStorage"),
+                    new LocalVariableSuggestion(context, "ex")));
+        }
+    }
+
+    @Test
+    public void catchVariableOutsideScopeTest() {
+        for (String code : List.of(
+                "try { <cursor> } catch (ex) {}",
+                "try {} catch (ex) {} finally { <cursor> }",
+                "try {} catch (ex) {}<cursor>",
+                "try {} catch (ex) {} <cursor>")) {
+            assertSuggestions(code, context -> Lists.of(statements, new StaticConstantSuggestion(context, "intStorage")));
+        }
     }
 
     @Test

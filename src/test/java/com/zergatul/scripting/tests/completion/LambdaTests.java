@@ -100,7 +100,6 @@ public class LambdaTests {
                         expressions,
                         new StaticConstantSuggestion(context, "run"),
                         new LocalVariableSuggestion(context, "x"),
-                        new LocalVariableSuggestion(context, "mapper"),
                         LocalVariableSuggestion.getParameter(context, "value")));
     }
 

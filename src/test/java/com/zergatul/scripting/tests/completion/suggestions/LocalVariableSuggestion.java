@@ -5,6 +5,7 @@ import com.zergatul.scripting.binding.BinderTreeVisitor;
 import com.zergatul.scripting.binding.nodes.BoundDeclarationPatternNode;
 import com.zergatul.scripting.binding.nodes.BoundForEachLoopStatementNode;
 import com.zergatul.scripting.binding.nodes.BoundParameterNode;
+import com.zergatul.scripting.binding.nodes.BoundTryStatementNode;
 import com.zergatul.scripting.binding.nodes.BoundVariableDeclarationNode;
 import com.zergatul.scripting.symbols.LiftedVariable;
 import com.zergatul.scripting.symbols.LocalVariable;
@@ -75,6 +76,13 @@ public class LocalVariableSuggestion extends Suggestion {
         public void visit(BoundForEachLoopStatementNode node) {
             if (result == null && node.name.value.equals(name)) {
                 result = (LocalVariable) node.name.getSymbol();
+            }
+        }
+
+        @Override
+        public void visit(BoundTryStatementNode node) {
+            if (result == null && node.exceptionSymbol != null && node.exceptionSymbol.token.value.equals(name)) {
+                result = node.exceptionSymbol.symbolRef.asLocalVariableExpanded();
             }
         }
 

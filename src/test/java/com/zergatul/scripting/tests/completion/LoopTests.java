@@ -1,5 +1,6 @@
 package com.zergatul.scripting.tests.completion;
 
+import com.zergatul.scripting.lexer.TokenType;
 import com.zergatul.scripting.tests.completion.helpers.CompletionTestHelper;
 import com.zergatul.scripting.tests.completion.helpers.Lists;
 import com.zergatul.scripting.tests.completion.helpers.TestCompletionContext;
@@ -108,6 +109,42 @@ public class LoopTests {
                 (34).toString();
                 """,
                 context -> statements);
+    }
+
+    @Test
+    public void headerStartTest() {
+        var let = new KeywordSuggestion(TokenType.LET);
+        for (String code : List.of("for (<cursor>", "for ( <cursor>) {}", "for (<cursor>;;) {}")) {
+            assertSuggestions(code, context -> Lists.of(expressions, let));
+        }
+        for (String code : List.of("foreach (<cursor>", "foreach ( <cursor>) {}")) {
+            assertSuggestions(code, context -> List.of(let));
+        }
+        assertSuggestions("foreach (let n <cursor>", context -> List.of());
+        assertSuggestions("foreach (let n: <cursor>", context -> types);
+    }
+
+    @Test
+    public void headerScopeTest() {
+        for (String code : List.of(
+                "for (let i = 0; <cursor>",
+                "for (let i = 0; i < 2; <cursor>) {}")) {
+            assertSuggestions(code, context -> Lists.of(expressions, new LocalVariableSuggestion(context, "i")));
+        }
+        for (String code : List.of(
+                "for (let i = <cursor>; i < 2; i++) {}",
+                "foreach (let i in <cursor>",
+                "foreach (let i in <cursor>) {}",
+                "foreach (let i in xs<cursor>) {}")) {
+            assertSuggestions("let xs = [1]; " + code,
+                    context -> Lists.of(expressions, new LocalVariableSuggestion(context, "xs")));
+        }
+    }
+
+    @Test
+    public void closedLoopScopeTest() {
+        assertSuggestions("foreach (let i in [1]) { let x = i; }<cursor>", context -> statements);
+        assertSuggestions("for (let i = 0; i < 2; i++) {}<cursor>", context -> statements);
     }
 
     @Test

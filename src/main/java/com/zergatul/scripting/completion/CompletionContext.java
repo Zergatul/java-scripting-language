@@ -68,6 +68,28 @@ public class CompletionContext {
     }
 
     public static CompletionContext create(BoundCompilationUnitNode unit, int line, int column) {
+        CompletionContext context = locate(unit, line, column);
+        // During recovery an unfinished statement may end at the last real token,
+        // while its missing operand extends through whitespace to the next token.
+        CompletionContext scope = context.type == ContextType.AFTER_LAST_WITH_STATEMENTS ?
+                getAtLastContext(unit, line, column) : context;
+        BoundNode operand = switch (scope.prev) {
+            case BoundIfStatementNode branch when branch.syntaxNode.closeParen.isMissing() -> branch.condition;
+            case BoundVariableDeclarationNode variable when variable.isOpen() ->
+                    variable.expression != null ? variable.expression : variable.type;
+            case BoundAssignmentStatementNode assignment when assignment.isOpen() -> assignment.right;
+            case BoundAugmentedAssignmentStatementNode assignment when assignment.isOpen() -> assignment.right;
+            case null, default -> null;
+        };
+        if (operand != null && !operand.getRange().getEnd().isBefore(line, column)) {
+            SearchEntry parent = new SearchEntry(scope.entry, scope.prev);
+            SearchEntry nested = find(parent, operand, line, column);
+            return new CompletionContext(nested == null ? parent : nested, line, column);
+        }
+        return context;
+    }
+
+    private static CompletionContext locate(BoundCompilationUnitNode unit, int line, int column) {
         SearchEntry entry = find(null, unit, line, column);
         // A missing static initializer leaves the semicolon as a separate empty statement.
         if (!unit.members.members.isEmpty() && unit.members.members.getLast() instanceof BoundStaticVariableNode field &&
@@ -75,6 +97,15 @@ public class CompletionContext {
                 TextRange.isBetween2(line, column, field.syntaxNode.equal, field.expression)) {
             SearchEntry root = new SearchEntry(null, unit);
             return new CompletionContext(new SearchEntry(new SearchEntry(root, unit.members), field), line, column);
+        }
+        // Immediately after a real closing brace the cursor is outside that block.
+        if (entry != null && entry.node instanceof BoundBlockStatementNode block &&
+                !block.syntaxNode.closeBrace.isMissing() && block.getRange().endsWith(line, column)) {
+            do {
+                entry = entry.parent;
+            } while (entry.parent != null &&
+                    !(entry.node instanceof BoundBlockStatementNode || entry.node instanceof BoundStatementsListNode) &&
+                    entry.node.getRange().endsWith(line, column));
         }
         if (entry == null) {
             if (unit.getRange().isAfter(line, column)) {
@@ -96,7 +127,12 @@ public class CompletionContext {
                         }
                         return new CompletionContext(entry, line, column);
                     } else if (unit.statements.isOpen()) {
-                        TextRange last = unit.statements.statements.getLast().getRange();
+                        BoundStatementNode statement = unit.statements.statements.getLast();
+                        if (statement instanceof BoundVariableDeclarationNode variable && variable.expression != null &&
+                                !variable.expression.isOpen() && variable.expression.getRange().getLine2() < line) {
+                            return getAtLastContext(unit, line, column);
+                        }
+                        TextRange last = statement.getRange();
                         line = last.getLine2();
                         column = last.getColumn2();
                         entry = find(null, unit, line, column);
@@ -365,16 +401,24 @@ public class CompletionContext {
 
             case FOR_LOOP_STATEMENT -> {
                 BoundForLoopStatementNode loop = (BoundForLoopStatementNode) entry.node;
-                yield TextRange.isBetween(line, column, loop.syntaxNode.closeParen, loop.body);
+                yield !loop.syntaxNode.closeParen.isMissing() && between(loop.syntaxNode.closeParen, loop.body);
             }
 
             case FOREACH_LOOP_STATEMENT -> {
                 BoundForEachLoopStatementNode loop = (BoundForEachLoopStatementNode) entry.node;
-                yield TextRange.isBetween(line, column, loop.syntaxNode.closeParen, loop.body);
+                yield !loop.syntaxNode.closeParen.isMissing() && between(loop.syntaxNode.closeParen, loop.body);
+            }
+
+            case WHILE_LOOP_STATEMENT -> {
+                var loop = (BoundWhileLoopStatementNode) entry.node;
+                yield !loop.syntaxNode.closeParen.isMissing() && between(loop.syntaxNode.closeParen, loop.body);
             }
 
             case IF_STATEMENT -> {
                 BoundIfStatementNode ifStatementNode = (BoundIfStatementNode) entry.node;
+                if (ifStatementNode.syntaxNode.closeParen.isMissing()) {
+                    yield false;
+                }
                 if (ifStatementNode.syntaxNode.elseToken != null) {
                     if (ifStatementNode.syntaxNode.elseToken.getRange().isBefore(line, column)) {
                         if (ifStatementNode.elseStatement.getNodeType() == BoundNodeType.INVALID_STATEMENT) {
@@ -424,6 +468,23 @@ public class CompletionContext {
                 }
                 yield false;
             }
+        };
+    }
+
+    boolean atLoopInitializer() {
+        if (entry == null) {
+            return false;
+        }
+        return switch (entry.node) {
+            case BoundForLoopStatementNode statement -> {
+                var loop = statement.syntaxNode;
+                yield !loop.openParen.isMissing() && between(loop.openParen, loop.init != null ? loop.init : loop.semicolon1);
+            }
+            case BoundForEachLoopStatementNode statement -> {
+                var loop = statement.syntaxNode;
+                yield !loop.openParen.isMissing() && between(loop.openParen, loop.let.isMissing() ? loop.name : loop.let);
+            }
+            default -> false;
         };
     }
 
@@ -589,11 +650,14 @@ public class CompletionContext {
             }
             case FOR_LOOP_STATEMENT -> {
                 var loop = ((BoundForLoopStatementNode) entry.node).syntaxNode;
-                yield between(loop.semicolon1, loop.semicolon2) || canStatement();
+                Locatable conditionEnd = loop.semicolon2.isMissing() ? loop.closeParen : loop.semicolon2;
+                yield atLoopInitializer() || canStatement() ||
+                        (!loop.semicolon1.isMissing() && between(loop.semicolon1, loop.condition != null ? loop.condition : conditionEnd)) ||
+                        (!loop.semicolon2.isMissing() && between(loop.semicolon2, loop.update != null ? loop.update : loop.closeParen));
             }
             case FOREACH_LOOP_STATEMENT -> {
                 var loop = ((BoundForEachLoopStatementNode) entry.node).syntaxNode;
-                yield between(loop.in, loop.closeParen) || canStatement();
+                yield (!loop.in.isMissing() && between(loop.in, loop.iterable)) || canStatement();
             }
 
             case ARGUMENTS_LIST, BINARY_EXPRESSION, IN_EXPRESSION -> true;
@@ -635,6 +699,7 @@ public class CompletionContext {
                         BoundVariableDeclarationNode declarationNode = (BoundVariableDeclarationNode) entry.parent.node;
                         yield declarationNode.name != entry.node;
                     }
+                    case FOREACH_LOOP_STATEMENT -> ((BoundForEachLoopStatementNode) entry.parent.node).name != entry.node;
                     case PARAMETER, CLASS_FIELD, FUNCTION_DECLARATION, CLASS_METHOD, EXTENSION_METHOD -> false;
                     case STATIC_VARIABLE -> ((BoundStaticVariableNode) entry.parent.node).name != entry.node;
                     default -> true;

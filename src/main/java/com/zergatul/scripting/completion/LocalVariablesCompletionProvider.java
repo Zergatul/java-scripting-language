@@ -28,90 +28,55 @@ public class LocalVariablesCompletionProvider<T> extends AbstractCompletionProvi
         }
 
         List<T> suggestions = new ArrayList<>();
-        for (BoundStatementNode statement : getStatementsPriorTo(context)) {
-            if (statement instanceof BoundVariableDeclarationNode declaration) {
-                if (declaration.name.getSymbol() instanceof LocalVariable local) {
-                    if (local.getName() == null || local.getName().isEmpty()) {
-                        continue;
+        BoundNode child = null;
+        for (SearchEntry current = context.entry; current != null; current = current.parent) {
+            switch (current.node) {
+                case BoundBlockStatementNode block ->
+                        addPriorLocals(suggestions, block.statements, child, context);
+                case BoundStatementsListNode list ->
+                        addPriorLocals(suggestions, list.statements, child, context);
+                case BoundForLoopStatementNode loop -> {
+                    if (loop.init instanceof BoundVariableDeclarationNode declaration &&
+                            !loop.syntaxNode.semicolon1.isMissing() &&
+                            loop.syntaxNode.semicolon1.getRange().isBefore(context.line, context.column)) {
+                        addLocal(suggestions, declaration.name.symbolRef);
                     }
-                    suggestions.add(factory.getLocalVariableSuggestion(local));
                 }
-                if (declaration.name.getSymbol() instanceof LiftedVariable lifted) {
-                    if (lifted.getName() == null || lifted.getName().isEmpty()) {
-                        continue;
+                case BoundTryStatementNode statement -> {
+                    if (statement.exceptionSymbol != null && statement.catchBlock == child) {
+                        addLocal(suggestions, statement.exceptionSymbol.symbolRef);
                     }
-                    suggestions.add(factory.getLocalVariableSuggestion(lifted.getUnderlying()));
                 }
+                default -> {}
             }
-            if (statement instanceof BoundIfStatementNode ifStatement) {
-                // if cursor is after IfStatement, add fallthrough locals
-                if (ifStatement.getRange().isBefore(context.line, context.column)) {
-                    for (SymbolRef ref : ifStatement.flow.fallthroughLocals()) {
-                        suggestions.add(factory.getLocalVariableSuggestion(ref.asLocalVariableExpanded()));
-                    }
-                }
-            }
+            child = current.node;
         }
         return suggestions;
     }
 
-    private List<BoundStatementNode> getStatementsPriorTo(CompletionContext context) {
-        if (context.entry == null) {
-            return List.of();
-        }
-
-        List<BoundStatementNode> children = switch (context.entry.node.getNodeType()) {
-            case STATEMENTS_LIST -> ((BoundStatementsListNode) context.entry.node).statements;
-            case BLOCK_STATEMENT -> ((BoundBlockStatementNode) context.entry.node).statements;
-            default -> null;
-        };
-
-        if (children != null) {
-            List<BoundStatementNode> statements = new ArrayList<>();
-            for (int i = 0; i < children.size(); i++) {
-                BoundStatementNode statement = children.get(i);
-                if (statement.getRange().getEnd().isAfter(context.line, context.column)) {
-                    break;
-                }
-                boolean beforeNext = i == children.size() - 1 || children.get(i + 1).getRange().getStart().isBefore(context.line, context.column);
-                if (beforeNext && statement.isOpen()) {
-                    // we technically in the context of current statement, even though we are outside of its range
-                    continue;
-                }
-                statements.add(statement);
+    private void addPriorLocals(List<T> suggestions, List<BoundStatementNode> statements, BoundNode child, CompletionContext context) {
+        for (BoundStatementNode statement : statements) {
+            // A recovered declaration can end exactly at the cursor inside its own initializer.
+            if (statement == child || statement.getRange().getEnd().isAfter(context.line, context.column)) {
+                break;
             }
-            statements.addAll(getFromParentScopes(context));
-            return statements;
-        }
-
-        CompletionContext parent = context.closestStatement(null);
-        if (parent == null || parent.entry == null) {
-            return List.of();
-        }
-
-        if (parent.entry.node instanceof BoundStatementNode) {
-            List<BoundStatementNode> statements = new ArrayList<>();
-            for (BoundNode child : parent.entry.node.getChildren()) {
-                if (child == context.entry.node) {
-                    break;
-                }
-                if (child instanceof BoundStatementNode statement) {
-                    statements.add(statement);
+            if (statement instanceof BoundVariableDeclarationNode declaration) {
+                addLocal(suggestions, declaration.name.symbolRef);
+            }
+            if (statement instanceof BoundIfStatementNode condition) {
+                for (SymbolRef ref : condition.flow.fallthroughLocals()) {
+                    addLocal(suggestions, ref);
                 }
             }
-            statements.addAll(getFromParentScopes(parent));
-            return statements;
         }
-
-        return List.of();
     }
 
-    private List<BoundStatementNode> getFromParentScopes(CompletionContext context) {
-        CompletionContext parent = context.up();
-        if (parent == null) {
-            return List.of();
+    private void addLocal(List<T> suggestions, SymbolRef ref) {
+        if (ref.get() instanceof LocalVariable || ref.get() instanceof LiftedVariable) {
+            LocalVariable local = ref.asLocalVariableExpanded();
+            if (local.getName() != null && !local.getName().isEmpty()) {
+                suggestions.add(factory.getLocalVariableSuggestion(local));
+            }
         }
-
-        return getStatementsPriorTo(parent);
     }
 }
