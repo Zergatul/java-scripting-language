@@ -2,6 +2,7 @@ package com.zergatul.scripting.completion;
 
 import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.Lazy;
+import com.zergatul.scripting.Locatable;
 import com.zergatul.scripting.TextRange;
 import com.zergatul.scripting.binding.BinderOutput;
 import com.zergatul.scripting.binding.nodes.*;
@@ -68,6 +69,13 @@ public class CompletionContext {
 
     public static CompletionContext create(BoundCompilationUnitNode unit, int line, int column) {
         SearchEntry entry = find(null, unit, line, column);
+        // A missing static initializer leaves the semicolon as a separate empty statement.
+        if (!unit.members.members.isEmpty() && unit.members.members.getLast() instanceof BoundStaticVariableNode field &&
+                field.syntaxNode.equal != null && field.expression != null && field.expression.isMissing() &&
+                TextRange.isBetween2(line, column, field.syntaxNode.equal, field.expression)) {
+            SearchEntry root = new SearchEntry(null, unit);
+            return new CompletionContext(new SearchEntry(new SearchEntry(root, unit.members), field), line, column);
+        }
         if (entry == null) {
             if (unit.getRange().isAfter(line, column)) {
                 return new CompletionContext(
@@ -419,6 +427,24 @@ public class CompletionContext {
         };
     }
 
+    private boolean between(Locatable left, Locatable right) {
+        return TextRange.isBetween2(line, column, left, right);
+    }
+
+    private boolean atElementStart(Token open, SeparatedList<ExpressionNode> items, Token close) {
+        Token separator = open;
+        for (int i = 0; i < items.size(); i++) {
+            if (between(separator, items.getNodeAt(i))) {
+                return true;
+            }
+            if (i >= items.getCommas().size()) {
+                return false;
+            }
+            separator = items.getCommaAfter(i);
+        }
+        return between(separator, close);
+    }
+
     private boolean canExpressionInternal() {
         if (entry == null) {
             if (type == ContextType.NO_CODE) {
@@ -509,9 +535,65 @@ public class CompletionContext {
                     yield canStatement();
                 }
             }
+            case VARIABLE_DECLARATION -> {
+                var declaration = ((BoundVariableDeclarationNode) entry.node).syntaxNode;
+                yield declaration.equal != null && declaration.expression != null &&
+                        between(declaration.equal, declaration.expression);
+            }
             case ASSIGNMENT_STATEMENT -> {
-                BoundAssignmentStatementNode statement = (BoundAssignmentStatementNode) entry.node;
-                yield statement.operator.getRange().isBefore(line, column);
+                var statement = ((BoundAssignmentStatementNode) entry.node).syntaxNode;
+                yield between(statement.operator, statement.right);
+            }
+            case AUGMENTED_ASSIGNMENT_STATEMENT -> {
+                var statement = ((BoundAugmentedAssignmentStatementNode) entry.node).syntaxNode;
+                yield between(statement.operator, statement.right);
+            }
+            case PARENTHESIZED_EXPRESSION -> {
+                var group = ((BoundParenthesizedExpressionNode) entry.node).syntaxNode;
+                yield between(group.openParen, group.inner) || canStatement();
+            }
+            case UNARY_OPERATOR -> entry.node.getRange().endsWith(line, column);
+            case UNARY_EXPRESSION -> {
+                var unary = ((BoundUnaryExpressionNode) entry.node).syntaxNode;
+                yield between(unary.operator, unary.operand);
+            }
+            case CONDITIONAL_EXPRESSION -> {
+                var conditional = ((BoundConditionalExpressionNode) entry.node).syntaxNode;
+                yield between(conditional.questionMark, conditional.whenTrue) ||
+                        between(conditional.colon, conditional.whenFalse);
+            }
+            case COLLECTION_EXPRESSION, EMPTY_COLLECTION_EXPRESSION -> {
+                var collection = entry.node instanceof BoundCollectionExpressionNode items ?
+                        items.syntaxNode : ((BoundEmptyCollectionExpressionNode) entry.node).syntaxNode;
+                yield atElementStart(collection.openBracket, collection.list, collection.closeBracket);
+            }
+            case INDEX_EXPRESSION -> {
+                var index = ((BoundIndexExpressionNode) entry.node).syntaxNode;
+                yield between(index.openBracket, index.index);
+            }
+            case ARRAY_CREATION_EXPRESSION -> {
+                var array = ((BoundArrayCreationExpressionNode) entry.node).syntaxNode;
+                yield between(array.openBracket, array.lengthExpression);
+            }
+            case INVALID_EXPRESSION -> {
+                // An empty pair of brackets after new is parsed as an array type.
+                yield incompleteNewType() instanceof ArrayTypeNode array && between(array.openBracket, array.closeBracket);
+            }
+            case ARRAY_INITIALIZER_EXPRESSION -> {
+                var array = ((BoundArrayInitializerExpressionNode) entry.node).syntaxNode;
+                yield atElementStart(array.openBrace, array.list, array.closeBrace);
+            }
+            case WHILE_LOOP_STATEMENT -> {
+                var loop = ((BoundWhileLoopStatementNode) entry.node).syntaxNode;
+                yield between(loop.openParen, loop.condition) || canStatement();
+            }
+            case FOR_LOOP_STATEMENT -> {
+                var loop = ((BoundForLoopStatementNode) entry.node).syntaxNode;
+                yield between(loop.semicolon1, loop.semicolon2) || canStatement();
+            }
+            case FOREACH_LOOP_STATEMENT -> {
+                var loop = ((BoundForEachLoopStatementNode) entry.node).syntaxNode;
+                yield between(loop.in, loop.closeParen) || canStatement();
             }
 
             case ARGUMENTS_LIST, BINARY_EXPRESSION, IN_EXPRESSION -> true;
@@ -668,6 +750,18 @@ public class CompletionContext {
                 yield TextRange.isBetween2(line, column, alias.syntaxNode.equal, alias.syntaxNode.semicolon);
             }
 
+            case TYPE_CAST_EXPRESSION -> {
+                var cast = ((BoundTypeCastExpressionNode) entry.node).syntaxNode;
+                yield between(cast.keyword, cast.type);
+            }
+            case IS_EXPRESSION -> {
+                var test = ((BoundIsExpressionNode) entry.node).syntaxNode;
+                yield between(test.keyword, test.pattern);
+            }
+            case NOT_PATTERN -> {
+                var pattern = ((BoundNotPattern) entry.node).syntaxNode;
+                yield between(pattern.keyword, pattern.inner);
+            }
             case TYPE_ARGUMENT_LIST -> {
                 BoundTypeArgumentListNode type = (BoundTypeArgumentListNode) entry.node;
                 yield TextRange.isBetween2(line, column, type.syntaxNode.open, type.syntaxNode.close);

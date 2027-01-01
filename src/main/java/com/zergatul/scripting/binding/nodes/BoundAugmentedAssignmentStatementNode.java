@@ -53,6 +53,11 @@ public class BoundAugmentedAssignmentStatementNode extends BoundStatementNode {
     }
 
     @Override
+    public boolean isOpen() {
+        return syntaxNode.semicolon == null || syntaxNode.semicolon.isMissing();
+    }
+
+    @Override
     public List<BoundNode> getChildren() {
         return List.of(left, assignmentOperator, right);
     }
