@@ -111,6 +111,26 @@ public class CompileConsumerTests {
     }
 
     @Test
+    public void asyncConsumerParameterCapturedByLambdaTest() {
+        String code = """
+                await futures.create();
+                run.once(() => intStorage.add(value));
+                """;
+
+        AsyncLongIntConsumer program = compileAsync(code, AsyncLongIntConsumer.class, SVoidType.instance);
+        CompletableFuture<?> future = program.accept(1L, 42);
+        ApiRoot.futures.get(0).complete(null);
+        future.join();
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+
+        program = compileAsync(code + "intStorage.add(value);", AsyncLongIntConsumer.class, SVoidType.instance);
+        future = program.accept(2L, 17);
+        ApiRoot.futures.get(1).complete(null);
+        future.join();
+        Assertions.assertEquals(List.of(42, 17, 17), ApiRoot.intStorage.list);
+    }
+
+    @Test
     public void blockPosConsumer1Test() {
         String code = """
                 run.once(() => {
@@ -192,6 +212,10 @@ public class CompileConsumerTests {
     @FunctionalInterface
     public interface AsyncIntConsumer {
         CompletableFuture<?> accept(int value);
+    }
+
+    public interface AsyncLongIntConsumer {
+        CompletableFuture<?> accept(long prefix, int value);
     }
 
     public interface BlockPosConsumer {

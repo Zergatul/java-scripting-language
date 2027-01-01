@@ -30,23 +30,28 @@ public class LocalParameterVisitor extends BinderTreeVisitor {
 
     @Override
     public void explicitVisit(BoundLambdaExpressionNode node) {
-        // don't go inside lambdas
+        // Only the captures belong to the enclosing method. Visiting the body would
+        // also collect the lambda's own parameters captured by nested lambdas.
+        for (CapturedVariable captured : node.captured) {
+            collectParameter(captured);
+        }
     }
 
     @Override
     public void visit(BoundNameExpressionNode node) {
-        if (node.getSymbol() instanceof Variable local) {
-            Variable variable = local;
-            while (variable instanceof CapturedVariable captured) {
-                variable = captured.getUnderlying();
-            }
-            if (variable instanceof LiftedVariable lifted) {
-                if (lifted.getUnderlying() instanceof LocalParameter) {
-                    if (!parameters.contains(lifted)) {
-                        parameters.add(lifted);
-                    }
-                }
-            }
+        if (node.getSymbol() instanceof Variable variable) {
+            collectParameter(variable);
+        }
+    }
+
+    private void collectParameter(Variable variable) {
+        while (variable instanceof CapturedVariable captured) {
+            variable = captured.getUnderlying();
+        }
+        if (variable instanceof LiftedVariable lifted &&
+                lifted.getUnderlying() instanceof LocalParameter &&
+                !parameters.contains(lifted)) {
+            parameters.add(lifted);
         }
     }
 

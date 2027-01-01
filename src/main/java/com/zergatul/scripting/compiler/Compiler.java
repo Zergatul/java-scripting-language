@@ -1739,6 +1739,9 @@ public class Compiler {
             parameterVisitor.ensureThisLocalVariable(context.getClassType());
         }
 
+        // Captured entry-point parameters are already initialized from their JVM slots
+        // by the prepended declarations. Don't also pass them to the state constructor.
+        parameterVisitor.getParameters().removeAll(treeVisitor.getVariables());
         List<LiftedVariable> variables = new ArrayList<>();
         variables.addAll(treeVisitor.getVariables());
         variables.addAll(parameterVisitor.getParameters());

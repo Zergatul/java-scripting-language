@@ -27,6 +27,45 @@ public class AsyncFunctionTests extends ComparatorTest {
     }
 
     @Test
+    public void parameterCapturedOnlyByAwaitedLambdaTest() {
+        String code = """
+                async function log(read: () => int) {
+                    intStorage.add(read());
+                }
+                async function run(value: int) {
+                    await futures.create();
+                    await log(() => value);
+                }
+                await run(42);
+                """;
+
+        CompletableFuture<?> future = compileAsync(ApiRoot.class, code).run();
+        Assertions.assertFalse(future.isDone());
+        ApiRoot.futures.get(0).complete(null);
+        future.join();
+        Assertions.assertEquals(List.of(42), ApiRoot.intStorage.list);
+    }
+
+    @Test
+    public void nestedLambdasShareAsyncParameterTest() {
+        String code = """
+                class Counter {
+                    async run(value: long) {
+                        let increment: () => void = () => value++;
+                        let makeReader: int => () => long = offset => () => value + offset;
+                        let read = makeReader(7);
+                        increment();
+                        int64Storage.add(read());
+                    }
+                }
+                await new Counter().run(5000000000L);
+                """;
+
+        compileAsync(ApiRoot.class, code).run().join();
+        Assertions.assertEquals(List.of(5000000008L), ApiRoot.int64Storage.list);
+    }
+
+    @Test
     public void parametersUsedOnlyInAwaitOperandTest() {
         String code = """
                 async function log(value: long): void = int64Storage.add(value);
