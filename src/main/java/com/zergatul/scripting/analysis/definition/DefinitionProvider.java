@@ -18,7 +18,8 @@ public class DefinitionProvider {
             return null;
         }
 
-        BoundNode node = chain.getFirst();
+        BoundNode node = chain.getFirst() instanceof BoundStaticReferenceExpression reference ?
+                reference.typeNode : chain.getFirst();
         return switch (node.getNodeType()) {
             case NAME_EXPRESSION -> {
                 BoundNameExpressionNode name = (BoundNameExpressionNode) node;
@@ -34,10 +35,9 @@ public class DefinitionProvider {
                 yield functionNode.function.getDefinition();
             }
 
-            case CUSTOM_TYPE, STATIC_REFERENCE -> {
-                BoundNode type = node instanceof BoundStaticReferenceExpression reference ? reference.typeNode : node;
-                yield type instanceof BoundCustomTypeNode custom && custom.sourceImport != null ?
-                        custom.sourceImport.name.getRange() : null;
+            case CUSTOM_TYPE -> {
+                BoundCustomTypeNode custom = (BoundCustomTypeNode) node;
+                yield custom.sourceImport != null ? custom.sourceImport.name.getRange() : null;
             }
 
             case ALIASED_TYPE -> {

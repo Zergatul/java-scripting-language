@@ -2,12 +2,14 @@ package com.zergatul.scripting.tests.compiler;
 
 import com.zergatul.scripting.DiagnosticMessage;
 import com.zergatul.scripting.SingleLineTextRange;
+import com.zergatul.scripting.binding.BinderErrors;
 import com.zergatul.scripting.parser.ParserErrors;
 import com.zergatul.scripting.tests.compiler.helpers.BoolStorage;
 import com.zergatul.scripting.tests.compiler.helpers.FloatStorage;
 import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
 import com.zergatul.scripting.tests.compiler.helpers.StringStorage;
 import com.zergatul.scripting.tests.framework.ComparatorTest;
+import com.zergatul.scripting.tests.utility.MarkedDiagnostic;
 import com.zergatul.scripting.type.CustomType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +28,40 @@ public class MetaExpressionTests extends ComparatorTest {
         ApiRoot.floatStorage = new FloatStorage();
         ApiRoot.stringStorage = new StringStorage();
         ApiRoot.api = new Api();
+    }
+
+    @Test
+    public void voidTypeOfInputTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                function g(): void {}
+                let a = #typeof(⟦g()⟧);
+                let b = #typeof(⟪intStorage.add(1)⟫);
+                """,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.VoidTypeOfInput),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.VoidTypeOfInput));
+    }
+
+    @Test
+    public void untypedTypeOfInputTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                let a = #typeof(⟦intStorage.add⟧);
+                let b = #typeof(⟪x => x⟫);
+                let c = #typeof(⸨[]⸩);
+                """,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.RuntimeOperandNeedsType),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.RuntimeOperandNeedsType),
+                new MarkedDiagnostic("⸨⸩", BinderErrors.RuntimeOperandNeedsType));
+    }
+
+    @Test
+    public void declaredClassTypeOfTest() {
+        compile(ApiRoot.class, """
+                class Foo {}
+                let value: Foo = new Foo();
+                boolStorage.add(#typeof(value) == #type(Foo));
+                boolStorage.add(value is Foo);
+                """).run();
+        Assertions.assertEquals(List.of(true, true), ApiRoot.boolStorage.list);
     }
 
     @Test

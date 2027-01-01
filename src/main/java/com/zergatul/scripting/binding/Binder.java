@@ -2147,11 +2147,14 @@ public class Binder {
         SymbolRef symbolRef = getSymbol(name.value);
 
         if (symbolRef != null) {
-            if (symbolRef.get() instanceof FunctionGroup group) {
+            Symbol symbol = symbolRef.get();
+            if (symbol instanceof FunctionGroup group) {
                 return new BoundFunctionGroupExpressionNode(name, group.getFunctions());
-            } else if (symbolRef.get() instanceof TypeAliasSymbol typeAliasSymbol) {
+            } else if (symbol instanceof TypeAliasSymbol || symbol instanceof ClassSymbol) {
                 CustomTypeNode custom = new CustomTypeNode(name.token);
-                BoundAliasedTypeNode typeNode = new BoundAliasedTypeNode(custom, symbolRef);
+                BoundTypeNode typeNode = symbol instanceof ClassSymbol ?
+                        new BoundDeclaredClassTypeNode(custom, symbolRef) :
+                        new BoundAliasedTypeNode(custom, symbolRef);
                 return new BoundStaticReferenceExpression(name, typeNode, new SStaticTypeReference(typeNode.type));
             } else {
                 return new BoundNameExpressionNode(name, symbolRef);
@@ -3207,9 +3210,11 @@ public class Binder {
         BoundExpressionNode boundExpressionNode = bindNameExpression(expression.name, false);
         if (boundExpressionNode.getNodeType() != BoundNodeType.NAME_EXPRESSION) {
             addDiagnostic(BinderErrors.InvalidRefExpression, expression);
+            // Keep the declaration reachable for go-to-definition even on an invalid argument.
+            SymbolRef symbol = getSymbol(expression.name.value);
             return createInvalidRefArgumentExpression(
                     expression,
-                    new BoundNameExpressionNode(expression.name, new InvalidSymbolRef()));
+                    new BoundNameExpressionNode(expression.name, symbol != null ? symbol : new InvalidSymbolRef(), SUnknown.instance));
         }
 
         BoundNameExpressionNode name = (BoundNameExpressionNode) boundExpressionNode;
@@ -3342,7 +3347,7 @@ public class Binder {
     }
 
     private BoundMetaTypeOfExpressionNode bindMetaTypeOfExpression(MetaTypeOfExpressionNode meta) {
-        BoundExpressionNode expression = bindExpression(meta.expression);
+        BoundExpressionNode expression = bindRuntimeOperand(meta.expression, BinderErrors.VoidTypeOfInput);
         return new BoundMetaTypeOfExpressionNode(meta, expression);
     }
 

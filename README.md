@@ -578,6 +578,9 @@ let result: boolean = await game.connect("my.server.example.com");
 ```
 
 ### Reflection
+Use `#type(Foo)` for a class name and `#typeof(value)` for a value's runtime type.
+A class name alone cannot serve as a value, and a `void` call cannot be passed to `#typeof`.
+
 ```c#
 let x = "123";
 let type = #typeof(x);  // type is instance of Type

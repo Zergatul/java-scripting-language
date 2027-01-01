@@ -515,6 +515,11 @@ public class CompletionContext {
                 yield TextRange.isBetween(line, column, meta.syntaxNode.openParen, meta.syntaxNode.closeParen);
             }
 
+            case STATIC_REFERENCE -> {
+                BoundTypeNode type = ((BoundStaticReferenceExpression) entry.node).typeNode;
+                yield type instanceof BoundDeclaredClassTypeNode || type instanceof BoundAliasedTypeNode || canStatement();
+            }
+
             case NAME_EXPRESSION -> {
                 yield switch (entry.parent.node.getNodeType()) {
                     case VARIABLE_DECLARATION -> {

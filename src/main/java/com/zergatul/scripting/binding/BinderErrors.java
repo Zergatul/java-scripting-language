@@ -133,5 +133,7 @@ public class BinderErrors {
 
     public static final ErrorCode RuntimeOperandNeedsType = new ErrorCode("B121", "This expression needs a target type. Assign it to an explicitly typed variable first.");
 
+    public static final ErrorCode VoidTypeOfInput = new ErrorCode("B122", "Cannot apply '#typeof' to a void expression");
+
     public static final ErrorCode InternalError = new ErrorCode("B999", "Internal error: %s");
 }

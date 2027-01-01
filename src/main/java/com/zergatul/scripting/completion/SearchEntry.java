@@ -15,15 +15,20 @@ public class SearchEntry {
     public boolean isSingleWordStatementStart(int line, int column) {
         return switch (node.getNodeType()) {
 
-            case NAME_EXPRESSION -> {
-                if (parent.node.getNodeType() == BoundNodeType.EXPRESSION_STATEMENT) {
+            case NAME_EXPRESSION, STATIC_REFERENCE -> {
+                if (node instanceof BoundStaticReferenceExpression reference && reference.typeNode instanceof BoundJavaTypeNode) {
+                    yield false;
+                }
+                // A type used as a value is wrapped in an invalid expression.
+                SearchEntry statement = parent.node instanceof BoundInvalidExpressionNode ? parent.parent : parent;
+                if (statement.node.getNodeType() == BoundNodeType.EXPRESSION_STATEMENT) {
                     if (node.getRange().containsOrEnds(line, column)) {
                         // check if we are inside simple statement after =
-                        boolean isSimpleStatement = switch (parent.parent.node.getNodeType()) {
-                            case FUNCTION_DECLARATION -> ((BoundFunctionDeclarationNode) parent.parent.node).syntaxNode.equal != null;
-                            case CLASS_CONSTRUCTOR -> ((BoundClassConstructorNode) parent.parent.node).syntaxNode.equal != null;
-                            case CLASS_METHOD -> ((BoundClassMethodNode) parent.parent.node).syntaxNode.equal != null;
-                            case EXTENSION_METHOD -> ((BoundExtensionMethodNode) parent.parent.node).syntaxNode.equal != null;
+                        boolean isSimpleStatement = switch (statement.parent.node.getNodeType()) {
+                            case FUNCTION_DECLARATION -> ((BoundFunctionDeclarationNode) statement.parent.node).syntaxNode.equal != null;
+                            case CLASS_CONSTRUCTOR -> ((BoundClassConstructorNode) statement.parent.node).syntaxNode.equal != null;
+                            case CLASS_METHOD -> ((BoundClassMethodNode) statement.parent.node).syntaxNode.equal != null;
+                            case EXTENSION_METHOD -> ((BoundExtensionMethodNode) statement.parent.node).syntaxNode.equal != null;
                             case LAMBDA_EXPRESSION -> true;
                             default -> false;
                         };
@@ -34,12 +39,7 @@ public class SearchEntry {
             }
 
             case CUSTOM_TYPE, DECLARED_CLASS_TYPE, ALIASED_TYPE, PREDEFINED_TYPE ->
-                    parent.node.is(BoundNodeType.STATIC_REFERENCE);
-
-            case STATIC_REFERENCE -> {
-                BoundStaticReferenceExpression staticReference = (BoundStaticReferenceExpression) node;
-                yield new SearchEntry(this, staticReference.typeNode).isSingleWordStatementStart(line, column);
-            }
+                    parent.node.is(BoundNodeType.STATIC_REFERENCE) && parent.isSingleWordStatementStart(line, column);
 
             case IF_STATEMENT -> {
                 BoundIfStatementNode statement = (BoundIfStatementNode) node;

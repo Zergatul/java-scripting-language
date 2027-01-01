@@ -67,6 +67,33 @@ public class DefinitionTests extends ComparatorTest {
     }
 
     @Test
+    public void declaredClassReferenceTest() {
+        String code = """
+                class Foo { x: int; }
+                function f(x: ref int): void {}
+                let a = Foo;
+                let b = Foo.x;
+                let c = #typeof(Foo);
+                f(ref Foo);
+                """;
+        TextRange definition = new SingleLineTextRange(1, 1, 0, 9);
+        checkDefinition(code, 3, 10, definition);
+        checkDefinition(code, 4, 10, definition);
+        checkDefinition(code, 5, 18, definition);
+        checkDefinition(code, 6, 8, definition);
+    }
+
+    @Test
+    public void aliasStaticReferenceTest() {
+        checkDefinition("""
+                type Num = int;
+                let max = Num.MAX_VALUE;
+                """,
+                2, 12,
+                new SingleLineTextRange(1, 1, 0, 8));
+    }
+
+    @Test
     public void fieldTest() {
         checkDefinition("""
                 class MyClass {

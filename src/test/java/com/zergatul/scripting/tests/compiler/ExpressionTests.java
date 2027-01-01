@@ -5,6 +5,7 @@ import com.zergatul.scripting.SingleLineTextRange;
 import com.zergatul.scripting.binding.BinderErrors;
 import com.zergatul.scripting.tests.compiler.helpers.IntStorage;
 import com.zergatul.scripting.tests.framework.ComparatorTest;
+import com.zergatul.scripting.tests.utility.MarkedDiagnostic;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,42 @@ public class ExpressionTests extends ComparatorTest {
         Assertions.assertIterableEquals(
                 ApiRoot.intStorage.list,
                 List.of(1000000));
+    }
+
+    @Test
+    public void declaredClassAsValueTest() {
+        for (String statement : List.of(
+                "let x = ⟦Foo⟧;",
+                "let x = ⟦Foo⟧ is Foo;",
+                "let x = ⟦Foo⟧ as Foo;",
+                "let x = #cast(⟦Foo⟧, Foo);",
+                "let x = #typeof(⟦Foo⟧);",
+                "let x: Foo = ⟦Foo⟧;",
+                "let x = new Foo(); x = ⟦Foo⟧;")) {
+            comparator.assertDiagnostics(ApiRoot.class, "class Foo {} " + statement,
+                    new MarkedDiagnostic("⟦⟧", BinderErrors.TypeReferenceNotAllowed, "Foo"));
+        }
+    }
+
+    @Test
+    public void invalidRefArgumentTest() {
+        comparator.assertDiagnostics(ApiRoot.class, """
+                class Foo {}
+                type Alias = Foo;
+                function f(x: ref int): void {}
+                f(⟦ref Foo⟧);
+                f(⟪ref Alias⟫);
+                f(⸨ref f⸩);
+                """,
+                new MarkedDiagnostic("⟦⟧", BinderErrors.InvalidRefExpression),
+                new MarkedDiagnostic("⟪⟫", BinderErrors.InvalidRefExpression),
+                new MarkedDiagnostic("⸨⸩", BinderErrors.InvalidRefExpression));
+    }
+
+    @Test
+    public void declaredClassInstanceMemberRequiresInstanceTest() {
+        comparator.assertDiagnostics(ApiRoot.class, "class Foo { x: int; } let n = Foo.⟦x⟧;",
+                new MarkedDiagnostic("⟦⟧", BinderErrors.MemberDoesNotExist, "Foo", "x"));
     }
 
     @Test

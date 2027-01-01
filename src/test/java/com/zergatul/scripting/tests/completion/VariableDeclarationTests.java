@@ -20,6 +20,18 @@ public class VariableDeclarationTests {
     }
 
     @Test
+    public void classNameInInitializerTest() {
+        assertSuggestions("""
+                class Foo {}
+                let x = Foo<cursor>
+                """,
+                context -> Lists.of(
+                        expressions,
+                        new ClassSuggestion(context, "Foo"),
+                        new StaticConstantSuggestion(context, "intStorage")));
+    }
+
+    @Test
     public void unfinishedInitExpressionTest1() {
         assertSuggestions("""
                 let x: int = a<cursor>
